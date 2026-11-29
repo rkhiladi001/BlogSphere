@@ -175,6 +175,24 @@ font-size:13px;
 opacity:.85;
 }
 
+/* PHASE 2 NAVIGATION LINKS */
+
+.phase2-navigation-links{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+align-items:center;
+}
+
+.phase2-footer-links{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:12px;
+margin:20px auto;
+padding:10px;
+}
+
 @media(max-width:600px){
 
 .newsletter-section{
@@ -193,6 +211,10 @@ flex-direction:column;
 .newsletter-form button{
 width:100%;
 box-sizing:border-box;
+}
+
+.phase2-navigation-links{
+justify-content:center;
 }
 
 }
@@ -221,11 +243,17 @@ RK <span>BlogSphere</span>
 </a>
 
 <nav>
+
 <a href="index.html">Home</a>
 <a href="write.html">Write</a>
 <a href="dashboard.html">Dashboard</a>
 <a href="about.html">About</a>
 <a href="contact.html">Contact</a>
+
+<!-- PHASE 2 LINKS -->
+<a href="phase2-articles.html">Articles</a>
+<a href="phase2-write.html">Advanced Write</a>
+
 </nav>
 
 <div id="authArea"></div>
@@ -308,6 +336,16 @@ About Us
 
 <a class="btn secondary" href="contact.html">
 Contact Us
+</a>
+
+<!-- PHASE 2 QUICK LINKS -->
+
+<a class="btn secondary" href="phase2-articles.html">
+Explore Articles
+</a>
+
+<a class="btn secondary" href="phase2-write.html">
+Advanced Write
 </a>
 
 </div>
@@ -430,20 +468,34 @@ RK BlogSphere · Made for readers and writers
 <a href="about.html">About</a> |
 <a href="contact.html">Contact</a> |
 <a href="write.html">Write</a> |
-<a href="dashboard.html">Dashboard</a>
+<a href="dashboard.html">Dashboard</a> |
+<a href="phase2-articles.html">Articles</a> |
+<a href="phase2-write.html">Advanced Write</a>
 </p>
 
-</footer>
-  
+<!-- PHASE 1 FOOTER LINKS -->
+
 <div class="phase1-footer-links">
-  <a href="contact.html">Contact</a>
-  <a href="faq.html">FAQ</a>
-  <a href="privacy.html">Privacy Policy</a>
-  <a href="terms.html">Terms & Conditions</a>
-  <a href="disclaimer.html">Disclaimer</a>
-  <a href="cookie-policy.html">Cookie Policy</a>
+
+<a href="contact.html">Contact</a>
+<a href="faq.html">FAQ</a>
+<a href="privacy.html">Privacy Policy</a>
+<a href="terms.html">Terms & Conditions</a>
+<a href="disclaimer.html">Disclaimer</a>
+<a href="cookie-policy.html">Cookie Policy</a>
+
 </div>
-  
+
+<!-- PHASE 2 FOOTER LINKS -->
+
+<div class="phase2-footer-links">
+
+<a href="phase2-articles.html">Explore Articles</a>
+<a href="phase2-write.html">Advanced Write</a>
+
+</div>
+
+</footer>
 
 <!-- MODAL -->
 
