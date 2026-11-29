@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Advanced Article Editor | RK BlogSphere</title>
+
+  <meta name="description"
+        content="Advanced article writing editor for RK BlogSphere.">
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="phase2.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+
+<body>
+
+  <header class="p2-header">
+    <a href="index.html" class="p2-brand">
+      RK BlogSphere
+    </a>
+
+    <div>
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+    </div>
+  </header>
+
+  <main class="p2-container">
+
+    <div class="p2-heading">
+      <h1>Advanced Article Editor</h1>
+      <p>Create, edit, preview and save articles.</p>
+    </div>
+
+    <div id="p2-message" role="status"></div>
+
+    <form id="p2-form">
+
+      <input
+        type="hidden"
+        id="p2-post-id"
+      >
+
+      <section class="p2-card">
+
+        <label for="p2-title">
+          Article Title
+        </label>
+
+        <input
+          id="p2-title"
+          type="text"
+          maxlength="200"
+          placeholder="Enter article title"
+          required
+        >
+
+        <label for="p2-excerpt">
+          Article Excerpt
+        </label>
+
+        <textarea
+          id="p2-excerpt"
+          maxlength="500"
+          rows="3"
+          placeholder="Short article description"
+        ></textarea>
+
+        <label for="p2-cover">
+          Featured Image URL
+        </label>
+
+        <input
+          id="p2-cover"
+          type="url"
+          placeholder="https://example.com/image.jpg"
+        >
+
+        <div id="p2-image-preview-wrap">
+          <img
+            id="p2-image-preview"
+            alt="Featured image preview"
+            hidden
+          >
+        </div>
+
+      </section>
+
+      <section class="p2-card">
+
+        <label for="p2-seo-title">
+          SEO Title
+        </label>
+
+        <input
+          id="p2-seo-title"
+          maxlength="70"
+          placeholder="SEO title (max 70 characters)"
+        >
+
+        <div class="p2-counter">
+          <span id="p2-seo-title-count">0</span>/70
+        </div>
+
+        <label for="p2-seo-description">
+          SEO Description
+        </label>
+
+        <textarea
+          id="p2-seo-description"
+          maxlength="170"
+          rows="3"
+          placeholder="SEO meta description (max 170 characters)"
+        ></textarea>
+
+        <div class="p2-counter">
+          <span id="p2-seo-description-count">0</span>/170
+        </div>
+
+      </section>
+
+      <section class="p2-card">
+
+        <label>
+          Article Content
+        </label>
+
+        <div class="p2-toolbar">
+
+          <button type="button" data-cmd="bold">
+            <b>B</b>
+          </button>
+
+          <button type="button" data-cmd="italic">
+            <i>I</i>
+          </button>
+
+          <button type="button" data-cmd="underline">
+            <u>U</u>
+          </button>
+
+          <button type="button" data-cmd="formatBlock"
+                  data-value="h2">
+            H2
+          </button>
+
+          <button type="button" data-cmd="formatBlock"
+                  data-value="h3">
+            H3
+          </button>
+
+          <button type="button" data-cmd="insertUnorderedList">
+            List
+          </button>
+
+          <button type="button" data-cmd="insertOrderedList">
+            Numbered
+          </button>
+
+          <button type="button" id="p2-link-btn">
+            Link
+          </button>
+
+          <button type="button" id="p2-quote-btn">
+            Quote
+          </button>
+
+        </div>
+
+        <div
+          id="p2-editor"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          class="p2-editor"
+          data-placeholder="Start writing your article..."
+        ></div>
+
+        <div class="p2-stats">
+          <span>
+            Words: <b id="p2-word-count">0</b>
+          </span>
+
+          <span>
+            Characters: <b id="p2-char-count">0</b>
+          </span>
+        </div>
+
+      </section>
+
+      <section class="p2-card">
+
+        <label for="p2-schedule">
+          Schedule Date & Time
+        </label>
+
+        <input
+          id="p2-schedule"
+          type="datetime-local"
+        >
+
+        <p class="p2-help">
+          Scheduling saves a future publication date.
+          Actual automatic publishing requires server-side
+          scheduling to be configured.
+        </p>
+
+      </section>
+
+      <div class="p2-actions">
+
+        <button
+          type="button"
+          id="p2-save-draft"
+        >
+          Save Draft
+        </button>
+
+        <button
+          type="button"
+          id="p2-preview-btn"
+        >
+          Preview
+        </button>
+
+        <button
+          type="submit"
+          id="p2-submit"
+        >
+          Submit Article
+        </button>
+
+      </div>
+
+    </form>
+
+    <section
+      id="p2-preview-panel"
+      class="p2-card"
+      hidden
+    >
+
+      <button
+        type="button"
+        id="p2-close-preview"
+      >
+        Close Preview
+      </button>
+
+      <article id="p2-preview-content"></article>
+
+    </section>
+
+  </main>
+
+  <script src="phase2.js"></script>
+
+</body>
+</html>
