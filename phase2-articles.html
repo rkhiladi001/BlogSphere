@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1">
+
+  <title>Articles | RK BlogSphere</title>
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="phase2.css">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+</head>
+
+<body>
+
+  <header class="p2-header">
+    <a class="p2-brand" href="index.html">
+      RK BlogSphere
+    </a>
+
+    <div>
+      <a href="index.html">Home</a>
+      <a href="phase2-write.html">Write</a>
+    </div>
+  </header>
+
+  <main class="p2-container">
+
+    <h1>Articles</h1>
+
+    <div id="p2-list-message"></div>
+
+    <section id="p2-article-list"></section>
+
+    <div id="p2-pagination"></div>
+
+    <hr>
+
+    <section id="p2-reader" hidden>
+
+      <button id="p2-back">
+        Back to Articles
+      </button>
+
+      <article id="p2-reader-content"></article>
+
+      <section>
+        <h2>Related Articles</h2>
+        <div id="p2-related"></div>
+      </section>
+
+    </section>
+
+  </main>
+
+  <script src="phase2-reader.js"></script>
+
+</body>
+</html>
