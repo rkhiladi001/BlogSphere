@@ -2,95 +2,132 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Contact - RK BlogSphere</title>
-<meta name="description" content="Contact RK BlogSphere.">
-<link rel="stylesheet" href="style.css">
-<style>
-.contact-container{
-max-width:800px;
-margin:40px auto;
-padding:25px;
-}
-.contact-card{
-padding:25px;
-border-radius:20px;
-}
-.contact-card p{
-line-height:1.8;
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Contact Us - RK BlogSphere</title>
+  <meta name="description" content="Contact RK BlogSphere for questions, feedback, support or collaboration.">
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="phase1-pages.css">
 </head>
 <body>
 
 <header class="topbar">
-<a class="brand" href="index.html">
-<img src="rk-blogspheere-logo.png"
-alt="RK BlogSphere"
-class="rkb-logo-image rkb-header-logo">
-</a>
+  <a class="brand" href="index.html">
+    <img
+      src="rk-blogspheere-logo.png"
+      alt="RK BlogSphere"
+      class="rkb-logo-image rkb-header-logo"
+    >
+  </a>
 
-<nav>
-<a href="index.html">Home</a>
-<a href="write.html">Write</a>
-<a href="dashboard.html">Dashboard</a>
-<a href="about.html">About</a>
-<a href="contact.html">Contact</a>
-</nav>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="write.html">Write</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="about.html">About</a>
+    <a href="contact.html">Contact</a>
+  </nav>
 </header>
 
-<main class="contact-container">
+<main class="phase1-container">
 
-<div class="contact-card">
-<h1>Contact Us</h1>
+  <section class="phase1-card">
+    <h1>Contact Us</h1>
 
-<p>
-Have a question, suggestion or feedback?
-We would love to hear from you.
-</p>
+    <p>
+      Have a question, suggestion, feedback or collaboration idea?
+      Send us a message using the form below.
+    </p>
 
-<form id="contactForm">
+    <form id="rkContactForm">
 
-<label>Your name</label>
-<input id="contactName"
-type="text"
-placeholder="Enter your name"
-required>
+      <div class="phase1-field">
+        <label for="contactName">Full Name</label>
+        <input
+          type="text"
+          id="contactName"
+          name="name"
+          maxlength="100"
+          autocomplete="name"
+          required
+        >
+      </div>
 
-<label>Your email</label>
-<input id="contactEmail"
-type="email"
-placeholder="Enter your email"
-required>
+      <div class="phase1-field">
+        <label for="contactEmail">Email Address</label>
+        <input
+          type="email"
+          id="contactEmail"
+          name="email"
+          maxlength="254"
+          autocomplete="email"
+          required
+        >
+      </div>
 
-<label>Subject</label>
-<input id="contactSubject"
-type="text"
-placeholder="Enter subject"
-required>
+      <div class="phase1-field">
+        <label for="contactSubject">Subject</label>
+        <input
+          type="text"
+          id="contactSubject"
+          name="subject"
+          maxlength="150"
+          required
+        >
+      </div>
 
-<label>Message</label>
-<textarea id="contactMessage"
-rows="6"
-placeholder="Write your message..."
-required></textarea>
+      <div class="phase1-field">
+        <label for="contactMessage">Message</label>
+        <textarea
+          id="contactMessage"
+          name="message"
+          rows="7"
+          maxlength="5000"
+          required
+        ></textarea>
+      </div>
 
-<button class="btn" type="submit">
-Send Message
-</button>
+      <!-- Honeypot anti-bot field -->
+      <div class="rk-hp-field" aria-hidden="true">
+        <label for="contactWebsite">Website</label>
+        <input
+          type="text"
+          id="contactWebsite"
+          name="website"
+          tabindex="-1"
+          autocomplete="off"
+        >
+      </div>
 
-<p id="contactStatus"></p>
+      <button type="submit" id="contactSubmit">
+        Send Message
+      </button>
 
-</form>
+      <p
+        id="contactStatus"
+        role="status"
+        aria-live="polite"
+      ></p>
 
-</div>
+    </form>
+  </section>
 
 </main>
 
 <footer>
-<p>© <span id="year"></span> RK BlogSphere</p>
+  <p>© <span id="year"></span> RK BlogSphere</p>
 </footer>
+
+<script>
+  document.getElementById('year').textContent =
+    new Date().getFullYear();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="contact.js"></script>
 
 </body>
 </html>
