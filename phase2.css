@@ -213,3 +213,57 @@
     width: 100%;
   }
 }
+/* Phase 2 Reader */
+
+#p2-article-list img,
+#p2-reader-content img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 12px;
+}
+
+#p2-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+#p2-pagination button,
+#p2-back {
+  border: none;
+  background: #512d98;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+#p2-reader-content {
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+#p2-reader-content h2,
+#p2-reader-content h3 {
+  scroll-margin-top: 20px;
+}
+
+#p2-reader-content nav ul {
+  padding-left: 22px;
+}
+
+#p2-reader-content blockquote {
+  border-left: 4px solid #6545b8;
+  padding: 12px 18px;
+  margin: 20px 0;
+  background: rgba(100, 70, 180, .06);
+}
+
+#p2-related {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 15px;
+}
