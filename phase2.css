@@ -1,0 +1,215 @@
+/* RK BlogSphere Phase 2 */
+
+.p2-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding: 18px 5%;
+  background: linear-gradient(120deg, #14254f, #5425a8);
+  color: white;
+}
+
+.p2-header a {
+  color: white;
+  text-decoration: none;
+  margin: 0 8px;
+}
+
+.p2-brand {
+  font-weight: 800;
+  font-size: 20px;
+}
+
+.p2-container {
+  width: min(1100px, 94%);
+  margin: 30px auto;
+}
+
+.p2-heading {
+  margin-bottom: 24px;
+}
+
+.p2-heading h1 {
+  margin-bottom: 8px;
+}
+
+.p2-card {
+  background: var(--card-bg, #fff);
+  color: var(--text-color, #222);
+  border: 1px solid rgba(100,100,100,.15);
+  border-radius: 16px;
+  padding: 22px;
+  margin-bottom: 22px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.05);
+}
+
+.p2-card label {
+  display: block;
+  font-weight: 700;
+  margin: 15px 0 8px;
+}
+
+.p2-card input,
+.p2-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid #ccc;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.p2-card input:focus,
+.p2-card textarea:focus {
+  outline: 2px solid #7551d8;
+  border-color: #7551d8;
+}
+
+.p2-editor {
+  min-height: 350px;
+  border: 1px solid #ccc;
+  border-radius: 10px;
+  padding: 18px;
+  margin-top: 10px;
+  outline: none;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+
+.p2-editor:empty:before {
+  content: attr(data-placeholder);
+  color: #888;
+  pointer-events: none;
+}
+
+.p2-editor h2,
+.p2-editor h3 {
+  margin-top: 20px;
+}
+
+.p2-editor img {
+  max-width: 100%;
+}
+
+.p2-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.p2-toolbar button {
+  background: #f0edff;
+  color: #35206c;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+
+.p2-toolbar button:hover {
+  background: #ded5ff;
+}
+
+.p2-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 30px;
+}
+
+.p2-actions button,
+#p2-close-preview,
+#p2-preview-btn {
+  background: linear-gradient(120deg, #392078, #6a35b8);
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.p2-actions button:disabled {
+  opacity: .6;
+  cursor: wait;
+}
+
+.p2-stats,
+.p2-counter {
+  font-size: 14px;
+  color: #666;
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  margin-top: 10px;
+}
+
+.p2-help {
+  font-size: 13px;
+  opacity: .8;
+  line-height: 1.6;
+}
+
+#p2-image-preview {
+  width: 100%;
+  max-height: 350px;
+  object-fit: contain;
+  border-radius: 12px;
+  margin-top: 15px;
+}
+
+#p2-message {
+  margin-bottom: 15px;
+  padding: 12px;
+  border-radius: 8px;
+  display: none;
+}
+
+#p2-message.p2-success {
+  display: block;
+  color: #166534;
+  background: #dcfce7;
+}
+
+#p2-message.p2-error {
+  display: block;
+  color: #991b1b;
+  background: #fee2e2;
+}
+
+#p2-preview-content {
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+
+#p2-preview-content img {
+  max-width: 100%;
+  height: auto;
+}
+
+#p2-preview-content a {
+  color: #5b32b0;
+}
+
+#p2-preview-content table {
+  max-width: 100%;
+}
+
+@media (max-width: 600px) {
+  .p2-card {
+    padding: 16px;
+  }
+
+  .p2-editor {
+    min-height: 280px;
+  }
+
+  .p2-actions {
+    flex-direction: column;
+  }
+
+  .p2-actions button {
+    width: 100%;
+  }
+}
