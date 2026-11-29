@@ -1,0 +1,160 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>FAQ - RK BlogSphere</title>
+  <meta name="description" content="Frequently asked questions about RK BlogSphere.">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="phase1-pages.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="index.html">
+    <img src="rk-blogspheere-logo.png"
+      alt="RK BlogSphere"
+      class="rkb-logo-image rkb-header-logo">
+  </a>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="write.html">Write</a>
+    <a href="dashboard.html">Dashboard</a>
+    <a href="about.html">About</a>
+    <a href="contact.html">Contact</a>
+  </nav>
+</header>
+
+<main class="phase1-container">
+  <section class="phase1-card">
+
+    <h1>Frequently Asked Questions</h1>
+
+    <input
+      type="search"
+      class="phase1-search"
+      id="faqSearch"
+      placeholder="Search questions..."
+      aria-label="Search FAQ"
+    >
+
+    <div id="faqList">
+
+      <details class="phase1-faq-item">
+        <summary>What is RK BlogSphere?</summary>
+        <p>
+          RK BlogSphere is a platform where readers
+          discover articles, ideas, knowledge and stories.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I create an account?</summary>
+        <p>
+          Use the Sign Up option on our website and
+          complete the registration form.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I write an article?</summary>
+        <p>
+          Sign in to your account and use the Write
+          page if your account has the required access.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>Can I edit my articles?</summary>
+        <p>
+          Articles may be edited through the dashboard
+          according to your account permissions.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I bookmark an article?</summary>
+        <p>
+          Sign in and use the bookmark feature on
+          supported articles.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I contact RK BlogSphere?</summary>
+        <p>
+          Visit our <a href="contact.html">Contact page</a>
+          and submit your message.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>Is registration required to read articles?</summary>
+        <p>
+          Publicly available articles can generally
+          be read without registration.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I change Dark/Light Mode?</summary>
+        <p>
+          Use the theme toggle button on the website.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I report inappropriate content?</summary>
+        <p>
+          Contact us through the Contact page and
+          include the article link and details.
+        </p>
+      </details>
+
+      <details class="phase1-faq-item">
+        <summary>How can I unsubscribe from the newsletter?</summary>
+        <p>
+          Contact the website team to request
+          removal from newsletter subscriptions.
+        </p>
+      </details>
+
+    </div>
+
+    <p id="faqNoResults" hidden>
+      No matching questions found.
+    </p>
+
+  </section>
+</main>
+
+<footer>
+  <p>© <span id="year"></span> RK BlogSphere</p>
+</footer>
+
+<script>
+document.getElementById('year').textContent =
+  new Date().getFullYear();
+
+const search = document.getElementById('faqSearch');
+const items = document.querySelectorAll('.phase1-faq-item');
+const noResults = document.getElementById('faqNoResults');
+
+search.addEventListener('input', () => {
+  const query = search.value.trim().toLowerCase();
+  let visible = 0;
+
+  items.forEach(item => {
+    const match = item.textContent.toLowerCase().includes(query);
+    item.hidden = !match;
+
+    if (match) visible++;
+  });
+
+  noResults.hidden = visible !== 0;
+});
+</script>
+
+</body>
+</html>
