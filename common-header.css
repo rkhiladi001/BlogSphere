@@ -1,0 +1,106 @@
+
+/* RK BlogSphere - Common Role Based Header */
+
+.rk-common-header {
+  position: relative;
+  z-index: 1000;
+  background: var(--header-bg, #111827);
+  color: #fff;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+  width: 100%;
+}
+
+.rk-header-inner {
+  max-width: 1200px;
+  margin: auto;
+  padding: 12px 20px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.rk-brand {
+  font-size: 20px;
+  font-weight: 800;
+  text-decoration: none;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.rk-navigation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.rk-nav-link,
+.rk-login-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 12px;
+  border-radius: 8px;
+  color: #fff;
+  text-decoration: none;
+  font-size: 14px;
+  transition: background .2s ease;
+}
+
+.rk-nav-link:hover,
+.rk-login-link:hover {
+  background: rgba(255,255,255,.14);
+}
+
+.rk-auth-area {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rk-menu-toggle {
+  display: none;
+  border: 1px solid rgba(255,255,255,.25);
+  background: transparent;
+  color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+@media (max-width: 800px) {
+  .rk-header-inner {
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .rk-menu-toggle {
+    display: block;
+  }
+
+  .rk-navigation {
+    display: none;
+    flex-basis: 100%;
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+  }
+
+  .rk-navigation.rk-nav-open {
+    display: flex;
+  }
+
+  .rk-nav-link {
+    width: 100%;
+    justify-content: flex-start;
+    box-sizing: border-box;
+  }
+
+  .rk-auth-area {
+    flex-basis: 100%;
+  }
+}
