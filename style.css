@@ -1448,3 +1448,160 @@ footer a {
     padding: 16px;
   }
 }
+/* RK BlogSphere - Phase 1 Pages */
+
+.phase1-container {
+  max-width: 1000px;
+  margin: 40px auto;
+  padding: 20px;
+}
+
+.phase1-card {
+  background: var(--card-bg, #ffffff);
+  color: inherit;
+  border-radius: 20px;
+  padding: 30px;
+  box-shadow: 0 8px 30px rgba(0,0,0,.08);
+  border: 1px solid rgba(128,128,128,.15);
+}
+
+.phase1-card h1 {
+  margin-top: 0;
+  margin-bottom: 20px;
+}
+
+.phase1-card h2 {
+  margin-top: 30px;
+}
+
+.phase1-card p,
+.phase1-card li {
+  line-height: 1.8;
+}
+
+.phase1-card a {
+  color: #6544d8;
+}
+
+.phase1-field {
+  margin-bottom: 20px;
+}
+
+.phase1-field label {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.phase1-field input,
+.phase1-field textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.phase1-field textarea {
+  resize: vertical;
+}
+
+.phase1-field input:focus,
+.phase1-field textarea:focus {
+  outline: 2px solid #7652dc;
+  outline-offset: 2px;
+}
+
+#rkContactForm button {
+  border: none;
+  padding: 14px 24px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3020a0, #8b35d1);
+  color: white;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#rkContactForm button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
+
+.rk-hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.phase1-faq-item {
+  padding: 15px 0;
+  border-bottom: 1px solid rgba(128,128,128,.25);
+}
+
+.phase1-faq-item summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding: 10px 0;
+}
+
+.phase1-faq-item p {
+  padding: 5px 10px;
+}
+
+.phase1-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid #cbd5e1;
+  margin-bottom: 20px;
+  font-size: 16px;
+}
+
+.phase1-404 {
+  text-align: center;
+  padding: 60px 20px;
+}
+
+.phase1-404 h1 {
+  font-size: clamp(60px, 15vw, 120px);
+  margin: 0;
+}
+
+.phase1-404 a {
+  display: inline-block;
+  margin-top: 20px;
+  padding: 13px 24px;
+  background: linear-gradient(135deg, #3020a0, #8b35d1);
+  color: white;
+  text-decoration: none;
+  border-radius: 12px;
+}
+
+.phase1-footer-links {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 20px;
+}
+
+.phase1-footer-links a {
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .phase1-container {
+    margin: 20px auto;
+    padding: 12px;
+  }
+
+  .phase1-card {
+    padding: 20px;
+  }
+}
