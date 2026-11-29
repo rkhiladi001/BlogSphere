@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Article | RK BlogSphere</title>
+
+<meta name="description" content="Read articles on RK BlogSphere.">
+
+<meta name="theme-color" content="#172554">
+
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="phase3.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+
+</head>
+
+<body>
+
+<header class="topbar">
+
+<a class="brand" href="index.html">
+RK BlogSphere
+</a>
+
+<nav>
+<a href="index.html">Home</a>
+<a href="phase2-articles.html">Articles</a>
+<a href="write.html">Write</a>
+<a href="dashboard.html">Dashboard</a>
+</nav>
+
+<div id="authArea"></div>
+
+</header>
+
+<main class="p3-container">
+
+<div id="p3-status">
+Loading article...
+</div>
+
+<article id="p3-article" hidden>
+
+<div class="p3-progress-container">
+<div id="p3-progress"></div>
+</div>
+
+<header class="p3-article-header">
+
+<div id="p3-category" class="p3-category"></div>
+
+<h1 id="p3-title"></h1>
+
+<div class="p3-meta">
+
+<span id="p3-author"></span>
+
+<span id="p3-date"></span>
+
+<span id="p3-reading-time"></span>
+
+<span id="p3-views"></span>
+
+</div>
+
+</header>
+
+<img
+id="p3-cover"
+class="p3-cover"
+alt="Article cover"
+hidden>
+
+<div class="p3-actions">
+
+<button id="p3-like" type="button">
+♥ Like
+</button>
+
+<button id="p3-bookmark" type="button">
+☆ Bookmark
+</button>
+
+<button id="p3-share" type="button">
+Share
+</button>
+
+<button id="p3-copy" type="button">
+Copy Link
+</button>
+
+</div>
+
+<div id="p3-content" class="p3-content"></div>
+
+<div class="p3-share-links">
+
+<a id="p3-whatsapp" target="_blank" rel="noopener">
+WhatsApp
+</a>
+
+<a id="p3-facebook" target="_blank" rel="noopener">
+Facebook
+</a>
+
+</div>
+
+<section class="p3-related-section">
+
+<h2>Related Articles</h2>
+
+<div id="p3-related"></div>
+
+</section>
+
+<section class="p3-comments-section">
+
+<h2>Comments</h2>
+
+<div id="p3-comment-status"></div>
+
+<form id="p3-comment-form">
+
+<textarea
+id="p3-comment-input"
+placeholder="Write your comment..."
+rows="4"
+maxlength="2000"
+required></textarea>
+
+<button type="submit">
+Post Comment
+</button>
+
+</form>
+
+<div id="p3-comments"></div>
+
+</section>
+
+</article>
+
+</main>
+
+<footer>
+
+<p>
+© <span id="p3-year"></span>
+RK BlogSphere
+</p>
+
+<a href="privacy.html">Privacy</a>
+<a href="contact.html">Contact</a>
+
+</footer>
+
+<script src="phase3-reader.js"></script>
+
+</body>
+</html>
