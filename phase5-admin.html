@@ -1,0 +1,373 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Super Admin - RK BlogSphere</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="phase5-admin.css">
+</head>
+
+<body>
+
+<header class="topbar p5-topbar">
+
+<a class="brand" href="index.html">
+RK <span>BlogSphere</span>
+</a>
+
+<nav>
+<a href="index.html">Home</a>
+<a href="dashboard.html">Dashboard</a>
+<a href="phase5-admin.html">Super Admin</a>
+</nav>
+
+</header>
+
+<main class="p5-container">
+
+<section class="p5-heading">
+
+<h1>Super Admin Control Center</h1>
+
+<p>
+Manage website users, roles, settings,
+audit records and system status.
+</p>
+
+</section>
+
+<div id="p5Status" class="p5-message">
+Checking access...
+</div>
+
+<div id="p5App" hidden>
+
+<!-- SIDEBAR / NAVIGATION -->
+
+<div class="p5-layout">
+
+<aside class="p5-sidebar">
+
+<button data-section="overview" class="p5-nav active">
+Overview
+</button>
+
+<button data-section="users" class="p5-nav">
+User Management
+</button>
+
+<button data-section="roles" class="p5-nav">
+Roles & Permissions
+</button>
+
+<button data-section="admins" class="p5-nav">
+Admin Management
+</button>
+
+<button data-section="logs" class="p5-nav">
+Audit Logs
+</button>
+
+<button data-section="settings" class="p5-nav">
+Website Settings
+</button>
+
+<button data-section="system" class="p5-nav">
+System Status
+</button>
+
+</aside>
+
+<div class="p5-content">
+
+<!-- OVERVIEW -->
+
+<section id="p5-overview" class="p5-section">
+
+<h2>Overview</h2>
+
+<div class="p5-stats">
+
+<div class="p5-stat">
+<span>Total Users</span>
+<strong id="p5UsersCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Total Posts</span>
+<strong id="p5PostsCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Published Posts</span>
+<strong id="p5PublishedCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Pending Posts</span>
+<strong id="p5PendingCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Categories</span>
+<strong id="p5CategoriesCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Comments</span>
+<strong id="p5CommentsCount">0</strong>
+</div>
+
+<div class="p5-stat">
+<span>Admins</span>
+<strong id="p5AdminsCount">0</strong>
+</div>
+
+</div>
+
+<button id="p5RefreshOverview" class="btn secondary">
+Refresh Overview
+</button>
+
+</section>
+
+<!-- USERS -->
+
+<section id="p5-users" class="p5-section" hidden>
+
+<h2>User Management</h2>
+
+<input
+type="search"
+id="p5UserSearch"
+placeholder="Search name, email or username">
+
+<div class="p5-table-wrap">
+
+<table class="p5-table">
+
+<thead>
+<tr>
+<th>Name</th>
+<th>Email</th>
+<th>Role</th>
+<th>Joined</th>
+<th>Action</th>
+</tr>
+</thead>
+
+<tbody id="p5UserTable"></tbody>
+
+</table>
+
+</div>
+
+</section>
+
+<!-- ROLES -->
+
+<section id="p5-roles" class="p5-section" hidden>
+
+<h2>Roles & Permissions</h2>
+
+<div class="p5-role-list">
+
+<div>
+<h3>Super Admin</h3>
+<p>Full website control, security and user roles.</p>
+</div>
+
+<div>
+<h3>Admin</h3>
+<p>Administrative access as configured by the site.</p>
+</div>
+
+<div>
+<h3>Editor</h3>
+<p>Content review and editorial management.</p>
+</div>
+
+<div>
+<h3>Author</h3>
+<p>Create and manage own articles.</p>
+</div>
+
+<div>
+<h3>Contributor</h3>
+<p>Submit content for review.</p>
+</div>
+
+<div>
+<h3>Reader</h3>
+<p>Read and interact with published content.</p>
+</div>
+
+</div>
+
+<p class="p5-warning">
+Changing roles changes the role stored in the database.
+Existing security policies must also permit the role's
+actual privileges. Hiding interface controls alone
+does not enforce permissions.
+</p>
+
+</section>
+
+<!-- ADMIN MANAGEMENT -->
+
+<section id="p5-admins" class="p5-section" hidden>
+
+<h2>Admin Management</h2>
+
+<p>
+Promote or demote users using the User Management section.
+</p>
+
+<button
+class="btn secondary"
+id="p5OpenUsers">
+Open User Management
+</button>
+
+<div id="p5AdminList"></div>
+
+</section>
+
+<!-- AUDIT LOGS -->
+
+<section id="p5-logs" class="p5-section" hidden>
+
+<h2>Audit Logs</h2>
+
+<button id="p5RefreshLogs" class="btn secondary">
+Refresh Logs
+</button>
+
+<div class="p5-table-wrap">
+
+<table class="p5-table">
+
+<thead>
+<tr>
+<th>Action</th>
+<th>Target</th>
+<th>Details</th>
+<th>Date</th>
+</tr>
+</thead>
+
+<tbody id="p5LogTable"></tbody>
+
+</table>
+
+</div>
+
+</section>
+
+<!-- SETTINGS -->
+
+<section id="p5-settings" class="p5-section" hidden>
+
+<h2>Website Settings</h2>
+
+<div class="p5-setting">
+
+<label for="p5SiteName">
+Website Name
+</label>
+
+<input
+id="p5SiteName"
+maxlength="100"
+placeholder="RK BlogSphere">
+
+<button
+class="btn"
+data-setting="site_name">
+Save Website Name
+</button>
+
+</div>
+
+<div class="p5-setting">
+
+<label for="p5SiteDescription">
+Website Description
+</label>
+
+<textarea
+id="p5SiteDescription"
+maxlength="1000"
+placeholder="Website description"></textarea>
+
+<button
+class="btn"
+data-setting="site_description">
+Save Description
+</button>
+
+</div>
+
+<div class="p5-setting">
+
+<label for="p5ContactEmail">
+Contact Email
+</label>
+
+<input
+id="p5ContactEmail"
+type="email"
+maxlength="254"
+placeholder="Contact email">
+
+<button
+class="btn"
+data-setting="contact_email">
+Save Contact Email
+</button>
+
+</div>
+
+<button
+id="p5LoadSettings"
+class="btn secondary">
+Load Saved Settings
+</button>
+
+</section>
+
+<!-- SYSTEM -->
+
+<section id="p5-system" class="p5-section" hidden>
+
+<h2>System Status</h2>
+
+<button id="p5CheckSystem" class="btn secondary">
+Check System
+</button>
+
+<div id="p5SystemResults"></div>
+
+</section>
+
+</div>
+
+</div>
+
+</div>
+
+</main>
+
+<footer>
+<p>© <span id="p5Year"></span> RK BlogSphere</p>
+</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="phase5-admin.js"></script>
+
+</body>
+</html>
