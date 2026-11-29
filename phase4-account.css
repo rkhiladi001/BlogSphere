@@ -1,0 +1,188 @@
+/* RK BlogSphere Phase 4 Reader Account */
+
+.p4-container{
+max-width:1000px;
+width:100%;
+margin:35px auto;
+padding:20px;
+box-sizing:border-box;
+}
+
+.p4-heading{
+margin-bottom:25px;
+}
+
+.p4-heading h1{
+font-size:clamp(28px,5vw,40px);
+}
+
+.p4-heading p{
+opacity:.75;
+line-height:1.7;
+}
+
+.p4-status{
+padding:15px;
+margin:15px 0;
+}
+
+.p4-card{
+padding:25px;
+margin:25px 0;
+border-radius:18px;
+background:var(--card-bg,rgba(128,128,128,.08));
+border:1px solid rgba(128,128,128,.2);
+}
+
+.p4-card h2{
+margin-top:0;
+}
+
+.p4-profile-preview{
+display:flex;
+justify-content:center;
+align-items:center;
+margin:25px 0;
+}
+
+#p4-avatar-preview{
+width:120px;
+height:120px;
+object-fit:cover;
+border-radius:50%;
+border:3px solid #765cff;
+}
+
+#p4-avatar-placeholder{
+width:120px;
+height:120px;
+display:flex;
+align-items:center;
+justify-content:center;
+border-radius:50%;
+background:rgba(128,128,128,.15);
+font-size:50px;
+}
+
+#p4-profile-form{
+display:flex;
+flex-direction:column;
+gap:12px;
+}
+
+#p4-profile-form label{
+font-weight:bold;
+margin-top:8px;
+}
+
+#p4-profile-form input,
+#p4-profile-form textarea{
+width:100%;
+box-sizing:border-box;
+padding:13px;
+border-radius:10px;
+border:1px solid rgba(128,128,128,.35);
+background:transparent;
+color:inherit;
+font:inherit;
+}
+
+#p4-profile-form textarea{
+resize:vertical;
+}
+
+#p4-profile-form button,
+.p4-section-heading button{
+padding:12px 18px;
+border:0;
+border-radius:10px;
+background:#512d98;
+color:white;
+font-weight:bold;
+cursor:pointer;
+}
+
+.p4-section-heading{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:15px;
+flex-wrap:wrap;
+}
+
+.p4-item{
+padding:15px;
+margin:15px 0;
+border:1px solid rgba(128,128,128,.25);
+border-radius:12px;
+overflow-wrap:anywhere;
+}
+
+.p4-item h3{
+margin-top:0;
+}
+
+.p4-item p{
+line-height:1.7;
+}
+
+.p4-item a{
+color:#8b75ff;
+font-weight:bold;
+text-decoration:none;
+}
+
+.p4-item a:hover{
+text-decoration:underline;
+}
+
+.p4-item button{
+padding:9px 12px;
+border:0;
+border-radius:8px;
+cursor:pointer;
+background:#512d98;
+color:white;
+margin-top:10px;
+}
+
+.p4-unread{
+border-left:5px solid #765cff;
+}
+
+.p4-read{
+opacity:.7;
+}
+
+.p4-empty{
+padding:15px;
+opacity:.7;
+}
+
+.p4-date{
+font-size:13px;
+opacity:.7;
+margin:8px 0;
+}
+
+.p4-actions{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+}
+
+@media(max-width:600px){
+
+.p4-container{
+padding:12px;
+}
+
+.p4-card{
+padding:18px;
+}
+
+.p4-section-heading{
+align-items:flex-start;
+}
+
+}
