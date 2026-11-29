@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>My Account | RK BlogSphere</title>
+
+<meta name="description" content="Manage your RK BlogSphere reader account.">
+
+<meta name="theme-color" content="#172554">
+
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="phase4-account.css">
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+
+</head>
+
+<body>
+
+<header class="topbar">
+
+<a class="brand" href="index.html">
+RK BlogSphere
+</a>
+
+<nav>
+<a href="index.html">Home</a>
+<a href="phase2-articles.html">Articles</a>
+<a href="write.html">Write</a>
+<a href="dashboard.html">Dashboard</a>
+<a href="about.html">About</a>
+</nav>
+
+<div id="authArea"></div>
+
+</header>
+
+<main class="p4-container">
+
+<header class="p4-heading">
+
+<h1>My Account</h1>
+
+<p>
+Manage your profile, bookmarks, comments
+and notifications.
+</p>
+
+</header>
+
+<div id="p4-status" class="p4-status">
+Loading your account...
+</div>
+
+<div id="p4-dashboard" hidden>
+
+<!-- PROFILE -->
+
+<section class="p4-card">
+
+<h2>My Profile</h2>
+
+<div class="p4-profile-preview">
+
+<img
+id="p4-avatar-preview"
+src=""
+alt="Profile photo"
+hidden>
+
+<div id="p4-avatar-placeholder">
+👤
+</div>
+
+</div>
+
+<form id="p4-profile-form">
+
+<label for="p4-username">
+Username
+</label>
+
+<input
+id="p4-username"
+type="text"
+maxlength="50"
+autocomplete="username">
+
+<label for="p4-bio">
+Bio
+</label>
+
+<textarea
+id="p4-bio"
+rows="4"
+maxlength="1000"></textarea>
+
+<label for="p4-mobile">
+Mobile Number (Optional)
+</label>
+
+<input
+id="p4-mobile"
+type="tel"
+maxlength="30"
+autocomplete="tel">
+
+<label for="p4-avatar">
+Profile Photo URL
+</label>
+
+<input
+id="p4-avatar"
+type="url"
+placeholder="https://example.com/photo.jpg">
+
+<button type="submit">
+Save Profile
+</button>
+
+<div
+id="p4-profile-message"
+aria-live="polite">
+</div>
+
+</form>
+
+</section>
+
+<!-- NOTIFICATIONS -->
+
+<section class="p4-card">
+
+<div class="p4-section-heading">
+
+<h2>Notifications</h2>
+
+<button
+id="p4-refresh-notifications"
+type="button">
+Refresh
+</button>
+
+</div>
+
+<div id="p4-notifications"></div>
+
+</section>
+
+<!-- BOOKMARKS -->
+
+<section class="p4-card">
+
+<h2>My Bookmarks</h2>
+
+<div id="p4-bookmarks"></div>
+
+</section>
+
+<!-- COMMENT HISTORY -->
+
+<section class="p4-card">
+
+<h2>My Comment History</h2>
+
+<div id="p4-comments"></div>
+
+</section>
+
+</div>
+
+</main>
+
+<footer>
+
+<p>
+© <span id="p4-year"></span>
+RK BlogSphere
+</p>
+
+<a href="privacy.html">Privacy</a> |
+<a href="contact.html">Contact</a>
+
+</footer>
+
+<script src="phase4-account.js"></script>
+
+</body>
+</html>
