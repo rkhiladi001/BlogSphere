@@ -1105,7 +1105,7 @@
           <textarea id="postContent" hidden required></textarea>
           <div class="rkb-editor-stats"><span id="rkbWordCount">0 words</span><span id="rkbCharCount">0 characters</span><span id="rkbReadTime">1 min read</span></div>
           <label for="postImage">Cover Image (optional)</label><input id="postImage" type="file" accept="image/*"><div id="rkbCoverPreview"></div>
-          <label for="postStatus">Article Status</label><select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option></select>
+          <label for="postStatus">Article Status</label><select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option>${['editor','admin','super_admin'].includes(state.profile?.role) ? '<option value="published">Published</option>' : ''}</select>
           <div class="rkb-writing-actions"><button class="btn" type="button" data-editor-preview>Preview</button><button class="btn" type="button" data-editor-focus>Writing Focus</button><button class="btn" type="submit">Submit Article</button></div>
           <p id="rkbAutosaveStatus" aria-live="polite">Draft backup ready</p>
         </form>
