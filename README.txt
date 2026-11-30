@@ -1,19 +1,12 @@
-RK BlogSphere - Phase 4 initial Writing Studio refinement
+RK BlogSphere Phase 4 - Writing Studio incremental update
 
 Changed file: app.js
+Adds:
+- Local browser recovery for unsaved title, excerpt, content and category (per signed-in user).
+- Recovers stored text when opening a blank writing form.
+- Article preview in a separate browser tab with escaped text.
+- Clears local recovery data after successful save.
 
-Includes:
-- Live article word count and character count while writing
-- Article title limit (160 characters)
-- Existing draft / pending-review submission workflow retained
-- Existing image upload, category, excerpt and edit flow retained
-
-Install:
-1. Backup your website files.
-2. Extract this ZIP.
-3. Replace app.js only in the website root.
-4. Deploy to Netlify.
-
-This is a limited client-side refinement, not a complete writing workflow overhaul.
-Scheduling, autosave, rich-text editing, revision history and server-side workflow/security
-need separate implementation and Supabase schema/permission validation.
+Install: back up your existing app.js, replace it with this app.js, then deploy.
+Note: recovery is browser-local and is NOT Supabase autosave. Preview displays text-only content and does not render rich HTML.
+Test locally; no live deployment/database test has been performed.
