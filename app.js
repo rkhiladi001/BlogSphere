@@ -200,62 +200,18 @@
     }
   }
 
-  // AUTH BUTTONS - render reliably even if a page omitted #authArea.
+  // The shared header owns authentication controls on all pages.
+  // This fallback is retained only for a legacy page without the shared header.
   function renderAuth() {
+    if (document.querySelector('#siteHeader #authArea')) return;
+
     let area = $('authArea') || document.querySelector('[data-auth-area]');
+    if (!area) return;
 
-    if (!area) {
-      const header = document.querySelector('.topbar nav') ||
-        document.querySelector('header nav') ||
-        document.querySelector('.topbar') ||
-        document.querySelector('header');
-
-      if (!header) {
-        console.warn('RK BlogSphere: #authArea was not found and no header fallback exists.');
-        return;
-      }
-
-      area = document.createElement('div');
-      area.id = 'authArea';
-      area.className = 'auth-area';
-      header.appendChild(area);
-    }
-
-    area.hidden = false;
-    area.removeAttribute('hidden');
-    area.classList.add('auth-area');
-    area.style.setProperty('display', 'flex', 'important');
-    area.style.setProperty('visibility', 'visible', 'important');
-    area.style.setProperty('opacity', '1', 'important');
-    area.style.alignItems = 'center';
-    area.style.gap = '8px';
-
-    if (!isLoggedIn()) {
-      area.innerHTML = `
-        <button class="btn auth-btn" type="button" data-action="login">
-          Sign In
-        </button>
-        <button class="btn auth-btn" type="button" data-action="signup">
-          Sign Up
-        </button>
-      `;
-      return;
-    }
-
-    area.innerHTML = `
-      <div class="auth-user" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <img
-          src="${getAvatar()}"
-          alt="Profile"
-          width="36"
-          height="36"
-          style="border-radius:50%;object-fit:cover"
-        >
-        <span>${esc(getUserName())}</span>
-        <a class="btn auth-btn" href="phase4-account.html">My Profile</a>
-        <button class="btn auth-btn" type="button" data-action="logout">Logout</button>
-      </div>
-    `;
+    area.innerHTML = isLoggedIn()
+      ? `<span class="auth-user-name">${esc(getUserName())}</span>
+         <button class="btn auth-btn" type="button" data-action="logout">Log Out</button>`
+      : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
   // AUTH MODAL
@@ -491,7 +447,7 @@
             type="tel"
             id="profilePhone"
             value="${esc(state.profile.phone || '')}"
-            placeholder="Enter mobile number"
+            placeholder="Enter your password"
           >
 
           <label>Bio</label>
@@ -529,8 +485,9 @@
   async function uploadProfilePhoto(file) {
     if (!state.db || !isLoggedIn()) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.');
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+    if (!allowedTypes.has(file.type)) {
+      alert('Please select a JPG, PNG, WEBP or GIF image.');
       return;
     }
 
@@ -546,15 +503,17 @@
         `${state.session.user.id}/profile-${Date.now()}.${extension}`;
 
       const { error: uploadError } = await state.db.storage
-        .from('blog-images')
+        .from('profile-photos')
         .upload(path, file, {
-          upsert: true
+          upsert: false,
+          cacheControl: '3600',
+          contentType: file.type
         });
 
       if (uploadError) throw uploadError;
 
       const { data } = state.db.storage
-        .from('blog-images')
+        .from('profile-photos')
         .getPublicUrl(path);
 
       const { data: updatedProfile, error } = await state.db
@@ -841,6 +800,7 @@
             <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
             <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
             <div class="home-article-meta">
+              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
               <span>${esc(post.author_name || 'Author')}</span>
               <span>${formatDate(post.created_at)}</span>
             </div>
@@ -855,83 +815,42 @@
     }).join('');
   }
 
-  // OPEN POST
+  // OPEN POST - internal review preview for editors/admins.
+  // Public Home cards navigate separately to the same full reader as Articles.
   async function openPost(postId) {
     if (!state.db) return;
-
     try {
       const { data: post, error } = await state.db
         .from('posts')
         .select('*')
         .eq('id', postId)
         .single();
-
       if (error) throw error;
 
       showModal(`
         <article class="single-post">
-
-          ${(post.cover_image || post.image_url) ? `
-            <img
-              src="${esc(post.cover_image || post.image_url)}"
-              alt="${esc(post.title)}"
-              class="single-post-cover"
-            >
-          ` : ''}
-
+          ${(post.cover_image || post.image_url) ? `<img src="${esc(post.cover_image || post.image_url)}" alt="${esc(post.title)}" class="single-post-cover">` : ''}
           <span>${esc(categoryName(post.category_id))}</span>
-
           <h1>${esc(post.title)}</h1>
-
-          <p>
-            By ${esc(post.author_name || 'Author')}
-            · ${formatDate(post.created_at)}
-          </p>
-
-          <div class="post-content">
-            ${esc(post.content).replace(/\n/g, '<br>')}
-          </div>
-
+          <p>By ${esc(post.author_name || 'Author')} · ${formatDate(post.created_at)}</p>
+          <div class="post-content">${esc(post.content || '').replace(/\n/g, '<br>')}</div>
           <hr>
-
           <h3>Comments</h3>
-
-          <div id="commentsArea">
-            Loading comments...
-          </div>
-
-          ${isLoggedIn() ? `
-            <form id="commentForm">
-              <textarea
-                id="commentText"
-                placeholder="Write your comment..."
-                required
-                rows="3"
-              ></textarea>
-
-              <button type="submit">
-                Submit Comment
-              </button>
-            </form>
-          ` : `
-            <p>Please sign in to comment.</p>
-          `}
-
+          <div id="commentsArea">Loading comments...</div>
+          ${isLoggedIn() ? `<form id="commentForm"><textarea id="commentText" placeholder="Write your comment..." required rows="3"></textarea><button type="submit">Submit Comment</button></form>` : `<p>Please sign in to comment.</p>`}
         </article>
       `);
-
       await loadComments(postId);
-
       $('commentForm')?.addEventListener('submit', async event => {
         event.preventDefault();
         await addComment(postId);
       });
-
     } catch (error) {
       alert('Unable to open article: ' + error.message);
     }
-                                    }
-    // LOAD COMMENTS
+  }
+
+  // LOAD COMMENTS
   async function loadComments(postId) {
     const host = $('commentsArea');
     if (!host || !state.db) return;
@@ -1825,7 +1744,8 @@
       }
 
       if (target.dataset.postId) {
-        openPost(target.dataset.postId);
+        // Home cards use the same dedicated reader experience as the Articles page.
+        location.href = `phase2-articles.html?article=${encodeURIComponent(target.dataset.postId)}`;
         return;
       }
 
@@ -1909,6 +1829,22 @@
         await window.RK_HEADER.refresh();
       } catch (headerError) {
         console.warn('RK BlogSphere header refresh failed:', headerError);
+      }
+    }
+
+    // Return users to Gallery after signing in from its download control.
+    if (session?.user) {
+      try {
+        const destination = localStorage.getItem('rkb_after_login');
+        if (destination === 'gallery.html') {
+          localStorage.removeItem('rkb_after_login');
+          if (location.pathname.split('/').pop() === 'index.html' || location.pathname.endsWith('/')) {
+            location.replace('gallery.html');
+            return;
+          }
+        }
+      } catch (redirectError) {
+        console.warn('Post-login redirect could not be completed:', redirectError);
       }
     }
   }

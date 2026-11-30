@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explore the RK BlogSphere image gallery with photographs and featured images from published articles.">
+  <meta name="description" content="Browse and download images from the RK BlogSphere image gallery.">
   <meta name="theme-color" content="#172554">
-  <title>Gallery | RK BlogSphere</title>
+  <title>Image Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="gallery.css">
@@ -15,80 +15,32 @@
 <body>
   <main class="rkg-shell">
     <section class="rkg-hero" aria-labelledby="rkg-title">
-      <div class="rkg-hero-copy">
-        <span class="rkg-eyebrow">RK BLOGSPHERE MEDIA</span>
+      <div>
+        <span class="rkg-eyebrow">RK BLOGSPHERE</span>
         <h1 id="rkg-title">Image Gallery</h1>
-        <p>Explore featured photographs and images shared inside our published articles.</p>
+        <p>Browse images shared in the RK BlogSphere gallery. Sign in to download images.</p>
       </div>
-      <div class="rkg-hero-stat" aria-live="polite">
-        <strong id="rkg-total-count">—</strong>
-        <span>Images</span>
+      <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Images</span></div>
+    </section>
+
+    <section id="rkg-upload-panel" class="rkg-upload-panel" hidden>
+      <div>
+        <h2>Upload Gallery Images</h2>
+        <p>Only image files are accepted. Gallery uploads are separate from articles.</p>
+      </div>
+      <div class="rkg-upload-controls">
+        <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
+        <button id="rkg-upload" type="button">Upload Images</button>
       </div>
     </section>
 
-    <section class="rkg-tools" aria-label="Gallery filters">
-      <label class="rkg-search-wrap">
-        <span class="rkg-sr-only">Search images and articles</span>
-        <span aria-hidden="true">⌕</span>
-        <input id="rkg-search" type="search" placeholder="Search image, article or caption..." autocomplete="off">
-      </label>
-      <label>
-        <span class="rkg-field-label">Category</span>
-        <select id="rkg-category"><option value="">All categories</option></select>
-      </label>
-      <label>
-        <span class="rkg-field-label">Image type</span>
-        <select id="rkg-type">
-          <option value="all">All images</option>
-          <option value="cover">Featured covers</option>
-          <option value="inline">Article images</option>
-        </select>
-      </label>
-      <label>
-        <span class="rkg-field-label">Sort by</span>
-        <select id="rkg-sort">
-          <option value="newest">Newest first</option>
-          <option value="oldest">Oldest first</option>
-          <option value="title">Article title</option>
-        </select>
-      </label>
-      <label class="rkg-saved-filter">
-        <input id="rkg-saved-only" type="checkbox">
-        <span>Saved images</span>
-      </label>
-      <button id="rkg-refresh" class="rkg-refresh-btn" type="button">Refresh</button>
-    </section>
-
-    <div class="rkg-results-row">
-      <p id="rkg-message" role="status" aria-live="polite">Loading gallery images...</p>
-      <span id="rkg-result-count"></span>
+    <div class="rkg-toolbar">
+      <p id="rkg-message" role="status" aria-live="polite">Loading images...</p>
+      <button id="rkg-refresh" type="button">Refresh</button>
     </div>
 
-    <section id="rkg-grid" class="rkg-grid" aria-label="Published article images"></section>
-    <div class="rkg-more-wrap">
-      <button id="rkg-load-more" class="rkg-more-btn" type="button" hidden>Load More Images</button>
-    </div>
+    <section id="rkg-grid" class="rkg-grid" aria-label="Gallery images"></section>
   </main>
-
-  <div id="rkg-lightbox" class="rkg-lightbox" hidden role="dialog" aria-modal="true" aria-label="Image viewer">
-    <button id="rkg-close" class="rkg-close" type="button" aria-label="Close image viewer">×</button>
-    <button id="rkg-prev" class="rkg-arrow rkg-prev" type="button" aria-label="Previous image">‹</button>
-    <figure class="rkg-viewer">
-      <img id="rkg-viewer-image" src="" alt="">
-      <figcaption>
-        <strong id="rkg-viewer-title"></strong>
-        <span id="rkg-viewer-caption"></span>
-        <div class="rkg-viewer-actions">
-          <a id="rkg-open-article" href="phase2-articles.html">Open Article</a>
-          <button id="rkg-copy-link" type="button">Copy Image Link</button>
-          <button id="rkg-share" type="button">Share</button>
-          <button id="rkg-save" type="button">Save Image</button>
-        </div>
-      </figcaption>
-    </figure>
-    <button id="rkg-next" class="rkg-arrow rkg-next" type="button" aria-label="Next image">›</button>
-    <span id="rkg-viewer-counter" class="rkg-viewer-counter"></span>
-  </div>
 
   <script src="gallery.js"></script>
   <script src="common-header.js"></script>

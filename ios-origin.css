@@ -1,0 +1,189 @@
+/* RK BlogSphere — iOS / Origin OS inspired visual system */
+:root {
+  color-scheme: light;
+  --rk-ios-bg: #f3f6fc;
+  --rk-ios-surface: rgba(255,255,255,.84);
+  --rk-ios-surface-solid: #ffffff;
+  --rk-ios-text: #17243d;
+  --rk-ios-muted: #71809a;
+  --rk-ios-blue: #2878f0;
+  --rk-ios-violet: #6256e8;
+  --rk-ios-line: rgba(103,126,164,.16);
+  --rk-ios-shadow: 0 16px 42px rgba(37,62,111,.09);
+  --rk-ios-radius: 24px;
+}
+
+html { scroll-behavior: smooth; background: var(--rk-ios-bg); }
+body {
+  color: var(--rk-ios-text);
+  background:
+    radial-gradient(ellipse at 5% 0%, rgba(83,153,255,.10), transparent 34rem),
+    radial-gradient(ellipse at 96% 12%, rgba(129,111,255,.08), transparent 32rem),
+    var(--rk-ios-bg) !important;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -.012em;
+}
+
+/* Large brand mark, compact single account control, glass navigation. */
+#siteHeader { background: transparent !important; border: 0 !important; box-shadow: 0 10px 34px rgba(23,47,91,.12) !important; }
+.rk-site-header { box-shadow: 0 10px 34px rgba(23,47,91,.12); }
+.rk-top-header {
+  background: linear-gradient(118deg, #071a3c 0%, #102f67 54%, #2454a2 100%) !important;
+  border-bottom: 1px solid rgba(255,255,255,.14) !important;
+}
+.rk-top-inner { min-height: 148px; padding: 9px 0; }
+.rk-brand { gap: 17px; }
+#siteHeader .rk-header-logo-img {
+  width: 252px !important;
+  height: 142px !important;
+  max-width: 40vw;
+  object-fit: contain !important;
+  background: transparent !important;
+  padding: 0 !important;
+  border-radius: 0 !important;
+  filter: drop-shadow(0 8px 15px rgba(0,0,0,.16));
+}
+.rk-brand-copy { gap: 4px; }
+.rk-brand-name { letter-spacing: -.035em; font-size: clamp(22px, 2.4vw, 31px) !important; }
+.rk-brand-tagline { opacity: .82; }
+.rk-account-tools, .rk-auth-area { gap: 10px; }
+.rk-auth-btn {
+  border: 1px solid rgba(255,255,255,.32) !important;
+  border-radius: 999px !important;
+  padding: 12px 18px !important;
+  min-height: 44px;
+  background: linear-gradient(135deg, #70b8ff, #8a80ff) !important;
+  color: #071a3c !important;
+  font-size: 14px;
+  font-weight: 800;
+  box-shadow: 0 7px 20px rgba(75,127,255,.25);
+}
+.rk-auth-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+.rk-signed-in-label { color: #bcd8ff; }
+.rk-account-name { color: white; }
+.rk-auth-loading { color: #d8e7ff; font-size: 13px; }
+.rk-nav-header {
+  background: rgba(10,45,98,.96) !important;
+  border-bottom: 1px solid rgba(255,255,255,.14) !important;
+  backdrop-filter: blur(18px);
+}
+.rk-nav-inner { min-height: 56px; }
+.rk-nav-link { border-radius: 999px !important; padding: 10px 15px !important; }
+.rk-nav-link:hover, .rk-nav-link.is-active {
+  color: #10234a !important;
+  background: linear-gradient(135deg, #d5eaff, #e4e0ff) !important;
+  border-color: transparent !important;
+}
+.rk-menu-toggle { border-radius: 999px !important; }
+
+/* Shared glass cards and controls. */
+main, .p2-container, .p3-container, .p4-container, .p5-container, .p6-container, .rkg-shell {
+  color: var(--rk-ios-text);
+}
+.p2-card, .p4-card, .p4-item, .p3-related-card, .p3-comment,
+.rkg-upload-panel, .rkg-image-card, .writebox, .dashbox, .modalcard,
+.home-article-card, .p5-card, .p6-card {
+  background: var(--rk-ios-surface) !important;
+  border: 1px solid rgba(255,255,255,.92) !important;
+  border-radius: var(--rk-ios-radius) !important;
+  box-shadow: var(--rk-ios-shadow) !important;
+  backdrop-filter: blur(18px);
+}
+.p2-container, .p3-container, .p4-container, .rkg-shell { padding-bottom: 36px; }
+.p2-card, .p4-card, .p4-item, .rkg-upload-panel, .writebox, .dashbox { padding: 24px; }
+button, .btn, input[type="submit"] {
+  border: 0;
+  border-radius: 999px !important;
+  background: linear-gradient(135deg, var(--rk-ios-blue), var(--rk-ios-violet)) !important;
+  color: white !important;
+  font-weight: 750;
+  box-shadow: 0 7px 18px rgba(64,105,216,.18);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+button:hover, .btn:hover, input[type="submit"]:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px rgba(64,105,216,.23);
+}
+button:disabled { opacity: .55; transform: none; }
+.modalcard .close {
+  width: 38px; height: 38px; padding: 0 !important;
+  background: rgba(226,235,249,.92) !important; color: #1d355c !important;
+  border: 1px solid rgba(125,148,186,.18); box-shadow: none;
+}
+input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+  color: var(--rk-ios-text);
+  background: rgba(255,255,255,.88) !important;
+  border: 1px solid rgba(125,148,186,.24) !important;
+  border-radius: 15px !important;
+  padding: 13px 15px;
+  box-shadow: inset 0 1px 2px rgba(23,47,91,.025);
+}
+input:focus, select:focus, textarea:focus {
+  outline: 3px solid rgba(72,135,245,.15) !important;
+  border-color: rgba(57,125,239,.62) !important;
+}
+label { color: #3a4d6e; font-weight: 700; }
+h1, h2, h3 { color: #152849; letter-spacing: -.035em; }
+
+/* Home feed: gallery-style article cards; small logo in the card, not the big header. */
+.home-article-card { overflow: hidden; transition: transform .22s ease, box-shadow .22s ease; }
+.home-article-card:hover { transform: translateY(-4px); box-shadow: 0 22px 45px rgba(37,62,111,.14) !important; }
+.home-article-cover { width: 100%; height: 220px; object-fit: cover; }
+.home-article-card-body { padding: 19px; }
+.home-article-title { border-radius: 12px !important; background: transparent !important; color: #162c50 !important; box-shadow: none !important; text-align: left; }
+.home-article-meta { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; color: var(--rk-ios-muted); font-size: 12px; }
+.home-article-brand { display: inline-flex; align-items: center; gap: 5px; color: #405a84; font-weight: 800; }
+.home-article-brand img { width: 23px; height: 23px; object-fit: contain; }
+.home-article-read { background: linear-gradient(135deg,#2878f0,#6256e8) !important; }
+.home-article-like, .home-article-save { background: rgba(226,236,255,.85) !important; color: #244b88 !important; }
+
+/* Articles reader — small site logo inside article, with full-size logo remaining in header. */
+.p2-reader-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 16px; }
+.p2-reader-brand img { width: 72px !important; height: 42px !important; object-fit: contain; }
+#p2-reader-content { line-height: 1.85; overflow-wrap: anywhere; }
+#p2-reader-content > h1 { font-size: clamp(30px,5vw,48px); line-height: 1.15; }
+#p2-reader-content > img { max-height: 470px; object-fit: contain; border-radius: 22px; }
+#p2-article-list .p2-card { overflow: hidden; }
+#p2-article-list .p2-card img { border-radius: 18px; }
+
+/* Gallery is a standalone image library, never an article feed. */
+.rkg-hero { padding: 30px !important; border-radius: 28px !important; background: linear-gradient(125deg,#102b5b,#3d59a0 58%,#6b69d9) !important; box-shadow: 0 18px 38px rgba(37,62,111,.16); color: #fff; }
+.rkg-hero h1, .rkg-hero p, .rkg-hero .rkg-eyebrow { color: #fff !important; }
+.rkg-image-grid, .rkg-grid { gap: 18px; }
+.rkg-image-frame { border-radius: 20px !important; overflow: hidden; }
+.rkg-download { width: 100%; }
+
+/* Account and reader panels. */
+.p3-article-header, .p3-content, .p3-related-section, .p3-comments-section { color: var(--rk-ios-text); }
+.p3-content { line-height: 1.9; }
+.p3-content blockquote { border-radius: 0 17px 17px 0; }
+.p4-profile-preview img { border: 4px solid white; box-shadow: 0 10px 25px rgba(40,90,170,.16); }
+.p4-status, .message, .p4-empty { border-radius: 16px; }
+
+.rk-site-footer {
+  background: linear-gradient(125deg,#071a3c,#153c7b 58%,#2c4b96) !important;
+  color: #eaf2ff !important;
+  border-radius: 28px 28px 0 0;
+  margin-top: 36px;
+}
+.rk-footer-legal-links a { border-radius: 999px; }
+
+@media (max-width: 900px) {
+  .rk-top-inner { min-height: 126px; }
+  #siteHeader .rk-header-logo-img { width: 205px !important; height: 116px !important; max-width: 38vw; }
+}
+@media (max-width: 680px) {
+  .rk-top-inner { width: calc(100% - 22px); flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 112px; padding: 5px 0; }
+  .rk-brand { justify-content: flex-start; gap: 7px; }
+  #siteHeader .rk-header-logo-img { width: 164px !important; height: 96px !important; max-width: 48vw; }
+  .rk-brand-copy { display: none; }
+  .rk-account-tools, .rk-auth-area { width: auto; justify-content: flex-end; }
+  .rk-auth-btn { min-height: 40px; padding: 9px 12px !important; font-size: 12px; }
+  .rk-signed-in-label { display: none; }
+  .rk-account-name { display: none; }
+  .rk-nav-inner { width: calc(100% - 22px); }
+  .rk-menu-toggle { margin: 7px 0; }
+  .p2-card, .p4-card, .rkg-upload-panel, .writebox, .dashbox { padding: 17px; }
+  .rkg-hero { padding: 22px !important; }
+  .home-article-cover { height: 190px; }
+}

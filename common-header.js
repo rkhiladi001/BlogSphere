@@ -1,5 +1,5 @@
-/* RK BlogSphere - Two independent responsive headers
-   Header 1: logo, site name, profile and authentication controls
+/* RK BlogSphere - Shared iOS / Origin-inspired header
+   Header 1: large site logo + one account control
    Header 2: role-based page navigation
 */
 (() => {
@@ -112,9 +112,8 @@
             </span>
           </a>
           <div class="rk-account-tools">
-            <div id="authArea" class="rk-auth-area" aria-label="Account controls">
-              <button class="rk-auth-btn" type="button" data-action="login">Sign In</button>
-              <button class="rk-auth-btn rk-signup-btn" type="button" data-action="signup">Sign Up</button>
+            <div id="authArea" class="rk-auth-area" aria-label="Account controls" aria-live="polite">
+              <span class="rk-auth-loading">Checking account…</span>
             </div>
           </div>
         </div>
@@ -128,6 +127,13 @@
       </header>
     `;
     document.body.prepend(mount);
+    if (!document.getElementById("rkIOSOriginStyles")) {
+      const themeLink = document.createElement("link");
+      themeLink.id = "rkIOSOriginStyles";
+      themeLink.rel = "stylesheet";
+      themeLink.href = "ios-origin.css";
+      document.head.appendChild(themeLink);
+    }
     return mount;
   }
 
@@ -149,25 +155,18 @@
     if (!area) return;
 
     if (!context.session?.user) {
+      area.dataset.authState = "guest";
       area.innerHTML = `
-        <button class="rk-auth-btn" type="button" data-action="login">Sign In</button>
-        <button class="rk-auth-btn rk-signup-btn" type="button" data-action="signup">Sign Up</button>
+        <button class="rk-auth-btn rk-auth-combined" type="button" data-action="login">Sign In / Sign Up</button>
       `;
       return;
     }
 
     const profile = context.profile || {};
-    const fullName = profile.full_name || profile.username || context.session.user.email || "My Account";
-    const avatar = profile.avatar_url || "";
-
+    const fullName = profile.full_name || profile.username || context.session.user.email || "Member";
+    area.dataset.authState = "signed-in";
     area.innerHTML = `
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
-      <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open my profile">
-        ${avatar
-          ? `<img src="${escapeHTML(avatar)}" alt="Profile photo" class="rk-profile-avatar">`
-          : `<span class="rk-profile-avatar rk-avatar-fallback" aria-hidden="true">${escapeHTML(fullName.trim().charAt(0).toUpperCase() || "U")}</span>`}
-        <span>Profile</span>
-      </a>
       <span class="rk-account-name">${escapeHTML(fullName)}</span>
       <button class="rk-auth-btn rk-logout-btn" type="button" data-action="logout">Log Out</button>
     `;
@@ -250,11 +249,7 @@
 
       const action = button.dataset.action;
       if (action === "login" || action === "signup") {
-        location.href = `index.html?auth=${action}`;
-        return;
-      }
-      if (action === "profile") {
-        location.href = "phase4-account.html";
+        location.href = `index.html?auth=${action === "signup" ? "signup" : "login"}`;
         return;
       }
       if (action === "logout") {
@@ -426,6 +421,22 @@
     renderAuth(context);
     renderFooter(context.role);
     await applySiteSettings();
+
+    const authClient = getClient();
+    if (authClient && !window.__rkHeaderAuthListener) {
+      window.__rkHeaderAuthListener = true;
+      authClient.auth.onAuthStateChange((_event, session) => {
+        // Supabase recommends deferring follow-up queries outside the auth callback.
+        setTimeout(async () => {
+          let next = { role: "guest", session: null, profile: null };
+          if (session?.user) {
+            next = await getAuthContext();
+          }
+          renderNavigation(next.role);
+          renderAuth(next);
+        }, 0);
+      });
+    }
 
     const allowedRoles = PAGE_ACCESS[currentPage()];
     if (allowedRoles && !allowedRoles.includes(context.role)) {

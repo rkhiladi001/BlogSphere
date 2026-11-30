@@ -30,7 +30,7 @@ body > header.p5-topbar {
 
 .rk-top-inner {
   width: min(100% - 36px, 1320px);
-  min-height: 118px;
+  min-height: 132px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -52,8 +52,8 @@ body > header.p5-topbar {
 .rk-header-logo-img {
   display: block;
   flex: 0 0 auto;
-  width: 188px;
-  height: 106px;
+  width: 218px;
+  height: 122px;
   object-fit: contain;
   object-position: center;
 }
@@ -314,8 +314,8 @@ body > header.p5-topbar {
     gap: 12px;
   }
   .rk-header-logo-img {
-    width: 154px;
-    height: 87px;
+    width: 174px;
+    height: 98px;
   }
   .rk-brand {
     gap: 10px;
@@ -345,8 +345,8 @@ body > header.p5-topbar {
     justify-content: center;
   }
   .rk-header-logo-img {
-    width: 138px;
-    height: 78px;
+    width: 154px;
+    height: 87px;
   }
   .rk-brand-copy {
     gap: 3px;

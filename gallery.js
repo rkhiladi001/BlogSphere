@@ -1,332 +1,210 @@
-/* RK BlogSphere Gallery - reads images only from published posts. */
+/* RK BlogSphere - independent image-only gallery. No posts/articles are queried here. */
 (() => {
   "use strict";
 
   const $ = id => document.getElementById(id);
-  const PAGE_SIZE = 16;
-  const SAVED_KEY = "rkb_gallery_saved_v1";
   const cfg = window.BLOGSPHERE_CONFIG || {};
+  const BUCKET = "gallery-images";
+  const MAX_FILE_BYTES = 8 * 1024 * 1024;
+  const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+  const UPLOAD_ROLES = new Set(["editor", "admin", "super_admin"]);
 
   const ui = {
-    search: $("rkg-search"), category: $("rkg-category"), type: $("rkg-type"),
-    sort: $("rkg-sort"), savedOnly: $("rkg-saved-only"), refresh: $("rkg-refresh"),
-    grid: $("rkg-grid"), message: $("rkg-message"), total: $("rkg-total-count"),
-    count: $("rkg-result-count"), more: $("rkg-load-more"), lightbox: $("rkg-lightbox"),
-    viewerImage: $("rkg-viewer-image"), viewerTitle: $("rkg-viewer-title"),
-    viewerCaption: $("rkg-viewer-caption"), viewerCounter: $("rkg-viewer-counter"),
-    openArticle: $("rkg-open-article"), close: $("rkg-close"), prev: $("rkg-prev"),
-    next: $("rkg-next"), copy: $("rkg-copy-link"), share: $("rkg-share"), save: $("rkg-save")
+    total: $("rkg-total-count"), message: $("rkg-message"), grid: $("rkg-grid"),
+    refresh: $("rkg-refresh"), panel: $("rkg-upload-panel"), files: $("rkg-files"),
+    upload: $("rkg-upload")
   };
+  let db = null;
+  let currentUser = null;
+  let currentRole = "guest";
+  let images = [];
 
-  const state = { db: null, images: [], filtered: [], page: 1, saved: readSaved(), activeIndex: -1, previousFocus: null };
-
-  function readSaved() {
-    try {
-      const value = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
-      return new Set(Array.isArray(value) ? value.filter(item => typeof item === "string") : []);
-    } catch { return new Set(); }
-  }
-
-  function writeSaved() {
-    try { localStorage.setItem(SAVED_KEY, JSON.stringify([...state.saved])); }
-    catch (error) { console.warn("Gallery saved list could not be stored:", error); }
-  }
-
-  function safeImageURL(value) {
-    if (!value || typeof value !== "string") return "";
-    try {
-      const url = new URL(value, location.href);
-      return url.protocol === "https:" || url.protocol === "http:" ? url.href : "";
-    } catch { return ""; }
-  }
-
-  function addImage(list, post, url, alt, type, index) {
-    const safeURL = safeImageURL(url);
-    if (!safeURL) return;
-    const key = `${post.id || post.title || "article"}|${safeURL}`;
-    if (list.some(item => item.key === key)) return;
-    list.push({
-      key, url: safeURL, alt: String(alt || post.title || "Article image").slice(0, 240),
-      title: String(post.title || "Untitled article"), excerpt: String(post.excerpt || ""),
-      postId: post.id, categoryId: post.category_id || "", category: "Uncategorized",
-      createdAt: post.created_at || "", type, index
-    });
-  }
-
-  function extractImages(posts) {
-    const result = [];
-    posts.forEach(post => {
-      addImage(result, post, post.cover_image || post.image_url, post.title, "cover", 0);
-      if (!post.content) return;
-      try {
-        const doc = new DOMParser().parseFromString(String(post.content), "text/html");
-        Array.from(doc.querySelectorAll("img[src]")).slice(0, 30).forEach((img, index) => {
-          addImage(result, post, img.getAttribute("src"), img.getAttribute("alt") || post.title, "inline", index + 1);
-        });
-      } catch (error) {
-        console.warn("Could not inspect article image markup:", error);
-      }
-    });
-    return result;
-  }
-
-  function setMessage(message) { ui.message.textContent = message; }
+  function message(text) { ui.message.textContent = text; }
 
   function emptyState(title, detail) {
-    const box = document.createElement("div");
-    box.className = "rkg-empty";
-    const strong = document.createElement("strong");
-    strong.textContent = title;
-    const p = document.createElement("p");
-    p.textContent = detail;
-    box.append(strong, p);
-    return box;
+    const wrap = document.createElement("div");
+    wrap.className = "rkg-empty";
+    const heading = document.createElement("strong");
+    heading.textContent = title;
+    const note = document.createElement("p");
+    note.textContent = detail;
+    wrap.append(heading, note);
+    return wrap;
   }
 
-  function formatDate(value) {
-    if (!value) return "Date unavailable";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+  function safeFileName(name) {
+    const base = String(name || "image").split(/[\\/]/).pop();
+    return base.replace(/[^a-z0-9._-]/gi, "_").slice(-100) || "image";
   }
 
-  function makeCard(item, index) {
-    const card = document.createElement("article");
-    card.className = "rkg-card";
-
-    const imageWrap = document.createElement("div");
-    imageWrap.className = "rkg-image-wrap";
-    const image = document.createElement("img");
-    image.className = "rkg-image";
-    image.src = item.url;
-    image.alt = item.alt;
-    image.loading = "lazy";
-    image.decoding = "async";
-    image.addEventListener("click", () => openViewer(index));
-    image.addEventListener("error", () => { card.remove(); }, { once: true });
-
-    const type = document.createElement("span");
-    type.className = "rkg-image-type";
-    type.textContent = item.type === "cover" ? "Featured Cover" : "Article Image";
-
-    const save = document.createElement("button");
-    save.type = "button";
-    save.className = `rkg-card-save${state.saved.has(item.key) ? " is-saved" : ""}`;
-    save.textContent = state.saved.has(item.key) ? "♥" : "♡";
-    save.title = state.saved.has(item.key) ? "Remove from saved images" : "Save image";
-    save.setAttribute("aria-label", save.title);
-    save.addEventListener("click", () => toggleSaved(item));
-
-    imageWrap.append(image, type, save);
-
-    const body = document.createElement("div");
-    body.className = "rkg-card-body";
-    const title = document.createElement("h2");
-    title.className = "rkg-card-title";
-    title.textContent = item.title;
-    const meta = document.createElement("div");
-    meta.className = "rkg-card-meta";
-    const category = document.createElement("span");
-    category.className = "rkg-card-category";
-    category.textContent = item.category;
-    const date = document.createElement("span");
-    date.textContent = formatDate(item.createdAt);
-    meta.append(category, date);
-    const open = document.createElement("a");
-    open.className = "rkg-card-open";
-    open.href = articleURL(item);
-    open.textContent = "View Article →";
-    body.append(title, meta, open);
-    card.append(imageWrap, body);
-    return card;
-  }
-
-  function articleURL(item) {
-    return item.postId ? `phase2-articles.html?article=${encodeURIComponent(item.postId)}` : "phase2-articles.html";
-  }
-
-  function buildFilters() {
-    const search = ui.search.value.trim().toLowerCase();
-    const category = ui.category.value;
-    const type = ui.type.value;
-    const savedOnly = ui.savedOnly.checked;
-
-    let items = state.images.filter(item => {
-      const searchable = `${item.title} ${item.excerpt} ${item.alt} ${item.category}`.toLowerCase();
-      if (search && !searchable.includes(search)) return false;
-      if (category && item.categoryId !== category) return false;
-      if (type !== "all" && item.type !== type) return false;
-      if (savedOnly && !state.saved.has(item.key)) return false;
-      return true;
-    });
-
-    if (ui.sort.value === "oldest") items.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-    else if (ui.sort.value === "title") items.sort((a, b) => a.title.localeCompare(b.title));
-    else items.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    state.filtered = items;
+  async function readUser() {
+    const auth = await db.auth.getUser();
+    currentUser = auth.data?.user || null;
+    currentRole = "guest";
+    if (currentUser) {
+      const result = await db.from("profiles").select("role").eq("id", currentUser.id).maybeSingle();
+      if (!result.error) currentRole = String(result.data?.role || "reader").toLowerCase();
+    }
+    ui.panel.hidden = !UPLOAD_ROLES.has(currentRole);
   }
 
   function render() {
-    buildFilters();
-    const end = state.page * PAGE_SIZE;
-    const visible = state.filtered.slice(0, end);
     ui.grid.replaceChildren();
-    ui.count.textContent = `${state.filtered.length} result${state.filtered.length === 1 ? "" : "s"}`;
-    ui.total.textContent = String(state.images.length);
-
-    if (!state.filtered.length) {
-      ui.grid.appendChild(emptyState("No images found", ui.savedOnly.checked ? "Save an image to build your personal collection, or change the filters." : "Try another search or category. Images appear here when published articles contain a cover or in-article image."));
-      ui.more.hidden = true;
+    ui.total.textContent = String(images.length);
+    if (!images.length) {
+      ui.grid.appendChild(emptyState("No images uploaded yet", "New gallery images will appear here."));
       return;
     }
 
-    visible.forEach((item, index) => ui.grid.appendChild(makeCard(item, index)));
-    ui.more.hidden = visible.length >= state.filtered.length;
-    ui.more.textContent = `Load More Images (${Math.min(state.filtered.length - visible.length, PAGE_SIZE)} more)`;
-    setMessage("Browse images from published articles. Select an image to open the viewer.");
+    images.forEach(item => {
+      const card = document.createElement("article");
+      card.className = "rkg-image-card";
+      const frame = document.createElement("div");
+      frame.className = "rkg-image-frame";
+      const image = document.createElement("img");
+      image.src = item.image_url;
+      image.alt = "RK BlogSphere gallery image";
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.addEventListener("error", () => card.remove(), { once: true });
+      frame.appendChild(image);
+
+      const actions = document.createElement("div");
+      actions.className = "rkg-image-card-actions";
+      const download = document.createElement("button");
+      download.type = "button";
+      download.className = "rkg-download";
+      download.textContent = currentUser ? "⬇ Download Image" : "🔒 Sign In to Download";
+      download.addEventListener("click", () => downloadImage(item));
+      actions.appendChild(download);
+
+      card.append(frame, actions);
+      ui.grid.appendChild(card);
+    });
   }
 
-  function populateCategories(categories) {
-    const current = ui.category.value;
-    const options = [new Option("All categories", "")];
-    categories.forEach(category => options.push(new Option(category.name, category.id)));
-    ui.category.replaceChildren(...options);
-    if (categories.some(category => category.id === current)) ui.category.value = current;
-  }
-
-  function toggleSaved(item) {
-    if (state.saved.has(item.key)) state.saved.delete(item.key);
-    else state.saved.add(item.key);
-    writeSaved();
-    render();
-    if (!ui.lightbox.hidden && state.activeIndex >= 0) updateViewer();
-  }
-
-  function openViewer(index) {
-    if (index < 0 || index >= state.filtered.length) return;
-    state.activeIndex = index;
-    state.previousFocus = document.activeElement;
-    updateViewer();
-    ui.lightbox.hidden = false;
-    document.body.classList.add("rkg-modal-open");
-    ui.close.focus();
-  }
-
-  function updateViewer() {
-    const item = state.filtered[state.activeIndex];
-    if (!item) return;
-    ui.viewerImage.src = item.url;
-    ui.viewerImage.alt = item.alt;
-    ui.viewerTitle.textContent = item.title;
-    ui.viewerCaption.textContent = `${item.category} • ${item.type === "cover" ? "Featured cover" : "Article image"} • ${formatDate(item.createdAt)}`;
-    ui.openArticle.href = articleURL(item);
-    ui.viewerCounter.textContent = `${state.activeIndex + 1} / ${state.filtered.length}`;
-    ui.save.textContent = state.saved.has(item.key) ? "♥ Saved" : "♡ Save Image";
-  }
-
-  function closeViewer() {
-    ui.lightbox.hidden = true;
-    ui.viewerImage.removeAttribute("src");
-    document.body.classList.remove("rkg-modal-open");
-    if (state.previousFocus && typeof state.previousFocus.focus === "function") state.previousFocus.focus();
-  }
-
-  function moveViewer(delta) {
-    if (!state.filtered.length) return;
-    state.activeIndex = (state.activeIndex + delta + state.filtered.length) % state.filtered.length;
-    updateViewer();
-  }
-
-  async function copyText(value) {
-    try {
-      await navigator.clipboard.writeText(value);
-      setMessage("Image link copied.");
-    } catch {
-      const field = document.createElement("textarea");
-      field.value = value;
-      field.style.position = "fixed";
-      field.style.opacity = "0";
-      document.body.appendChild(field);
-      field.select();
-      const copied = document.execCommand("copy");
-      field.remove();
-      setMessage(copied ? "Image link copied." : "Could not copy the link on this browser.");
-    }
-  }
-
-  async function loadGallery() {
-    if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
-      setMessage("Supabase is not configured. Please check config.js.");
-      ui.grid.appendChild(emptyState("Gallery is not connected", "Check the Supabase project URL and public key in config.js."));
-      return;
-    }
-
+  async function loadImages() {
     ui.refresh.disabled = true;
-    ui.refresh.textContent = "Loading...";
-    setMessage("Loading published article images...");
-
+    message("Loading gallery images...");
     try {
-      state.db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-      const [postsResult, categoriesResult] = await Promise.all([
-        state.db.from("posts").select("*").ilike("status", "published").order("created_at", { ascending: false }).limit(600),
-        state.db.from("categories").select("id,name").order("name")
-      ]);
-
-      if (postsResult.error) throw postsResult.error;
-      const categories = categoriesResult.error ? [] : (categoriesResult.data || []);
-      const categoryNames = new Map(categories.map(category => [String(category.id), category.name]));
-      populateCategories(categories);
-      state.images = extractImages(postsResult.data || []);
-      state.images.forEach(item => { item.category = categoryNames.get(String(item.categoryId)) || "Uncategorized"; });
-      state.page = 1;
-      ui.total.textContent = String(state.images.length);
-      if (!state.images.length) setMessage("No published article images are available yet.");
+      const result = await db.from("gallery_images")
+        .select("id,file_name,storage_path,image_url,mime_type,file_size,created_at")
+        .order("created_at", { ascending: false });
+      if (result.error) throw result.error;
+      images = (result.data || []).filter(item => item.image_url && item.storage_path);
       render();
+      message(images.length ? "Browse the image gallery. Sign in to download." : "No images uploaded yet.");
     } catch (error) {
-      console.error("RK BlogSphere gallery load failed:", error);
-      setMessage(`Could not load gallery: ${error.message || "Please try again."}`);
-      ui.grid.replaceChildren(emptyState("Unable to load images", "Check your Supabase connection, posts table SELECT policy, and try Refresh."));
-      ui.count.textContent = "0 results";
+      console.error("Gallery load failed:", error);
+      images = [];
       ui.total.textContent = "0";
+      ui.grid.replaceChildren(emptyState("Gallery could not be loaded", "Run the Gallery setup SQL in Supabase, then refresh this page."));
+      message("Gallery error: " + (error.message || "Please try again."));
     } finally {
       ui.refresh.disabled = false;
-      ui.refresh.textContent = "Refresh";
     }
   }
 
-  [ui.search, ui.category, ui.type, ui.sort, ui.savedOnly].forEach(control => {
-    control.addEventListener(control === ui.search ? "input" : "change", () => { state.page = 1; render(); });
-  });
-  ui.refresh.addEventListener("click", loadGallery);
-  ui.more.addEventListener("click", () => { state.page += 1; render(); });
-  ui.close.addEventListener("click", closeViewer);
-  ui.prev.addEventListener("click", () => moveViewer(-1));
-  ui.next.addEventListener("click", () => moveViewer(1));
-  ui.copy.addEventListener("click", () => {
-    const item = state.filtered[state.activeIndex];
-    if (item) copyText(item.url);
-  });
-  ui.share.addEventListener("click", async () => {
-    const item = state.filtered[state.activeIndex];
-    if (!item) return;
-    const shareData = { title: item.title, text: `Image from RK BlogSphere: ${item.title}`, url: item.url };
-    try {
-      if (navigator.share) await navigator.share(shareData);
-      else await copyText(item.url);
-    } catch (error) {
-      if (error?.name !== "AbortError") setMessage("Sharing is not available on this device.");
-    }
-  });
-  ui.save.addEventListener("click", () => {
-    const item = state.filtered[state.activeIndex];
-    if (item) toggleSaved(item);
-  });
-  ui.lightbox.addEventListener("click", event => { if (event.target === ui.lightbox) closeViewer(); });
-  document.addEventListener("keydown", event => {
-    if (ui.lightbox.hidden) return;
-    if (event.key === "Escape") closeViewer();
-    else if (event.key === "ArrowLeft") moveViewer(-1);
-    else if (event.key === "ArrowRight") moveViewer(1);
-  });
+  function requireLogin() {
+    try { localStorage.setItem("rkb_after_login", "gallery.html"); } catch (_) {}
+    location.href = "index.html?auth=login";
+  }
 
-  loadGallery();
+  async function downloadImage(item) {
+    const auth = await db.auth.getUser();
+    if (!auth.data?.user) {
+      requireLogin();
+      return;
+    }
+    message("Preparing image download...");
+    try {
+      const result = await db.storage.from(BUCKET).download(item.storage_path);
+      if (result.error) throw result.error;
+      const objectURL = URL.createObjectURL(result.data);
+      const link = document.createElement("a");
+      link.href = objectURL;
+      link.download = safeFileName(item.file_name || "RK-BlogSphere-Image");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectURL);
+      message("Image download started.");
+    } catch (error) {
+      console.error("Gallery download failed:", error);
+      message("Download failed: " + (error.message || "Please try again."));
+    }
+  }
+
+  async function uploadImages() {
+    const files = Array.from(ui.files.files || []);
+    if (!files.length) { message("Please select one or more image files."); return; }
+    if (!currentUser || !UPLOAD_ROLES.has(currentRole)) {
+      message("Only signed-in Editors, Admins and Super Admins can upload gallery images.");
+      return;
+    }
+
+    const invalid = files.find(file => !ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_BYTES);
+    if (invalid) {
+      message("Only JPG, PNG, WEBP or GIF images up to 8 MB each are allowed. File: " + invalid.name);
+      return;
+    }
+
+    ui.upload.disabled = true;
+    ui.files.disabled = true;
+    let completed = 0;
+    try {
+      for (const file of files) {
+        message(`Uploading ${completed + 1} of ${files.length}: ${file.name}`);
+        const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+        const unique = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+        const path = `${currentUser.id}/${unique}.${extension}`;
+        const upload = await db.storage.from(BUCKET).upload(path, file, {
+          cacheControl: "3600", upsert: false, contentType: file.type
+        });
+        if (upload.error) throw upload.error;
+
+        const imageURL = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+        const record = await db.from("gallery_images").insert({
+          file_name: safeFileName(file.name), storage_path: path,
+          image_url: imageURL, mime_type: file.type,
+          file_size: file.size, uploaded_by: currentUser.id
+        });
+        if (record.error) {
+          await db.storage.from(BUCKET).remove([path]);
+          throw record.error;
+        }
+        completed += 1;
+      }
+      ui.files.value = "";
+      message(`${completed} image(s) uploaded successfully.`);
+      await loadImages();
+    } catch (error) {
+      console.error("Gallery upload failed:", error);
+      message("Upload failed: " + (error.message || "Check the gallery bucket and policies in Supabase."));
+      await loadImages();
+    } finally {
+      ui.upload.disabled = false;
+      ui.files.disabled = false;
+    }
+  }
+
+  async function init() {
+    if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      message("Supabase is not configured. Check config.js.");
+      ui.grid.appendChild(emptyState("Gallery is not connected", "Check the Supabase project URL and public key."));
+      return;
+    }
+    db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    try {
+      await readUser();
+      await loadImages();
+    } catch (error) {
+      console.error(error);
+      message("Could not initialize Gallery: " + (error.message || "Please refresh."));
+    }
+  }
+
+  ui.refresh.addEventListener("click", loadImages);
+  ui.upload.addEventListener("click", uploadImages);
+  init();
 })();

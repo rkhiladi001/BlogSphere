@@ -105,10 +105,12 @@
   }
 
   async function getUser() {
-    const result = await db.auth.getUser();
-
-    user = result.data?.user || null;
-
+    const sessionResult = await db.auth.getSession();
+    user = sessionResult.data?.session?.user || null;
+    if (!user) {
+      const result = await db.auth.getUser();
+      user = result.data?.user || null;
+    }
     return user;
   }
 
@@ -160,11 +162,84 @@
     displayAvatar(avatar);
 
     profile._mobileKey = mobileKey;
-    profile._avatarKey = avatarKey;
+    // avatar_url is the canonical field used by the shared header and app profile.
+    profile._avatarKey = avatarKey || "avatar_url";
   }
 
-  async function uploadProfilePhoto(){
-    const file=$("p4-avatar-file")?.files?.[0];if(!file)return;const msg=$("p4-profile-message");if(file.size>3*1024*1024){msg.textContent="Photo must be 3 MB or smaller.";return;}try{msg.textContent="Uploading photo...";const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");const path=`${user.id}/${Date.now()}.${ext}`;const upload=await db.storage.from("profile-photos").upload(path,file,{upsert:true,contentType:file.type});if(upload.error)throw upload.error;const url=db.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;$ ("p4-avatar").value=url;displayAvatar(url);msg.textContent="Photo uploaded. Click Save Profile to save changes.";}catch(e){msg.textContent="Upload failed: "+e.message+" (Storage bucket/policies check karein)";}}
+  async function uploadProfilePhoto() {
+    const input = $("p4-avatar-file");
+    const file = input?.files?.[0];
+    const msg = $("p4-profile-message");
+    if (!file) return;
+
+    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+    if (!allowedTypes.has(file.type)) {
+      msg.textContent = "Please select a JPG, PNG, WEBP or GIF image.";
+      input.value = "";
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      msg.textContent = "Profile photo must be 5 MB or smaller.";
+      input.value = "";
+      return;
+    }
+    if (!user?.id) {
+      msg.textContent = "Please sign in again before uploading a profile photo.";
+      return;
+    }
+
+    const avatarKey = profile?._avatarKey || "avatar_url";
+
+    const uploadButton = $("p4-profile-form")?.querySelector('button[type="submit"]');
+    if (uploadButton) uploadButton.disabled = true;
+    input.disabled = true;
+
+    try {
+      msg.textContent = "Uploading profile photo...";
+      const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+      const unique = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+      const path = `${user.id}/${unique}.${extension}`;
+      const upload = await db.storage.from("profile-photos").upload(path, file, {
+        upsert: false,
+        cacheControl: "3600",
+        contentType: file.type
+      });
+      if (upload.error) throw upload.error;
+
+      const publicURL = db.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;
+      if (!validImageUrl(publicURL)) throw new Error("Supabase returned an invalid image URL.");
+
+      msg.textContent = "Saving photo to your profile...";
+      const updates = { [avatarKey]: publicURL };
+      const saved = await db.from("profiles")
+        .update(updates)
+        .eq("id", user.id)
+        .select("id,avatar_url")
+        .maybeSingle();
+      if (saved.error || !saved.data) {
+        await db.storage.from("profile-photos").remove([path]);
+        throw new Error("Photo uploaded but could not be saved to your profile. Run the Profile Photo SQL setup. " + (saved.error?.message || "No profile row was updated."));
+      }
+
+      profile[avatarKey] = publicURL;
+      profile.avatar_url = publicURL;
+      profile._avatarKey = avatarKey;
+      $("p4-avatar").value = publicURL;
+      displayAvatar(publicURL);
+      msg.textContent = "Profile photo uploaded and saved successfully.";
+      if (window.RK_HEADER?.refresh) {
+        try { await window.RK_HEADER.refresh(); }
+        catch (headerError) { console.warn("Header avatar refresh failed:", headerError); }
+      }
+    } catch (error) {
+      console.error("Profile photo upload failed:", error);
+      msg.textContent = "Photo upload failed: " + (error.message || "Check the profile-photos bucket and storage policies in Supabase.");
+    } finally {
+      input.value = "";
+      input.disabled = false;
+      if (uploadButton) uploadButton.disabled = false;
+    }
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
