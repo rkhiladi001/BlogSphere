@@ -1102,13 +1102,7 @@
           <label for="postImage">Cover Image (optional)</label>
           <input id="postImage" type="file" accept="image/*">
           <label for="postStatus">Article Status</label>
-<select id="postStatus">
-  <option value="draft">Draft</option>
-  <option value="pending">Pending Review</option>
-  ${['editor', 'admin', 'super_admin'].includes(state.profile?.role)
-    ? '<option value="published">Published</option>'
-    : ''}
-</select>
+          <select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option></select>
           <button class="btn" type="submit">Submit Article</button>
         </form>
       `;
