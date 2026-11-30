@@ -10,9 +10,10 @@
     return;
   }
 
-  const db = typeof window.getRKSupabaseClient === 'function'
-    ? window.getRKSupabaseClient()
-    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+  const db = window.supabase.createClient(
+    cfg.SUPABASE_URL,
+    cfg.SUPABASE_ANON_KEY
+  );
 
   const $ = id => document.getElementById(id);
 
@@ -40,6 +41,19 @@
     message.className = type === "error"
       ? "p2-error"
       : "p2-success";
+  }
+
+  function applyEditorStyles() {
+    const color = $("p2-text-color");
+    const highlight = $("p2-highlight-color");
+    const size = $("p2-font-size");
+    const family = $("p2-font-family");
+    color?.addEventListener("input", () => { editor.focus(); document.execCommand("foreColor", false, color.value); updateCounts(); });
+    highlight?.addEventListener("input", () => { editor.focus(); document.execCommand("hiliteColor", false, highlight.value); updateCounts(); });
+    size?.addEventListener("change", () => { editor.focus(); document.execCommand("fontSize", false, size.value); updateCounts(); });
+    family?.addEventListener("change", () => { editor.focus(); document.execCommand("fontName", false, family.value); updateCounts(); });
+    $("p2-image-btn")?.addEventListener("click", () => {const url=prompt("Image URL (https://)");if(!url)return;try{const u=new URL(url);if(!["https:","http:"].includes(u.protocol))throw Error();const caption=prompt("Image caption (optional)")||"";editor.focus();document.execCommand("insertHTML",false,`<figure style="text-align:center"><img src="${u.href}" alt="${caption.replace(/[&<>"']/g,'')}" style="max-width:100%;height:auto"><figcaption>${caption.replace(/[&<>]/g,'')}</figcaption></figure>`);scheduleAutosave();}catch{alert("Enter a valid image URL.");}});
+    $("p2-table-btn")?.addEventListener("click", () => {const rows=Math.max(1,Math.min(10,Number(prompt("Number of rows?","2"))||2));const cols=Math.max(1,Math.min(8,Number(prompt("Number of columns?","2"))||2));let html='<table style="width:100%;border-collapse:collapse" border="1"><tbody>';for(let r=0;r<rows;r++){html+='<tr>';for(let c=0;c<cols;c++)html+=`<td style="padding:8px">Cell ${r+1}.${c+1}</td>`;html+='</tr>';}html+='</tbody></table><p><br></p>';editor.focus();document.execCommand("insertHTML",false,html);scheduleAutosave();});
   }
 
   function getContent() {
@@ -80,10 +94,10 @@
     const doc = parser.parseFromString(html, "text/html");
 
     const allowed = new Set([
-      "P", "BR", "B", "STRONG", "I", "EM",
-      "U", "H2", "H3", "H4", "UL", "OL",
-      "LI", "BLOCKQUOTE", "A", "IMG",
-      "DIV", "SPAN", "HR"
+      "P", "BR", "B", "STRONG", "I", "EM", "U",
+      "H1", "H2", "H3", "H4", "UL", "OL", "LI",
+      "BLOCKQUOTE", "A", "IMG", "DIV", "SPAN", "FONT", "HR",
+      "FIGURE", "FIGCAPTION", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
     ]);
 
     function clean(node) {
@@ -129,6 +143,13 @@
             ) {
               child.removeAttribute(attr.name);
             }
+          } else if (name === "style") {
+            const safe = value.split(";").map(x=>x.trim()).filter(x=>/^(color|background-color|font-size|font-family|text-align|width|max-width|height|display|margin|border|padding)\s*:/i.test(x) && !/url\s*\(|expression|javascript/i.test(x));
+            if (safe.length) child.setAttribute("style", safe.join("; ")); else child.removeAttribute("style");
+          } else if (tag === "FONT" && ["color", "face", "size"].includes(name)) {
+            if (name === "color" && !/^#[0-9a-f]{3,8}$/i.test(value)) child.removeAttribute(attr.name);
+            if (name === "face" && !/^[a-z0-9 ,_-]{1,40}$/i.test(value)) child.removeAttribute(attr.name);
+            if (name === "size" && !/^[1-7]$/.test(value)) child.removeAttribute(attr.name);
           } else if (
             tag === "IMG" &&
             name === "alt"
@@ -501,6 +522,7 @@
       });
 
     editor.addEventListener("input", scheduleAutosave);
+    applyEditorStyles();
 
     setupToolbar();
   }

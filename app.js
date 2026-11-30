@@ -1605,7 +1605,6 @@
     const cards = {
       user: [
         { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
-        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
         { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
         { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
         { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
@@ -1640,12 +1639,12 @@
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
         { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
-        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
         commonAccount
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
+        { title: 'Private Media Gallery', text: 'Upload and manage images, videos, audio and PDF files.', href: 'gallery.html', icon: '🗂️' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
@@ -1673,7 +1672,7 @@
     const canSeeWriterStats = ['contributor','author','editor','admin','super_admin'].includes(role);
     const stats = canSeeWriterStats
       ? [ ['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published] ]
-      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Gallery', 'Open'] ];
+      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'] ];
 
     host.hidden = false;
     host.innerHTML = `

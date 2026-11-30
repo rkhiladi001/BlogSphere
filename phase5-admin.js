@@ -15,9 +15,10 @@ if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
   return;
 }
 
-const db = typeof window.getRKSupabaseClient === 'function'
-  ? window.getRKSupabaseClient()
-  : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+const db = window.supabase.createClient(
+  cfg.SUPABASE_URL,
+  cfg.SUPABASE_ANON_KEY
+);
 
 const $ = (id) => document.getElementById(id);
 
@@ -123,6 +124,8 @@ async function initialize() {
     await loadUsers();
     await loadLogs();
     await loadSettings();
+    $("p5UploadSourceZip")?.addEventListener("click", uploadSourceBackup);
+    await loadSourceBackups();
 
   } catch (error) {
     appBox.hidden = true;
@@ -420,6 +423,35 @@ async function savePublicLinks(){
 }
 async function loadVaultRecords(){try{const {data,error}=await db.from("super_admin_vault").select("id,title,url,login_id,password_value,notes,created_at").order("created_at",{ascending:false});if(error)throw error;$("p5VaultRecords").innerHTML=(data||[]).map(r=>`<div class="p5-setting"><b>${escapeHTML(r.title)}</b><p><a href="${escapeHTML(r.url||"#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(r.url||"")}</a></p><p>Login: ${escapeHTML(r.login_id||"")}</p><p>Password: <code>${escapeHTML(r.password_value||"")}</code></p><p>${escapeHTML(r.notes||"")}</p><button type="button" data-vault-delete="${r.id}">Delete</button></div>`).join("");$("p5VaultRecords").querySelectorAll("[data-vault-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this record?"))return;const {error}=await db.from("super_admin_vault").delete().eq("id",b.dataset.vaultDelete);if(error)message(error.message);else loadVaultRecords();});}catch(e){$("p5VaultRecords").textContent="Vault setup not completed: "+e.message;}}
 async function addVaultRecord(){try{const title=$("p5VaultTitle").value.trim(),url=$("p5VaultUrl").value.trim(),login=$("p5VaultLogin").value.trim(),password=$("p5VaultPassword").value,notes=$("p5VaultNotes").value.trim();if(!title||!url)throw Error("Title and URL required");const {error}=await db.from("super_admin_vault").insert({title,url,login_id:login,password_value:password,notes});if(error)throw error;$("p5VaultTitle").value=$("p5VaultUrl").value=$("p5VaultLogin").value=$("p5VaultPassword").value=$("p5VaultNotes").value="";message("Private record saved.");loadVaultRecords();}catch(e){message("Vault save failed: "+e.message+" (SQL migration/RLS required)");}}
+
+const SOURCE_BUCKET = "rk-source-backups";
+async function verifySuperAdmin(){
+  const {data:{user},error}=await db.auth.getUser(); if(error||!user) throw Error("Please sign in as Super Admin.");
+  const {data,error:profileError}=await db.from("profiles").select("role").eq("id",user.id).single();
+  if(profileError||data?.role!=="super_admin") throw Error("Only Super Admin can manage source backups.");
+  return user;
+}
+function backupSize(bytes){bytes=Number(bytes)||0;return bytes<1024?bytes+" B":bytes<1048576?(bytes/1024).toFixed(1)+" KB":(bytes/1048576).toFixed(2)+" MB";}
+async function loadSourceBackups(){
+  const list=$("p5SourceBackupList"); if(!list)return;
+  try{
+    await verifySuperAdmin();
+    const {data,error}=await db.storage.from(SOURCE_BUCKET).list("",{limit:100,sortBy:{column:"created_at",order:"desc"}});if(error)throw error;
+    const files=(data||[]).filter(f=>f.name&&f.name.toLowerCase().endsWith(".zip"));
+    list.innerHTML=files.length?files.map(f=>{const meta=f.metadata||{};return `<div class="p5-setting p5-backup-item"><strong>${escapeHTML(f.name)}</strong><p>Size: ${backupSize(meta.size)} · Uploaded: ${escapeHTML(formatDate(f.created_at))}</p><button type="button" data-source-download="${escapeHTML(f.name)}">Download ZIP</button> <button type="button" data-source-delete="${escapeHTML(f.name)}" class="btn danger">Delete</button></div>`;}).join(""):"No source ZIP backups uploaded yet.";
+    list.querySelectorAll("[data-source-download]").forEach(btn=>btn.addEventListener("click",async()=>{try{await verifySuperAdmin();const {data,error}=await db.storage.from(SOURCE_BUCKET).createSignedUrl(btn.dataset.sourceDownload,120);if(error)throw error;const a=document.createElement("a");a.href=data.signedUrl;a.download=btn.dataset.sourceDownload;document.body.appendChild(a);a.click();a.remove();$("p5SourceBackupStatus").textContent="Download started.";}catch(e){$("p5SourceBackupStatus").textContent=e.message;}}));
+    list.querySelectorAll("[data-source-delete]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("Permanently delete this source backup?"))return;try{await verifySuperAdmin();const {error}=await db.storage.from(SOURCE_BUCKET).remove([btn.dataset.sourceDelete]);if(error)throw error;$("p5SourceBackupStatus").textContent="Backup deleted.";await loadSourceBackups();}catch(e){$("p5SourceBackupStatus").textContent="Delete failed: "+e.message;}}));
+  }catch(e){$("p5SourceBackupStatus").textContent="Backup list unavailable: "+e.message+" (run PHASE6_SOURCE_BACKUP_SETUP.sql first).";}
+}
+async function uploadSourceBackup(){
+  const status=$("p5SourceBackupStatus"),file=$("p5SourceZip")?.files?.[0];
+  try{
+    await verifySuperAdmin();if(!file)throw Error("Choose a ZIP file first.");if(!$("p5SourceSafeConfirm")?.checked)throw Error("Confirm that the ZIP contains no secrets or private data.");if(!file.name.toLowerCase().endsWith(".zip"))throw Error("Only .zip files are allowed.");if(file.size<22||file.size>50*1024*1024)throw Error("ZIP must be between 22 bytes and 50 MB.");
+    const signature=new Uint8Array(await file.slice(0,4).arrayBuffer());if(signature[0]!==0x50||signature[1]!==0x4b)throw Error("This file does not appear to be a valid ZIP archive.");
+    status.textContent="Uploading source backup…";const safe=file.name.replace(/[^a-z0-9._-]/gi,"_");const path=`${new Date().toISOString().replace(/[:.]/g,"-")}-${safe}`;const {error}=await db.storage.from(SOURCE_BUCKET).upload(path,file,{contentType:"application/zip",upsert:false,cacheControl:"3600"});if(error)throw error;
+    status.textContent="Source ZIP uploaded. Previous backups are kept as versions.";$("p5SourceZip").value="";$("p5SourceSafeConfirm").checked=false;await loadSourceBackups();
+  }catch(e){status.textContent="Upload failed: "+e.message;}
+}
 
 function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}
 async function saveTheme(){const chosen=document.querySelector('input[name="rkTheme"]:checked');if(!chosen){message("Choose a design first.");return;}try{message("Saving UI theme...");await saveSiteSetting("ui_theme",chosen.value);message("Theme saved. It will be applied on supported pages.");}catch(e){message("Theme save failed: "+e.message);}}

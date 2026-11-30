@@ -1,237 +1,29 @@
-/* RK BlogSphere - independent image-only gallery. No posts/articles are queried here. */
+/* Private Super Admin multimedia gallery. Gallery is independent from article content. */
 (() => {
   "use strict";
-
-  const $ = id => document.getElementById(id);
-  const cfg = window.BLOGSPHERE_CONFIG || {};
-  const BUCKET = "gallery-images";
-  const MAX_FILE_BYTES = 8 * 1024 * 1024;
-  const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-  const UPLOAD_ROLES = new Set(["editor", "admin", "super_admin"]);
-
-  const ui = {
-    total: $("rkg-total-count"), message: $("rkg-message"), grid: $("rkg-grid"),
-    refresh: $("rkg-refresh"), panel: $("rkg-upload-panel"), files: $("rkg-files"),
-    upload: $("rkg-upload")
-  };
-  let db = null;
-  let currentUser = null;
-  let currentRole = "guest";
-  let images = [];
-
-  function message(text) { ui.message.textContent = text; }
-
-  function emptyState(title, detail) {
-    const wrap = document.createElement("div");
-    wrap.className = "rkg-empty";
-    const heading = document.createElement("strong");
-    heading.textContent = title;
-    const note = document.createElement("p");
-    note.textContent = detail;
-    wrap.append(heading, note);
-    return wrap;
-  }
-
-  function safeFileName(name) {
-    const base = String(name || "image").split(/[\\/]/).pop();
-    return base.replace(/[^a-z0-9._-]/gi, "_").slice(-100) || "image";
-  }
-
-  async function readUser() {
-    const auth = await db.auth.getUser();
-    currentUser = auth.data?.user || null;
-    currentRole = "guest";
-    if (currentUser) {
-      const result = await db.from("profiles").select("role").eq("id", currentUser.id).maybeSingle();
-      if (!result.error) currentRole = String(result.data?.role || "reader").toLowerCase();
-    }
-    ui.panel.hidden = !UPLOAD_ROLES.has(currentRole);
-  }
-
-  function render() {
-    ui.grid.replaceChildren();
-    ui.total.textContent = String(images.length);
-    if (!images.length) {
-      ui.grid.appendChild(emptyState("No images uploaded yet", "New gallery images will appear here."));
-      return;
-    }
-
-    images.forEach(item => {
-      const card = document.createElement("article");
-      card.className = "rkg-image-card";
-      const frame = document.createElement("div");
-      frame.className = "rkg-image-frame";
-      const image = document.createElement("img");
-      image.src = item.image_url;
-      image.alt = "RK BlogSphere gallery image";
-      image.loading = "lazy";
-      image.decoding = "async";
-      image.addEventListener("error", () => card.remove(), { once: true });
-      frame.appendChild(image);
-
-      const actions = document.createElement("div");
-      actions.className = "rkg-image-card-actions";
-      const download = document.createElement("button");
-      download.type = "button";
-      download.className = "rkg-download";
-      download.textContent = currentUser ? "⬇ Download Image" : "🔒 Sign In to Download";
-      download.addEventListener("click", () => downloadImage(item));
-      actions.appendChild(download);
-
-      card.append(frame, actions);
-      ui.grid.appendChild(card);
-    });
-  }
-
-  async function loadImages() {
-    ui.refresh.disabled = true;
-    message("Loading gallery images...");
-    try {
-      const auth = await db.auth.getUser();
-      currentUser = auth.data?.user || null;
-      if (!currentUser) {
-        images = [];
-        ui.total.textContent = "—";
-        ui.grid.replaceChildren(emptyState("Sign in to access the Gallery", "Gallery is an independent image library. Sign in to view and download its images."));
-        message("Please sign in to view and download Gallery images.");
-        return;
-      }
-
-      const result = await db.from("gallery_images")
-        .select("id,file_name,storage_path,image_url,mime_type,file_size,created_at")
-        .order("created_at", { ascending: false });
-      if (result.error) throw result.error;
-
-      const rows = (result.data || []).filter(item => item.storage_path);
-      images = (await Promise.all(rows.map(async item => {
-        const signed = await db.storage.from(BUCKET).createSignedUrl(item.storage_path, 3600);
-        if (signed.error || !signed.data?.signedUrl) {
-          console.warn("Gallery image preview unavailable:", item.storage_path, signed.error);
-          return null;
-        }
-        return { ...item, image_url: signed.data.signedUrl };
-      }))).filter(Boolean);
-
-      render();
-      message(images.length ? "Gallery images ready. Download is enabled for signed-in users." : "No accessible images uploaded yet.");
-    } catch (error) {
-      console.error("Gallery load failed:", error);
-      images = [];
-      ui.total.textContent = "0";
-      ui.grid.replaceChildren(emptyState("Gallery could not be loaded", "Run the Gallery setup SQL in Supabase, then refresh this page."));
-      message("Gallery error: " + (error.message || "Please try again."));
-    } finally {
-      ui.refresh.disabled = false;
-    }
-  }
-
-  function requireLogin() {
-    try { localStorage.setItem("rkb_after_login", "gallery.html"); } catch (_) {}
-    location.href = "index.html?auth=login";
-  }
-
-  async function downloadImage(item) {
-    const auth = await db.auth.getUser();
-    if (!auth.data?.user) {
-      requireLogin();
-      return;
-    }
-    message("Preparing image download...");
-    try {
-      const result = await db.storage.from(BUCKET).download(item.storage_path);
-      if (result.error) throw result.error;
-      const objectURL = URL.createObjectURL(result.data);
-      const link = document.createElement("a");
-      link.href = objectURL;
-      link.download = safeFileName(item.file_name || "RK-BlogSphere-Image");
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectURL), 1500);
-      message("Image download started.");
-    } catch (error) {
-      console.error("Gallery download failed:", error);
-      message("Download failed: " + (error.message || "Please try again."));
-    }
-  }
-
-  async function uploadImages() {
-    const files = Array.from(ui.files.files || []);
-    if (!files.length) { message("Please select one or more image files."); return; }
-    if (!currentUser || !UPLOAD_ROLES.has(currentRole)) {
-      message("Only signed-in Editors, Admins and Super Admins can upload gallery images.");
-      return;
-    }
-
-    const invalid = files.find(file => !ALLOWED_TYPES.has(file.type) || file.size > MAX_FILE_BYTES);
-    if (invalid) {
-      message("Only JPG, PNG, WEBP or GIF images up to 8 MB each are allowed. File: " + invalid.name);
-      return;
-    }
-
-    ui.upload.disabled = true;
-    ui.files.disabled = true;
-    let completed = 0;
-    try {
-      for (const file of files) {
-        message(`Uploading ${completed + 1} of ${files.length}: ${file.name}`);
-        const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-        const unique = (window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`);
-        const path = `${currentUser.id}/${unique}.${extension}`;
-        const upload = await db.storage.from(BUCKET).upload(path, file, {
-          cacheControl: "3600", upsert: false, contentType: file.type
-        });
-        if (upload.error) throw upload.error;
-
-        // This bucket is private. Keep the object path in metadata; previews
-        // are generated as short-lived signed URLs for authenticated users.
-        const record = await db.from("gallery_images").insert({
-          file_name: safeFileName(file.name), storage_path: path,
-          image_url: `private://${path}`, mime_type: file.type,
-          file_size: file.size, uploaded_by: currentUser.id
-        });
-        if (record.error) {
-          await db.storage.from(BUCKET).remove([path]);
-          throw record.error;
-        }
-        completed += 1;
-      }
-      ui.files.value = "";
-      message(`${completed} image(s) uploaded successfully.`);
-      await loadImages();
-    } catch (error) {
-      console.error("Gallery upload failed:", error);
-      message("Upload failed: " + (error.message || "Check the gallery bucket and policies in Supabase."));
-      await loadImages();
-    } finally {
-      ui.upload.disabled = false;
-      ui.files.disabled = false;
-    }
-  }
-
-  async function init() {
-    if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
-      message("Supabase is not configured. Check config.js.");
-      ui.grid.appendChild(emptyState("Gallery is not connected", "Check the Supabase project URL and public key."));
-      return;
-    }
-    db = typeof window.getRKSupabaseClient === "function"
-      ? window.getRKSupabaseClient()
-      : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
-    if (!db) {
-      message("The shared Supabase client could not be initialized. Check config.js.");
-      return;
-    }
-    try {
-      await readUser();
-      await loadImages();
-    } catch (error) {
-      console.error(error);
-      message("Could not initialize Gallery: " + (error.message || "Please refresh."));
-    }
-  }
-
-  ui.refresh.addEventListener("click", loadImages);
-  ui.upload.addEventListener("click", uploadImages);
-  init();
+  const $ = id => document.getElementById(id), cfg = window.BLOGSPHERE_CONFIG || {};
+  const BUCKET = "gallery-images", MAX_BYTES = 100 * 1024 * 1024;
+  const ALLOWED = /^(image\/(jpeg|png|webp|gif)|video\/(mp4|webm|ogg|quicktime)|audio\/(mpeg|mp3|wav|ogg|webm|mp4|aac)|application\/pdf)$/i;
+  const ui = {total:$('rkg-total-count'),message:$('rkg-message'),grid:$('rkg-grid'),refresh:$('rkg-refresh'),panel:$('rkg-upload-panel'),files:$('rkg-files'),upload:$('rkg-upload'),viewer:$('rkg-viewer'),stage:$('rkg-viewer-stage'),title:$('rkg-viewer-title')};
+  let db,user,items=[],active=0,zoom=1;
+  const say = t => ui.message.textContent=t;
+  const safeName = n => String(n||'file').split(/[\\/]/).pop().replace(/[^a-z0-9._-]/gi,'_').slice(-120)||'file';
+  function empty(title,detail){const d=document.createElement('div');d.className='rkg-empty';d.innerHTML=`<strong>${title}</strong><p>${detail}</p>`;return d;}
+  async function verify(){const a=await db.auth.getUser();user=a.data?.user;if(!user)throw Error('Sign in as Super Admin to continue.');const p=await db.from('profiles').select('role').eq('id',user.id).single();if(p.error||p.data?.role!=='super_admin')throw Error('Access denied. Gallery is available only to Super Admin.');}
+  async function signed(item){const r=await db.storage.from(BUCKET).createSignedUrl(item.storage_path,3600);if(r.error)throw r.error;return r.data.signedUrl;}
+  function typeOf(item){return item.mime_type||'application/octet-stream';}
+  function render(){ui.grid.replaceChildren();ui.total.textContent=String(items.length);if(!items.length){ui.grid.append(empty('No media uploaded yet','Upload images, videos, audio files or PDFs to begin.'));return;}
+    items.forEach((item,i)=>{const card=document.createElement('article');card.className='rkg-media-card';const thumb=document.createElement('div');thumb.className='rkg-thumb';const type=typeOf(item);if(type.startsWith('image/')){const im=document.createElement('img');im.src=item.url;im.alt=item.file_name;thumb.append(im);}else{const icon=document.createElement('span');icon.className='rkg-file-icon';icon.textContent=type.startsWith('video/')?'🎬':type.startsWith('audio/')?'🎵':'📄';thumb.append(icon);}
+      const meta=document.createElement('div');meta.className='rkg-meta';const name=document.createElement('strong');name.textContent=item.file_name;const info=document.createElement('small');info.textContent=`${type} · ${formatSize(item.file_size)} · ${new Date(item.created_at).toLocaleString()}`;const actions=document.createElement('div');actions.className='rkg-actions';const open=document.createElement('button');open.textContent='Open / View';open.onclick=()=>openViewer(i);const download=document.createElement('button');download.textContent='Download';download.onclick=()=>downloadItem(item);const del=document.createElement('button');del.textContent='Delete';del.className='danger';del.onclick=()=>deleteItem(item);actions.append(open,download,del);meta.append(name,info,actions);card.append(thumb,meta);ui.grid.append(card);});}
+  function formatSize(n){n=Number(n)||0;return n<1024?`${n} B`:n<1048576?`${(n/1024).toFixed(1)} KB`:`${(n/1048576).toFixed(1)} MB`;}
+  async function load(){ui.refresh.disabled=true;say('Loading private media…');try{await verify();const q=await db.from('gallery_images').select('id,file_name,storage_path,image_url,mime_type,file_size,created_at').order('created_at',{ascending:false});if(q.error)throw q.error;items=[];for(const row of q.data||[]){try{items.push({...row,url:await signed(row)});}catch(e){console.warn('Could not sign media',row.storage_path,e);}}render();say(`${items.length} media file(s) loaded. Only Super Admin has access.`);}catch(e){items=[];ui.grid.replaceChildren(empty('Gallery unavailable',e.message));say(e.message);}finally{ui.refresh.disabled=false;}}
+  async function upload(){const files=Array.from(ui.files.files||[]);if(!files.length)return say('Select one or more files first.');try{await verify();const bad=files.find(f=>!ALLOWED.test(f.type)||f.size>MAX_BYTES||!f.size);if(bad)throw Error(`Unsupported file or file exceeds 100 MB: ${bad.name}`);ui.upload.disabled=true;let done=0;for(const f of files){say(`Uploading ${done+1}/${files.length}: ${f.name}`);const ext=(f.name.split('.').pop()||'bin').replace(/[^a-z0-9]/gi,'').toLowerCase();const token=window.crypto&&typeof window.crypto.randomUUID==='function'?window.crypto.randomUUID():`${Date.now()}-${Math.random().toString(16).slice(2)}`;const path=`${user.id}/${token}-${done}.${ext}`;const up=await db.storage.from(BUCKET).upload(path,f,{upsert:false,contentType:f.type,cacheControl:'3600'});if(up.error)throw up.error;const ins=await db.from('gallery_images').insert({file_name:safeName(f.name),storage_path:path,image_url:`private://${path}`,mime_type:f.type,file_size:f.size,uploaded_by:user.id});if(ins.error){await db.storage.from(BUCKET).remove([path]);throw ins.error;}done++;}ui.files.value='';say(`${done} file(s) uploaded.`);await load();}catch(e){say('Upload failed: '+e.message);}finally{ui.upload.disabled=false;}}
+  function openViewer(index){active=index;zoom=1;ui.viewer.hidden=false;document.body.style.overflow='hidden';showCurrent();}
+  function viewAllImages(){const pictures=items.map((item,index)=>({item,index})).filter(x=>typeOf(x.item).startsWith('image/'));if(!pictures.length)return say('There are no images in this Gallery yet.');ui.viewer.hidden=false;document.body.style.overflow='hidden';ui.title.textContent=`All Images (${pictures.length})`;const grid=document.createElement('div');grid.className='rkg-all-images-grid';pictures.forEach(({item,index})=>{const b=document.createElement('button');b.type='button';const im=document.createElement('img');im.src=item.url;im.alt=item.file_name;const label=document.createElement('span');label.textContent=item.file_name;b.append(im,label);b.onclick=()=>openViewer(index);grid.append(b);});ui.stage.replaceChildren(grid);}
+  async function showCurrent(){const item=items[active];if(!item)return;ui.stage.replaceChildren();ui.title.textContent=`${item.file_name} (${active+1}/${items.length})`;const type=typeOf(item);let el;if(type.startsWith('image/')){el=document.createElement('img');el.src=item.url;el.alt=item.file_name;el.style.transform=`scale(${zoom})`;}else if(type.startsWith('video/')){el=document.createElement('video');el.src=item.url;el.controls=true;el.autoplay=true;el.playsInline=true;}else if(type.startsWith('audio/')){el=document.createElement('audio');el.src=item.url;el.controls=true;el.autoplay=true;}else if(type==='application/pdf'){el=document.createElement('iframe');el.src=item.url+'#toolbar=1&navpanes=1&view=FitH';el.title=item.file_name;}else{el=document.createElement('p');el.textContent='Preview is not supported for this file type. Download it instead.';}ui.stage.append(el);}
+  function closeViewer(){ui.viewer.hidden=true;ui.stage.replaceChildren();document.body.style.overflow='';}
+  async function downloadItem(item){try{await verify();const r=await db.storage.from(BUCKET).download(item.storage_path);if(r.error)throw r.error;const u=URL.createObjectURL(r.data),a=document.createElement('a');a.href=u;a.download=safeName(item.file_name);a.click();setTimeout(()=>URL.revokeObjectURL(u),2000);}catch(e){say('Download failed: '+e.message);}}
+  async function deleteItem(item){if(!confirm(`Permanently delete “${item.file_name}”?`))return;try{await verify();const rm=await db.storage.from(BUCKET).remove([item.storage_path]);if(rm.error)throw rm.error;const row=await db.from('gallery_images').delete().eq('id',item.id);if(row.error)throw row.error;say('Media deleted.');await load();if(ui.viewer&&!ui.viewer.hidden)closeViewer();}catch(e){say('Delete failed: '+e.message);}}
+  async function init(){if(!window.supabase?.createClient||!cfg.SUPABASE_URL||!cfg.SUPABASE_ANON_KEY){say('Supabase is not configured.');return;}db=window.getRKSupabaseClient?.()||window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY);try{await verify();ui.panel.hidden=false;await load();}catch(e){document.body.innerHTML=`<main style="max-width:680px;margin:12vh auto;padding:28px;text-align:center;font-family:system-ui"><h1>Access restricted</h1><p>${e.message}</p><a href="index.html">Return to Home</a></main>`;}}
+  ui.refresh.onclick=load;ui.upload.onclick=upload;$('rkg-view-all-images').onclick=viewAllImages;$('rkg-close-viewer').onclick=closeViewer;$('rkg-prev').onclick=()=>{active=(active-1+items.length)%items.length;zoom=1;showCurrent();};$('rkg-next').onclick=()=>{active=(active+1)%items.length;zoom=1;showCurrent();};$('rkg-zoom-in').onclick=()=>{zoom=Math.min(zoom+.2,3);showCurrent();};$('rkg-zoom-out').onclick=()=>{zoom=Math.max(zoom-.2,0.4);showCurrent();};$('rkg-fullscreen').onclick=()=>{if(ui.stage.requestFullscreen)ui.stage.requestFullscreen();};$('rkg-view-download').onclick=()=>items[active]&&downloadItem(items[active]);document.addEventListener('keydown',e=>{if(ui.viewer.hidden)return;if(e.key==='Escape')closeViewer();if(e.key==='ArrowRight')$('rkg-next').click();if(e.key==='ArrowLeft')$('rkg-prev').click();});init();
 })();
