@@ -7,6 +7,8 @@
 
   const ROLE_NAMES = {
     user: "Reader",
+    reader: "Reader",
+    contributor: "Contributor",
     author: "Author",
     editor: "Editor",
     admin: "Admin",
@@ -16,29 +18,50 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
-    ["Write Article", "write.html", ["author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
+    ["Gallery", "gallery.html", ["*"]],
+    ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
-    ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]],
+    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],
     ["Contact", "contact.html", ["*"]],
     ["FAQ", "faq.html", ["*"]]
   ];
 
   const PAGE_ACCESS = {
-    "write.html": ["author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["author", "editor", "admin", "super_admin"],
-    "phase2-write.html": ["author", "editor", "admin", "super_admin"],
-    "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
-    "my-account.html": ["user", "author", "editor", "admin", "super_admin"],
+    "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
   };
 
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
+  const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
+
+  // Site-wide footer shortcuts. Each link is shown only to roles that can use it.
+  const FOOTER_FEATURES = [
+    ["Home", "index.html", ["*"]],
+    ["Articles", "phase2-articles.html", ["*"]],
+    ["Gallery", "gallery.html", ["*"]],
+    ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
+    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["Super Admin", "phase5-admin.html", ["super_admin"]],
+    ["Analytics", "phase6-analytics.html", ["super_admin"]]
+  ];
+  const FOOTER_PUBLIC_LINKS = [
+    ["About", "about.html"], ["Contact", "contact.html"], ["FAQ", "faq.html"],
+    ["Privacy Policy", "privacy.html"], ["Terms", "terms.html"],
+    ["Disclaimer", "disclaimer.html"], ["Cookie Policy", "cookie-policy.html"]
+  ];
   let supabaseClient = null;
 
   const currentPage = () => location.pathname.split("/").pop() || "index.html";
@@ -166,6 +189,70 @@
     `;
   }
 
+  function footerLinkMarkup(item, role, className = "rk-footer-feature") {
+    const [label, href, roles] = item;
+    if (roles && !roles.includes("*") && !roles.includes(role)) return "";
+    const active = currentPage() === href.split("#")[0] ? " is-current" : "";
+    return `<a class="${className}${active}" href="${href}">${escapeHTML(label)}</a>`;
+  }
+
+  function renderFooter(role) {
+    let footer = document.getElementById("rkSiteFooter");
+    if (!footer) footer = document.querySelector("body > footer, body footer");
+    if (!footer) {
+      footer = document.createElement("footer");
+      document.body.appendChild(footer);
+    }
+
+    footer.id = "rkSiteFooter";
+    footer.className = "rk-site-footer";
+    footer.innerHTML = `
+      <div class="rk-footer-inner">
+        <div class="rk-footer-top">
+          <div class="rk-footer-brand">
+            <a class="rk-footer-brand-link" href="index.html" aria-label="RK BlogSphere home">
+              <img class="rk-footer-logo" src="${DEFAULT_FOOTER_LOGO}" alt="RK BlogSphere logo" loading="lazy">
+              <span class="rk-footer-brand-copy">
+                <strong class="rk-footer-site-name">RK BlogSphere</strong>
+                <span>Read • Learn • Grow</span>
+              </span>
+            </a>
+            <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
+          </div>
+          <div class="rk-footer-feature-area">
+            <h3>Website Features</h3>
+            <nav class="rk-footer-feature-nav" aria-label="Website feature shortcuts">
+              ${FOOTER_FEATURES.map(item => footerLinkMarkup(item, role)).join("")}
+            </nav>
+          </div>
+        </div>
+        <div class="rk-footer-bottom-row">
+          <nav class="rk-footer-public-nav" aria-label="Information and support links">
+            ${FOOTER_PUBLIC_LINKS.map(item => footerLinkMarkup(item, role, "rk-footer-text-link")).join("")}
+          </nav>
+          <button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button>
+        </div>
+        <div class="rk-footer-copyright">
+          <span>© <span data-rk-footer-year></span> <span class="rk-footer-copyright-name">RK BlogSphere</span>. All rights reserved.</span>
+          <span class="rk-footer-role-label">${escapeHTML(role === "guest" ? "Visitor" : (ROLE_NAMES[role] || "Member"))} access</span>
+        </div>
+      </div>
+    `;
+
+    const year = footer.querySelector("[data-rk-footer-year]");
+    if (year) year.textContent = String(new Date().getFullYear());
+
+    const backToTop = footer.querySelector("[data-rk-back-to-top]");
+    if (backToTop && !backToTop.dataset.bound) {
+      backToTop.dataset.bound = "true";
+      backToTop.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      });
+    }
+
+    return footer;
+  }
+
   function setupMenu() {
     const toggle = document.getElementById("rkMenuToggle");
     const nav = document.getElementById("rkNavigation");
@@ -242,7 +329,15 @@
       section.appendChild(link);
     });
 
-    if (section.querySelector("a")) document.body.appendChild(section);
+    if (section.querySelector("a")) {
+      const footer = document.getElementById("rkSiteFooter");
+      if (footer) {
+        section.classList.add("rk-footer-public-links");
+        footer.querySelector(".rk-footer-inner")?.appendChild(section);
+      } else {
+        document.body.appendChild(section);
+      }
+    }
   }
 
   async function applySiteSettings() {
@@ -257,9 +352,18 @@
       (data || []).forEach(row => { settings[row.key] = row.value; });
 
       const logo = document.getElementById("rkHeaderLogo");
+      const footerLogo = document.querySelector(".rk-footer-logo");
       const brandName = document.querySelector(".rk-brand-name");
+      const footerBrandName = document.querySelector(".rk-footer-site-name");
+      const footerCopyrightName = document.querySelector(".rk-footer-copyright-name");
       if (brandName && settingValue(settings.site_name).trim()) {
         brandName.textContent = settingValue(settings.site_name).trim();
+      }
+      if (footerBrandName && settingValue(settings.site_name).trim()) {
+        footerBrandName.textContent = settingValue(settings.site_name).trim();
+      }
+      if (footerCopyrightName && settingValue(settings.site_name).trim()) {
+        footerCopyrightName.textContent = settingValue(settings.site_name).trim();
       }
       const logoURL = settingValue(settings.site_logo_url).trim() || DEFAULT_LOGO;
       if (logo) {
@@ -268,6 +372,10 @@
           if (logo.src.endsWith(DEFAULT_LOGO)) return;
           logo.src = DEFAULT_LOGO;
         };
+      }
+      if (footerLogo) {
+        footerLogo.src = logoURL || DEFAULT_FOOTER_LOGO;
+        footerLogo.onerror = () => { footerLogo.src = DEFAULT_FOOTER_LOGO; };
       }
 
       const themeMap = {
@@ -337,6 +445,7 @@
 
     renderNavigation(context.role);
     renderAuth(context);
+    renderFooter(context.role);
     await applySiteSettings();
 
     const allowedRoles = PAGE_ACCESS[currentPage()];
@@ -351,6 +460,7 @@
         const next = await getAuthContext();
         renderNavigation(next.role);
         renderAuth(next);
+        renderFooter(next.role);
         await applySiteSettings();
         return next.role;
       }

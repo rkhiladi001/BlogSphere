@@ -345,6 +345,15 @@
     currentPage = 1;
 
     renderList();
+
+    // Gallery links can open a published article directly with ?article=<id>.
+    const requestedArticleId = new URLSearchParams(window.location.search).get("article");
+    if (requestedArticleId) {
+      const requestedArticle = articles.find(item => String(item.id) === requestedArticleId);
+      if (requestedArticle) {
+        await openArticle(requestedArticle);
+      }
+    }
   }
 
   $("p2-back").addEventListener("click", () => {

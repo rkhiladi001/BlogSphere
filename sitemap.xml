@@ -7,4 +7,10 @@
     <priority>1.0</priority>
   </url>
 
+  <url>
+    <loc>https://rkblogsphere.netlify.app/gallery.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+
 </urlset>
