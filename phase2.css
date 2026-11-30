@@ -267,5 +267,14 @@
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 15px;
 }
+
 /* Writing Studio additions */
-.p2-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(260px,1fr);gap:20px;align-items:start}.p2-main,.p2-side{min-width:0}.p2-toolbar button{padding:8px 10px}.p2-tool-label{display:flex!important;align-items:center;gap:6px;margin:0!important;font-weight:500!important}.p2-tool-label input,.p2-tool-label select{width:auto}.p2-editor table{border-collapse:collapse;width:100%}.p2-editor td,.p2-editor th{border:1px solid #aaa;padding:8px}.p2-editor iframe{max-width:100%;width:560px;height:315px}.p2-editor img{max-width:100%;height:auto}.p2-goal{width:70px!important;padding:5px!important}.p2-focus .p2-header,.p2-focus .p2-heading,.p2-focus .p2-side,.p2-focus .p2-actions,.p2-focus #p2-form section:not(.p2-main section){display:none!important}.p2-focus .p2-container{max-width:900px}.p2-focus .p2-editor{min-height:75vh}.p2-side .p2-card{position:relative}.p2-side button,#p2-history button{margin:5px;padding:7px;border-radius:7px;border:1px solid #bbb;cursor:pointer}.p2-side input[type=checkbox]{width:auto}.p2-actions button{cursor:pointer}.p2-layout .p2-card{margin-bottom:18px}#p2-image-preview{width:100%;max-height:280px;object-fit:contain}.p2-card input[type=checkbox]{width:auto;margin-right:7px}@media(max-width:850px){.p2-layout{grid-template-columns:1fr}.p2-side{order:2}.p2-toolbar{gap:5px}.p2-toolbar button{padding:7px}}
+.p2-toolbar { position:sticky; top:8px; z-index:4; background:var(--card-bg,#fff); padding:8px; border-radius:12px; box-shadow:0 2px 8px rgba(0,0,0,.06); }
+.p2-toolbar button { font-weight:600; min-width:42px; }
+.p2-editor:focus { border-color:#6a35b8; box-shadow:0 0 0 3px rgba(106,53,184,.12); }
+.p2-editor h2,.p2-editor h3,.p2-editor h4 { line-height:1.4; }
+.p2-editor blockquote { border-left:4px solid #6a35b8; padding:10px 16px; background:rgba(106,53,184,.07); }
+.p2-editor table { border-collapse:collapse; width:100%; }
+.p2-editor td,.p2-editor th { border:1px solid #999; padding:8px; }
+#p2-goal-bar { height:12px; border-radius:99px; accent-color:#6a35b8; }
+.p2-editor:fullscreen { background:#fff; color:#222; padding:5vw; min-height:90vh; overflow:auto; }
