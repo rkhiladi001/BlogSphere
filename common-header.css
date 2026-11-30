@@ -501,3 +501,28 @@ body > header.p5-topbar {
   .rk-footer-top-button { align-self: center; }
   .rk-footer-copyright { justify-content: center; text-align: center; }
 }
+
+
+/* Footer policy: no internal website page buttons or page-navigation links. */
+.rk-site-footer .rk-footer-top,
+.rk-site-footer .rk-footer-feature-area,
+.rk-site-footer .rk-footer-feature-nav,
+.rk-site-footer .rk-footer-public-nav { display: none !important; }
+.rk-site-footer .rk-footer-inner { max-width: 1240px; }
+.rk-site-footer .rk-footer-brand-centered { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.rk-site-footer .rk-footer-brand-link { justify-content: center; }
+.rk-site-footer .rk-footer-brand p { max-width: 560px; margin: 12px auto 0 !important; }
+.rk-site-footer .rk-footer-bottom-row { justify-content: center; margin-top: 20px; }
+.rk-site-footer .rk-footer-motto { color: #ffcf76; font-size: 12px; font-weight: 750; letter-spacing: 1px; }
+.rk-site-footer .rk-footer-copyright { justify-content: center; text-align: center; }
+.rk-site-footer .rk-footer-public-links { justify-content: center; }
+@media (max-width: 680px) {
+  .rk-site-footer .rk-footer-inner { width: calc(100% - 28px); }
+  .rk-site-footer .rk-footer-bottom-row { align-items: center; }
+}
+
+/* Permanent footer legal/info links: no main page navigation here. */
+.rk-footer-legal-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 18px;margin:20px auto;padding:14px 10px;border-top:1px solid rgba(255,255,255,.22);border-bottom:1px solid rgba(255,255,255,.22)}
+.rk-footer-legal-links a{color:inherit;text-decoration:none;font-size:.94rem;font-weight:600;opacity:.95}
+.rk-footer-legal-links a:hover,.rk-footer-legal-links a:focus{text-decoration:underline;opacity:1}
+@media(max-width:600px){.rk-footer-legal-links{gap:12px 14px}.rk-footer-legal-links a{font-size:.88rem}}

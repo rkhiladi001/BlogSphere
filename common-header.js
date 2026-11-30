@@ -20,8 +20,8 @@
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "dashboard.html#review-section", ["editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
@@ -33,7 +33,7 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
@@ -195,6 +195,15 @@
           </a>
           <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
         </div>
+        <nav class="rk-footer-legal-links" aria-label="Website information">
+          <a href="about.html">About</a>
+          <a href="contact.html">Contact</a>
+          <a href="faq.html">FAQ</a>
+          <a href="privacy.html">Privacy Policy</a>
+          <a href="terms.html">Terms &amp; Conditions</a>
+          <a href="disclaimer.html">Disclaimer</a>
+          <a href="cookie-policy.html">Cookie Policy</a>
+        </nav>
         <div class="rk-footer-bottom-row">
           <span class="rk-footer-motto">Read • Learn • Grow</span>
           <button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button>
