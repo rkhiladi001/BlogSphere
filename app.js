@@ -1037,7 +1037,7 @@
           <label for="postCategory">Category</label>
           <select id="postCategory"><option value="">Choose category</option></select>
           <label for="postContent">Article Content</label>
-          <textarea id="postContent" rows="12" placeholder="Write your article here..." required></textarea>
+          <textarea id="postContent" rows="16" placeholder="Write your article here..." required></textarea><div class="writing-live-stats"><span id="postWordCount">0 words</span><span id="postCharCount">0 characters</span></div>
           <label for="postImage">Cover Image (optional)</label>
           <input id="postImage" type="file" accept="image/*">
           <label for="postStatus">Article Status</label>
@@ -1061,6 +1061,30 @@
 
     if (prompt) prompt.hidden = true;
     if (form) form.hidden = false;
+
+    // Live writing metrics (attach once to avoid duplicate handlers).
+    const contentBox = $('postContent');
+    if (contentBox && !contentBox.dataset.metricsBound) {
+      contentBox.dataset.metricsBound = '1';
+      const updateMetrics = () => {
+        const value = contentBox.value || '';
+        const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+        const wc = $('postWordCount'); const cc = $('postCharCount');
+        if (wc) wc.textContent = `${words} words`;
+        if (cc) cc.textContent = `${value.length} characters`;
+      };
+      contentBox.addEventListener('input', updateMetrics);
+      updateMetrics();
+    }
+    const titleBox = $('postTitle');
+    if (titleBox && !titleBox.dataset.metricsBound) {
+      titleBox.dataset.metricsBound = '1';
+      titleBox.addEventListener('input', () => {
+        const titleLimit = 160;
+        if (titleBox.value.length > titleLimit) titleBox.value = titleBox.value.slice(0, titleLimit);
+      });
+      titleBox.maxLength = 160;
+    }
 
     // Keep category options current after asynchronous category loading.
     const category = $('postCategory');

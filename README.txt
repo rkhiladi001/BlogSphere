@@ -1,27 +1,19 @@
-BLOGSPHERE - STARTER WEBSITE (GitHub + Supabase + Netlify)
+RK BlogSphere - Phase 4 initial Writing Studio refinement
 
-IMPORTANT: This is a starter frontend. It is not yet production hardened. Review database policies, triggers, moderation and admin workflows before using real data.
+Changed file: app.js
 
-1. Open config.js and replace:
-   SUPABASE_URL = your Project URL
-   SUPABASE_ANON_KEY = your anon/public key
-   Never use the service_role key.
+Includes:
+- Live article word count and character count while writing
+- Article title limit (160 characters)
+- Existing draft / pending-review submission workflow retained
+- Existing image upload, category, excerpt and edit flow retained
 
-2. Create a GitHub repository and upload all 4 files:
-   index.html, config.js, app.js, style.css
-   README.txt is for instructions.
+Install:
+1. Backup your website files.
+2. Extract this ZIP.
+3. Replace app.js only in the website root.
+4. Deploy to Netlify.
 
-3. Deploy the repository to Netlify (import project from GitHub). Build command blank; publish directory: .
-
-4. App features currently included:
-   - Public article feed and search/category filter
-   - Login and signup
-   - Writer form with optional image upload (authors/editors/admins)
-   - Articles enter pending moderation
-   - Dashboard for account articles
-   - Editor/admin moderation controls and category creation
-   - Admin profile-role interface (role changes depend on the installed RLS policies)
-   - Approved comments display and comment submission
-   - Like/bookmark actions
-
-5. Supabase tables and policy assumptions match the database setup discussed in this chat. Please test with dummy accounts first.
+This is a limited client-side refinement, not a complete writing workflow overhaul.
+Scheduling, autosave, rich-text editing, revision history and server-side workflow/security
+need separate implementation and Supabase schema/permission validation.
