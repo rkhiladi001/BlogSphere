@@ -1,0 +1,524 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+
+<title>RK BlogSphere</title>
+
+<meta name="description" content="RK BlogSphere - Read informative articles, trending topics, technology, education, news and helpful blogs.">
+<meta name="keywords" content="RK BlogSphere, blogs, education, technology, news, articles, trending topics">
+<meta name="author" content="RK BlogSphere">
+<meta name="theme-color" content="#172554">
+
+<meta name="google-site-verification" content="bBL84guGnt4KX02H6-aLKyRtq_pavFa4VCO5gLa5WHE">
+
+<meta property="og:title" content="RK BlogSphere">
+<meta property="og:description" content="Explore informative blogs, trending topics, education, technology and more on RK BlogSphere.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://rkblogsphere.netlify.app/">
+<meta property="og:image" content="https://rkblogsphere.netlify.app/rk-blogspheere-logo.png">
+
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RK BlogSphere">
+<meta name="twitter:description" content="Explore blogs, articles, education and trending topics.">
+<meta name="twitter:image" content="https://rkblogsphere.netlify.app/rk-blogspheere-logo.png">
+
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='25' fill='%236d5dfc'/%3E%3Ctext x='50' y='62' font-size='36' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'%3ERK%3C/text%3E%3C/svg%3E">
+
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="common-header.css">
+
+<style>
+
+/* LOGO */
+
+.rkb-logo-image{
+display:block;
+object-fit:contain;
+max-width:100%;
+height:auto;
+}
+
+.rkb-header-logo{
+width:180px;
+max-height:65px;
+}
+
+.rkb-hero-logo{
+width:min(100%,450px);
+max-height:160px;
+object-fit:contain;
+margin:0 0 20px;
+}
+
+.rkb-footer-logo{
+width:min(100%,220px);
+max-height:70px;
+margin:0 auto 12px;
+}
+
+.rkb-logo-frame{
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:hidden;
+padding:8px;
+}
+
+.rkb-footer-frame{
+margin-top:15px;
+}
+
+.rkb-brand-text{
+font-weight:900;
+letter-spacing:.2px;
+}
+
+.rkb-brand-text span{
+color:#765cff;
+}
+
+.modal[hidden]{
+display:none !important;
+}
+
+[hidden]{
+display:none !important;
+}
+
+/* QUICK LINKS */
+
+.page-links{
+display:flex;
+flex-wrap:wrap;
+gap:10px;
+margin:25px 0;
+}
+
+/* NEWSLETTER */
+
+.newsletter-section{
+margin:45px 0;
+padding:40px 25px;
+border-radius:26px;
+background:linear-gradient(
+135deg,
+#172554,
+#433078,
+#6d28d9,
+#2563eb
+);
+color:white;
+text-align:center;
+box-shadow:0 15px 35px rgba(39,39,90,.2);
+overflow:hidden;
+}
+
+.newsletter-section h2{
+color:white;
+font-size:32px;
+margin-bottom:15px;
+}
+
+.newsletter-section p{
+color:#f3f4ff;
+max-width:650px;
+margin:12px auto;
+line-height:1.8;
+}
+
+.newsletter-decoration{
+font-size:40px;
+margin-bottom:15px;
+}
+
+.newsletter-form{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:12px;
+max-width:600px;
+margin:25px auto 0;
+}
+
+.newsletter-form input{
+flex:1 1 240px;
+min-width:0;
+padding:15px;
+border-radius:12px;
+border:2px solid transparent;
+background:white;
+color:#172554;
+}
+
+.newsletter-form button{
+background:linear-gradient(135deg,#f59e0b,#fbbf24);
+color:#172554;
+padding:15px 25px;
+border-radius:12px;
+font-weight:bold;
+}
+
+.newsletter-form button:hover{
+background:#fde68a;
+}
+
+.newsletter-message{
+min-height:24px;
+font-weight:bold;
+margin-top:15px;
+}
+
+.newsletter-note{
+font-size:13px;
+opacity:.85;
+}
+
+/* FOOTER LINKS */
+
+.phase1-footer-links,
+.phase2-footer-links,
+.phase3-footer-links,
+.phase4-footer-links,
+.phase5-footer-links,
+.phase6-footer-links{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+gap:12px;
+margin:20px auto;
+padding:10px;
+}
+
+footer{
+text-align:center;
+}
+
+footer p{
+line-height:1.9;
+}
+
+/* RESPONSIVE */
+
+@media(max-width:600px){
+
+.newsletter-section{
+padding:28px 18px;
+}
+
+.newsletter-section h2{
+font-size:26px;
+}
+
+.newsletter-form{
+flex-direction:column;
+}
+
+.newsletter-form input,
+.newsletter-form button{
+width:100%;
+box-sizing:border-box;
+}
+
+.page-links{
+justify-content:center;
+}
+
+.phase1-footer-links,
+.phase2-footer-links,
+.phase3-footer-links,
+.phase4-footer-links,
+.phase5-footer-links,
+.phase6-footer-links{
+justify-content:center;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<!-- COMMON ROLE-BASED HEADER -->
+
+<div id="siteHeader"></div>
+
+<main>
+
+<!-- HERO -->
+
+<section class="hero" id="home">
+
+<div>
+
+<div class="rkb-logo-frame">
+
+<img
+src="rk-blogspheere-logo.png"
+class="rkb-logo-image rkb-hero-logo"
+alt="RK BlogSphere - Create Share Inspire"
+onerror="this.style.display='none'">
+
+</div>
+
+<p class="eyebrow">
+STORIES · IDEAS · KNOWLEDGE
+</p>
+
+<h1>
+Ideas worth<br>
+<span>sharing.</span>
+</h1>
+
+<p>
+Discover stories, knowledge and perspectives
+from the RK BlogSphere community.
+</p>
+
+<a class="btn" href="#feed">
+Explore articles ↓
+</a>
+
+</div>
+
+<div class="heroArt">
+
+<div class="artcard">
+
+<span>✦</span>
+
+<h2>
+Write.<br>
+Share.<br>
+Grow.
+</h2>
+
+<small>CREATE · SHARE · INSPIRE</small>
+
+</div>
+
+</div>
+
+</section>
+
+<!-- PUBLIC QUICK LINKS -->
+
+<div class="page-links">
+
+<a class="btn secondary" href="phase2-articles.html">
+Explore Articles
+</a>
+
+<a class="btn secondary" href="about.html">
+About Us
+</a>
+
+<a class="btn secondary" href="contact.html">
+Contact Us
+</a>
+
+<a class="btn secondary" href="faq.html">
+FAQ
+</a>
+
+</div>
+
+<!-- ARTICLE SEARCH -->
+
+<section class="toolbar" id="feed">
+
+<input
+id="searchInput"
+placeholder="Search articles…"
+type="search">
+
+<select id="categoryFilter">
+<option value="">All categories</option>
+</select>
+
+<button
+id="refreshBtn"
+class="btn secondary"
+type="button">
+Refresh
+</button>
+
+</section>
+
+<!-- ARTICLE FEED -->
+
+<section>
+
+<div class="sectionhead">
+
+<h2>Latest stories</h2>
+
+<span id="feedStatus">
+Loading…
+</span>
+
+</div>
+
+<div id="posts" class="posts"></div>
+
+</section>
+
+<!-- NEWSLETTER -->
+
+<section
+class="newsletter-section"
+id="newsletter">
+
+<div class="newsletter-decoration">
+✉ ✨
+</div>
+
+<h2>
+Join the RK BlogSphere Community
+</h2>
+
+<p>
+Subscribe to our newsletter and discover
+interesting stories, fresh ideas, helpful articles
+and new updates from RK BlogSphere.
+</p>
+
+<form
+id="newsletterForm"
+class="newsletter-form">
+
+<input
+type="email"
+id="newsletterEmail"
+name="email"
+placeholder="Enter your email address"
+aria-label="Email address"
+autocomplete="email"
+required>
+
+<button
+type="submit"
+id="newsletterButton">
+Subscribe Now ✨
+</button>
+
+</form>
+
+<div
+id="newsletterMessage"
+class="newsletter-message"
+aria-live="polite">
+</div>
+
+<p class="newsletter-note">
+Stay connected with stories and ideas.
+</p>
+
+</section>
+
+</main>
+
+<!-- FOOTER -->
+
+<footer>
+
+<div class="rkb-logo-frame rkb-footer-frame">
+
+<img
+src="rk-blogspheere-logo.png"
+class="rkb-logo-image rkb-footer-logo"
+alt="RK BlogSphere"
+onerror="this.style.display='none'">
+
+</div>
+
+<p>
+© <span id="year"></span>
+RK BlogSphere · Made for readers and writers
+</p>
+
+<!-- PUBLIC FOOTER LINKS -->
+
+<div class="phase1-footer-links">
+
+<a href="index.html">Home</a>
+
+<a href="phase2-articles.html">Articles</a>
+
+<a href="about.html">About</a>
+
+<a href="contact.html">Contact</a>
+
+<a href="faq.html">FAQ</a>
+
+<a href="privacy.html">Privacy Policy</a>
+
+<a href="terms.html">Terms & Conditions</a>
+
+<a href="disclaimer.html">Disclaimer</a>
+
+<a href="cookie-policy.html">Cookie Policy</a>
+
+</div>
+
+</footer>
+
+<!-- MODAL -->
+
+<div id="modal" class="modal" hidden>
+
+<div class="modalcard">
+
+<button
+id="closeModal"
+class="close"
+type="button">
+×
+</button>
+
+<div class="rkb-logo-frame">
+
+<img
+src="rk-blogspheere-logo.png"
+class="rkb-logo-image rkb-auth-logo"
+alt="RK BlogSphere"
+onerror="this.style.display='none'">
+
+</div>
+
+<div id="modalContent"></div>
+
+</div>
+
+</div>
+
+<!-- SCRIPTS -->
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script src="config.js"></script>
+
+<!-- COMMON HEADER -->
+
+<script src="common-header.js"></script>
+
+<!-- EXISTING APP -->
+
+<script src="app.js"></script>
+
+<script src="newsletter.js"></script>
+
+<script src="scroll-top.js"></script>
+
+<script src="theme-toggle.js"></script>
+
+<script src="reading-progress.js"></script>
+
+<script src="social-share.js"></script>
+
+</body>
+</html>

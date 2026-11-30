@@ -163,6 +163,9 @@
     profile._avatarKey = avatarKey;
   }
 
+  async function uploadProfilePhoto(){
+    const file=$("p4-avatar-file")?.files?.[0];if(!file)return;const msg=$("p4-profile-message");if(file.size>3*1024*1024){msg.textContent="Photo must be 3 MB or smaller.";return;}try{msg.textContent="Uploading photo...";const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");const path=`${user.id}/${Date.now()}.${ext}`;const upload=await db.storage.from("profile-photos").upload(path,file,{upsert:true,contentType:file.type});if(upload.error)throw upload.error;const url=db.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;$ ("p4-avatar").value=url;displayAvatar(url);msg.textContent="Photo uploaded. Click Save Profile to save changes.";}catch(e){msg.textContent="Upload failed: "+e.message+" (Storage bucket/policies check karein)";}}
+
   async function saveProfile(event) {
     event.preventDefault();
 
@@ -562,6 +565,7 @@
     "submit",
     saveProfile
   );
+  $("p4-avatar-file")?.addEventListener("change", uploadProfilePhoto);
 
   $("p4-refresh-notifications").addEventListener(
     "click",

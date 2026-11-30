@@ -235,7 +235,7 @@
           style="border-radius:50%;object-fit:cover"
         >
         <span>${esc(getUserName())}</span>
-        <button class="btn auth-btn" type="button" data-action="profile">My Profile</button>
+        <a class="btn auth-btn" href="phase4-account.html">My Profile</a>
         <button class="btn auth-btn" type="button" data-action="logout">Logout</button>
       </div>
     `;
@@ -1759,6 +1759,15 @@
 
     renderAuth();
     setupPageAccess();
+
+    // Keep the shared two-row header in sync with the current user's role/profile.
+    if (window.RK_HEADER?.refresh) {
+      try {
+        await window.RK_HEADER.refresh();
+      } catch (headerError) {
+        console.warn('RK BlogSphere header refresh failed:', headerError);
+      }
+    }
   }
 
   // INITIALIZE APPLICATION
@@ -1788,6 +1797,13 @@
       if (error) throw error;
 
       await handleAuthState(data.session);
+
+      // Support Sign In / Sign Up buttons clicked from pages without app.js.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
 
       state.db.auth.onAuthStateChange((_event, session) => {
         setTimeout(() => {
