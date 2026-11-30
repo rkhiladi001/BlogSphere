@@ -10,10 +10,9 @@
     return;
   }
 
-  const db = window.supabase.createClient(
-    cfg.SUPABASE_URL,
-    cfg.SUPABASE_ANON_KEY
-  );
+  const db = typeof window.getRKSupabaseClient === 'function'
+    ? window.getRKSupabaseClient()
+    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
   const $ = id => document.getElementById(id);
 
@@ -24,9 +23,6 @@
   const seoDescription = $("p2-seo-description");
   const editor = $("p2-editor");
   const schedule = $("p2-schedule");
-  const slugInput = $("p2-slug");
-  const tagsInput = $("p2-tags");
-  const goalInput = $("p2-writing-goal");
   const postId = $("p2-post-id");
   const message = $("p2-message");
   const imagePreview = $("p2-image-preview");
@@ -50,43 +46,6 @@
     return editor.innerHTML.trim();
   }
 
-
-  function backupLocally() {
-    if (!user) return;
-    try {
-      const key = "rkbs_article_backup_" + user.id;
-      localStorage.setItem(key, JSON.stringify({
-        title: title.value, excerpt: excerpt.value, cover: cover.value,
-        seoTitle: seoTitle.value, seoDescription: seoDescription.value,
-        content: getContent(), schedule: schedule.value,
-        slug: slugInput?.value || "", tags: tagsInput?.value || "",
-        savedAt: new Date().toISOString()
-      }));
-    } catch (e) { console.warn("Local backup unavailable", e); }
-  }
-
-  function restoreLocalBackup() {
-    if (!user) return;
-    try {
-      const raw = localStorage.getItem("rkbs_article_backup_" + user.id);
-      if (!raw) return;
-      const b = JSON.parse(raw);
-      if (!b || !b.savedAt || !b.content) return;
-      const newer = !postId.value && (title.value || editor.innerHTML);
-      if (newer && !confirm("A local writing backup was found. Restore it?")) return;
-      if (!title.value && !editor.innerHTML) {
-        title.value = b.title || ""; excerpt.value = b.excerpt || "";
-        cover.value = b.cover || ""; seoTitle.value = b.seoTitle || "";
-        seoDescription.value = b.seoDescription || "";
-        editor.innerHTML = b.content || ""; schedule.value = b.schedule || "";
-        if (slugInput) slugInput.value = b.slug || "";
-        if (tagsInput) tagsInput.value = b.tags || "";
-        updateCounts(); updateImagePreview();
-        showMessage("Recovered local writing backup (" + new Date(b.savedAt).toLocaleString() + ").");
-      }
-    } catch {}
-  }
-
   function getSignature() {
     return JSON.stringify({
       title: title.value.trim(),
@@ -95,10 +54,7 @@
       seoTitle: seoTitle.value.trim(),
       seoDescription: seoDescription.value.trim(),
       content: getContent(),
-      schedule: schedule.value,
-      slug: slugInput?.value || "",
-      tags: tagsInput?.value || "",
-      goal: goalInput?.value || ""
+      schedule: schedule.value
     });
   }
 
@@ -111,12 +67,6 @@
 
     $("p2-word-count").textContent = words;
     $("p2-char-count").textContent = text.length;
-    const reading = Math.max(1, Math.ceil(words / 200));
-    $("p2-reading-time").textContent = reading + " min";
-    const goal = Math.max(0, Number(goalInput?.value || 1000));
-    $("p2-goal-progress").textContent = words + " / " + goal;
-    $("p2-goal-bar").max = goal || 1;
-    $("p2-goal-bar").value = Math.min(words, goal);
 
     $("p2-seo-title-count").textContent =
       seoTitle.value.length;
@@ -437,7 +387,6 @@
   function scheduleAutosave() {
     updateCounts();
     updateImagePreview();
-    backupLocally();
 
     clearTimeout(saveTimer);
 
@@ -504,34 +453,6 @@
       }
     });
 
-    $("p2-image-btn").addEventListener("click", () => {
-      const url = prompt("Enter image URL (HTTPS):");
-      if (!url) return;
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol !== "https:") throw new Error();
-        const alt = prompt("Image alt text (optional):") || "";
-        editor.focus();
-        document.execCommand("insertHTML", false,
-          '<img src="' + parsed.href.replace(/"/g, "&quot;") +
-          '" alt="' + alt.replace(/["&<>]/g, "") + '" style="max-width:100%">');
-        scheduleAutosave();
-      } catch { alert("Please use a valid HTTPS image URL."); }
-    });
-    $("p2-hr-btn").addEventListener("click", () => {
-      editor.focus(); document.execCommand("insertHorizontalRule"); scheduleAutosave();
-    });
-    $("p2-clear-btn").addEventListener("click", () => {
-      editor.focus(); document.execCommand("removeFormat"); scheduleAutosave();
-    });
-    $("p2-fullscreen-btn").addEventListener("click", async () => {
-      const card = editor.closest(".p2-card");
-      try {
-        if (!document.fullscreenElement) await card.requestFullscreen();
-        else await document.exitFullscreen();
-      } catch { alert("Writing focus mode could not be opened."); }
-    });
-
     $("p2-quote-btn").addEventListener("click", () => {
       editor.focus();
 
@@ -574,18 +495,10 @@
       previewPanel.hidden = true;
     });
 
-    [title, excerpt, cover, seoTitle, seoDescription, schedule, slugInput, tagsInput, goalInput]
-      .filter(Boolean).forEach(input => {
+    [title, excerpt, cover, seoTitle, seoDescription, schedule]
+      .forEach(input => {
         input.addEventListener("input", scheduleAutosave);
       });
-    title.addEventListener("input", () => {
-      if (slugInput && !slugInput.dataset.userEdited) {
-        slugInput.value = title.value.trim().toLowerCase()
-          .replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-")
-          .replace(/-+/g, "-").replace(/^-|-$/g, "");
-      }
-    });
-    slugInput?.addEventListener("input", () => { slugInput.dataset.userEdited = "1"; });
 
     editor.addEventListener("input", scheduleAutosave);
 
@@ -601,7 +514,6 @@
       await loadCategories();
 
       setupEvents();
-      restoreLocalBackup();
 
       updateCounts();
       updateImagePreview();

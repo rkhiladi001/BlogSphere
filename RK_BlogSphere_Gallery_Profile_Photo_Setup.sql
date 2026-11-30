@@ -62,12 +62,12 @@ insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_typ
 values (
   'gallery-images',
   'gallery-images',
-  true,
+  false,
   8388608,
   array['image/jpeg','image/png','image/webp','image/gif']
 )
 on conflict (id) do update set
-  public = true,
+  public = false,
   file_size_limit = 8388608,
   allowed_mime_types = array['image/jpeg','image/png','image/webp','image/gif'];
 
@@ -132,15 +132,15 @@ create index if not exists gallery_images_created_at_idx
   on public.gallery_images (created_at desc);
 
 alter table public.gallery_images enable row level security;
-grant select on public.gallery_images to anon, authenticated;
-grant insert, delete on public.gallery_images to authenticated;
+revoke all on public.gallery_images from anon;
+grant select, insert, delete on public.gallery_images to authenticated;
 
--- Anyone can view the gallery thumbnails. The website's Download button
--- requires an authenticated session. These image previews are intentionally public.
+-- Gallery metadata and private images are available only to signed-in users.
 drop policy if exists "rkb_gallery_images_public_read" on public.gallery_images;
-create policy "rkb_gallery_images_public_read"
-on public.gallery_images for select to anon, authenticated
-using (true);
+drop policy if exists "rkb_gallery_images_authenticated_read" on public.gallery_images;
+create policy "rkb_gallery_images_authenticated_read"
+on public.gallery_images for select to authenticated
+using (auth.uid() is not null);
 
 -- Only Editor, Admin and Super Admin can add/delete Gallery items.
 drop policy if exists "rkb_gallery_images_editor_upload" on public.gallery_images;
@@ -168,12 +168,14 @@ using (
 
 -- ------------------------------------------------------------
 -- 4) Gallery image storage policies
--- Public read supports image previews. Upload/delete restricted by role.
+-- Private image files can only be previewed/downloaded by signed-in users.
+-- Upload/delete restricted by role.
 -- ------------------------------------------------------------
 drop policy if exists "rkb_gallery_storage_public_read" on storage.objects;
-create policy "rkb_gallery_storage_public_read"
-on storage.objects for select to anon, authenticated
-using (bucket_id = 'gallery-images');
+drop policy if exists "rkb_gallery_storage_authenticated_read" on storage.objects;
+create policy "rkb_gallery_storage_authenticated_read"
+on storage.objects for select to authenticated
+using (bucket_id = 'gallery-images' and auth.uid() is not null);
 
 drop policy if exists "rkb_gallery_storage_editor_upload" on storage.objects;
 create policy "rkb_gallery_storage_editor_upload"
@@ -205,4 +207,5 @@ using (
 -- 2) The profile page saves the uploaded public URL in profiles.avatar_url.
 -- 3) If profiles.avatar_url cannot be updated, review the existing own-profile UPDATE
 --    policy without allowing users to update their own role.
--- 4) Gallery is independent: it reads gallery_images only and never reads posts/articles.
+-- 4) Gallery is a private image library; users sign in to preview/download.
+-- 5) Gallery is independent: it reads gallery_images only and never reads posts/articles.

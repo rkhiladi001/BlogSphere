@@ -182,10 +182,12 @@
         throw new Error('Supabase library could not load.');
       }
 
-      state.db = window.supabase.createClient(
-        cfg.SUPABASE_URL,
-        cfg.SUPABASE_ANON_KEY
-      );
+      state.db = typeof window.getRKSupabaseClient === 'function'
+        ? window.getRKSupabaseClient()
+        : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(
+            cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY
+          ));
+      if (!state.db) throw new Error('Shared Supabase client could not be initialized.');
 
       console.log('RK BlogSphere: Supabase connected.');
 
@@ -330,6 +332,19 @@
 
         await handleAuthState(result.data.session);
 
+        if (result.data.session?.user) {
+          let returnPath = '';
+          try {
+            returnPath = localStorage.getItem('rkb_after_login') || '';
+            localStorage.removeItem('rkb_after_login');
+          } catch (_) {}
+          if (/^[a-z0-9_/-]+\.html(?:[?#].*)?$/i.test(returnPath) &&
+              !returnPath.startsWith('/') && !returnPath.includes('..')) {
+            location.assign(returnPath);
+            return;
+          }
+        }
+
       } catch (error) {
         message('authMessage', error.message, true);
 
@@ -447,7 +462,7 @@
             type="tel"
             id="profilePhone"
             value="${esc(state.profile.phone || '')}"
-            placeholder="Enter your password"
+            placeholder="Enter mobile number (optional)"
           >
 
           <label>Bio</label>
@@ -497,7 +512,7 @@
     }
 
     try {
-      const extension = file.name.split('.').pop().toLowerCase();
+      const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
 
       const path =
         `${state.session.user.id}/profile-${Date.now()}.${extension}`;
@@ -518,14 +533,15 @@
 
       const { data: updatedProfile, error } = await state.db
         .from('profiles')
-        .update({
-          avatar_url: data.publicUrl
-        })
+        .update({ avatar_url: data.publicUrl })
         .eq('id', state.session.user.id)
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        await state.db.storage.from('profile-photos').remove([path]);
+        throw error;
+      }
 
       state.profile = updatedProfile;
 
@@ -986,7 +1002,7 @@
       throw new Error('Image size must be less than 5 MB.');
     }
 
-    const extension = file.name.split('.').pop().toLowerCase();
+    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
 
     const path =
       `${state.session.user.id}/post-${Date.now()}.${extension}`;

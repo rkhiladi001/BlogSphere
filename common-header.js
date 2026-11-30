@@ -57,7 +57,9 @@
     const cfg = window.BLOGSPHERE_CONFIG || {};
     if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return null;
     if (!supabaseClient) {
-      supabaseClient = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+      supabaseClient = typeof window.getRKSupabaseClient === "function"
+        ? window.getRKSupabaseClient()
+        : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
     }
     return supabaseClient;
   }
@@ -249,6 +251,10 @@
 
       const action = button.dataset.action;
       if (action === "login" || action === "signup") {
+        try {
+          const returnPath = `${location.pathname.split("/").pop() || "index.html"}${location.search}${location.hash}`;
+          if (returnPath && returnPath !== "index.html") localStorage.setItem("rkb_after_login", returnPath);
+        } catch (_) {}
         location.href = `index.html?auth=${action === "signup" ? "signup" : "login"}`;
         return;
       }
@@ -426,14 +432,18 @@
     if (authClient && !window.__rkHeaderAuthListener) {
       window.__rkHeaderAuthListener = true;
       authClient.auth.onAuthStateChange((_event, session) => {
-        // Supabase recommends deferring follow-up queries outside the auth callback.
+        // Defer profile queries outside the auth callback to avoid lock contention.
         setTimeout(async () => {
-          let next = { role: "guest", session: null, profile: null };
-          if (session?.user) {
-            next = await getAuthContext();
+          try {
+            let next = { role: "guest", session: null, profile: null };
+            if (session?.user) next = await getAuthContext();
+            renderNavigation(next.role);
+            renderAuth(next);
+          } catch (error) {
+            console.warn("RK BlogSphere header session refresh failed:", error);
+            renderAuth({ role: "guest", session: null, profile: null });
+            renderNavigation("guest");
           }
-          renderNavigation(next.role);
-          renderAuth(next);
         }, 0);
       });
     }

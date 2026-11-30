@@ -21,10 +21,9 @@
     return;
   }
 
-  const db = window.supabase.createClient(
-    cfg.SUPABASE_URL,
-    cfg.SUPABASE_ANON_KEY
-  );
+  const db = typeof window.getRKSupabaseClient === 'function'
+    ? window.getRKSupabaseClient()
+    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
   const $ = id => document.getElementById(id);
 
@@ -332,6 +331,10 @@
       "Profile updated successfully.";
 
     displayAvatar(avatar);
+    if (window.RK_HEADER?.refresh) {
+      try { await window.RK_HEADER.refresh(); }
+      catch (headerError) { console.warn("Header refresh failed:", headerError); }
+    }
   }
 
   async function loadBookmarks() {

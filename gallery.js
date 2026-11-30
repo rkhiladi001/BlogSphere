@@ -87,13 +87,33 @@
     ui.refresh.disabled = true;
     message("Loading gallery images...");
     try {
+      const auth = await db.auth.getUser();
+      currentUser = auth.data?.user || null;
+      if (!currentUser) {
+        images = [];
+        ui.total.textContent = "—";
+        ui.grid.replaceChildren(emptyState("Sign in to access the Gallery", "Gallery is an independent image library. Sign in to view and download its images."));
+        message("Please sign in to view and download Gallery images.");
+        return;
+      }
+
       const result = await db.from("gallery_images")
         .select("id,file_name,storage_path,image_url,mime_type,file_size,created_at")
         .order("created_at", { ascending: false });
       if (result.error) throw result.error;
-      images = (result.data || []).filter(item => item.image_url && item.storage_path);
+
+      const rows = (result.data || []).filter(item => item.storage_path);
+      images = (await Promise.all(rows.map(async item => {
+        const signed = await db.storage.from(BUCKET).createSignedUrl(item.storage_path, 3600);
+        if (signed.error || !signed.data?.signedUrl) {
+          console.warn("Gallery image preview unavailable:", item.storage_path, signed.error);
+          return null;
+        }
+        return { ...item, image_url: signed.data.signedUrl };
+      }))).filter(Boolean);
+
       render();
-      message(images.length ? "Browse the image gallery. Sign in to download." : "No images uploaded yet.");
+      message(images.length ? "Gallery images ready. Download is enabled for signed-in users." : "No accessible images uploaded yet.");
     } catch (error) {
       console.error("Gallery load failed:", error);
       images = [];
@@ -127,7 +147,7 @@
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(objectURL);
+      window.setTimeout(() => URL.revokeObjectURL(objectURL), 1500);
       message("Image download started.");
     } catch (error) {
       console.error("Gallery download failed:", error);
@@ -163,10 +183,11 @@
         });
         if (upload.error) throw upload.error;
 
-        const imageURL = db.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+        // This bucket is private. Keep the object path in metadata; previews
+        // are generated as short-lived signed URLs for authenticated users.
         const record = await db.from("gallery_images").insert({
           file_name: safeFileName(file.name), storage_path: path,
-          image_url: imageURL, mime_type: file.type,
+          image_url: `private://${path}`, mime_type: file.type,
           file_size: file.size, uploaded_by: currentUser.id
         });
         if (record.error) {
@@ -194,7 +215,13 @@
       ui.grid.appendChild(emptyState("Gallery is not connected", "Check the Supabase project URL and public key."));
       return;
     }
-    db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    db = typeof window.getRKSupabaseClient === "function"
+      ? window.getRKSupabaseClient()
+      : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+    if (!db) {
+      message("The shared Supabase client could not be initialized. Check config.js.");
+      return;
+    }
     try {
       await readUser();
       await loadImages();

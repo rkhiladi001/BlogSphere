@@ -10,10 +10,9 @@
     return;
   }
 
-  const db = window.supabase.createClient(
-    cfg.SUPABASE_URL,
-    cfg.SUPABASE_ANON_KEY
-  );
+  const db = typeof window.getRKSupabaseClient === 'function'
+    ? window.getRKSupabaseClient()
+    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
   const $ = id => document.getElementById(id);
 
@@ -345,15 +344,6 @@
     currentPage = 1;
 
     renderList();
-
-    // Gallery links can open a published article directly with ?article=<id>.
-    const requestedArticleId = new URLSearchParams(window.location.search).get("article");
-    if (requestedArticleId) {
-      const requestedArticle = articles.find(item => String(item.id) === requestedArticleId);
-      if (requestedArticle) {
-        await openArticle(requestedArticle);
-      }
-    }
   }
 
   $("p2-back").addEventListener("click", () => {
