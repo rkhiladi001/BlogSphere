@@ -16,6 +16,7 @@
     settings: {},
     userPosts: [],
     allUsers: [],
+    moderationPosts: [],
     initialized: false
   };
 
@@ -43,8 +44,24 @@
     return ['admin', 'super_admin'].includes(state.profile?.role);
   }
 
+  function isReader() {
+    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
+  }
+
+  function isEditor() {
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+  }
+
+  function canModeratePosts() {
+    return isEditor();
+  }
+
+  function canManageCategories() {
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+  }
+
   function isWriter() {
-    return ['author', 'editor', 'admin', 'super_admin']
+    return ['contributor', 'author', 'editor', 'admin', 'super_admin']
       .includes(state.profile?.role);
   }
 
@@ -744,8 +761,12 @@
         .from('posts')
         .select('*')
         // Case-insensitive exact match: keeps drafts/private posts excluded.
-        .ilike('status', 'published')
-        .order('created_at', { ascending: false });
+        .ilike('status', 'published');
+
+      const sort = $('articleSort')?.value || 'newest';
+      if (sort === 'oldest') query = query.order('created_at', { ascending: true });
+      else if (sort === 'title') query = query.order('title', { ascending: true });
+      else query = query.order('created_at', { ascending: false });
 
       const search = $('searchInput')?.value.trim();
       const category = $('categoryFilter')?.value;
@@ -786,69 +807,52 @@
     }
   }
 
-  // RENDER POSTS
+  // RENDER POSTS - gallery-style cards on the Home page.
   function renderPosts() {
     const host = $('posts');
     if (!host) return;
 
     if (!state.posts.length) {
       host.innerHTML = `
-        <div class="empty">
-          <h3>No Articles Yet</h3>
-          <p>New articles will appear here.</p>
+        <div class="home-article-empty">
+          <strong>No Articles Yet</strong>
+          <p>New published articles will appear here.</p>
         </div>
       `;
       return;
     }
 
-    host.innerHTML = state.posts.map(post => `
-      <article class="post-card">
+    host.innerHTML = state.posts.map(post => {
+      const cover = post.cover_image || post.image_url || '';
+      const image = cover
+        ? `<img class="home-article-cover" src="${esc(cover)}" alt="${esc(post.title)}" loading="lazy" decoding="async">`
+        : `<div class="home-article-placeholder" aria-label="No cover image"><span>RK</span><strong>BlogSphere</strong></div>`;
 
-        ${(post.cover_image || post.image_url) ? `
-          <img
-            class="post-cover"
-            src="${esc(post.cover_image || post.image_url)}"
-            alt="${esc(post.title)}"
-            loading="lazy"
-          >
-        ` : ''}
-
-        <div class="post-card-content">
-
-          <span class="post-category">
-            ${esc(categoryName(post.category_id))}
-          </span>
-
-          <h2>${esc(post.title)}</h2>
-
-          <p>${esc(post.excerpt || '')}</p>
-
-          <div class="post-meta">
-            <span>${esc(post.author_name || 'Author')}</span>
-            <span>${formatDate(post.created_at)}</span>
+      return `
+        <article class="home-article-card">
+          <div class="home-article-media">
+            <button class="home-article-image-button" type="button" data-post-id="${esc(post.id)}" aria-label="Read ${esc(post.title)}">
+              ${image}
+            </button>
+            <span class="home-article-image-label">${esc(categoryName(post.category_id))}</span>
           </div>
-
-          <button
-            type="button"
-            data-post-id="${esc(post.id)}">
-            Read More
-          </button>
-
-          <button
-            type="button"
-            data-like-post="${esc(post.id)}">
-            Like
-          </button>
-
-          <button
-            type="button"
-            data-bookmark-post="${esc(post.id)}">
-            Bookmark
-          </button>
-
-        </div>
-      </article>
-    `).join('');
+          <div class="home-article-card-body">
+            <span class="home-article-category">${esc(categoryName(post.category_id))}</span>
+            <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
+            <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
+            <div class="home-article-meta">
+              <span>${esc(post.author_name || 'Author')}</span>
+              <span>${formatDate(post.created_at)}</span>
+            </div>
+            <div class="home-article-actions">
+              <button class="home-article-read" type="button" data-post-id="${esc(post.id)}">Read Article</button>
+              <button class="home-article-like" type="button" data-like-post="${esc(post.id)}">Like</button>
+              <button class="home-article-save" type="button" data-bookmark-post="${esc(post.id)}">Save</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
   // OPEN POST
@@ -1090,24 +1094,20 @@
     // used by write.html so both pages share submit/edit logic.
     if (form && form.id === 'writeForm' && !form.querySelector('#postTitle')) {
       form.innerHTML = `
-        <form id="dashboardPostForm" class="post-editor-form rkb-writing-studio">
-          <label for="postTitle">Article Title</label><input id="postTitle" type="text" placeholder="Write a catchy article title..." required>
-          <label for="postExcerpt">Short Description / Excerpt</label><textarea id="postExcerpt" rows="2" placeholder="Summarize your article in a few sentences..."></textarea>
-          <label for="postCategory">Category</label><select id="postCategory"><option value="">Choose category</option></select>
-          <label>Tags (comma separated)</label><input id="postTags" type="text" placeholder="technology, education, tips">
-          <label>Article Content</label>
-          <div class="rkb-editor-toolbar" role="toolbar" aria-label="Article formatting">
-            <button type="button" data-editor-cmd="bold"><b>B</b></button><button type="button" data-editor-cmd="italic"><i>I</i></button><button type="button" data-editor-cmd="underline"><u>U</u></button><button type="button" data-editor-cmd="strikeThrough">S</button>
-            <button type="button" data-editor-block="h2">H2</button><button type="button" data-editor-block="h3">H3</button><button type="button" data-editor-block="p">P</button><button type="button" data-editor-cmd="insertUnorderedList">• List</button><button type="button" data-editor-cmd="insertOrderedList">1. List</button><button type="button" data-editor-cmd="formatBlock" data-editor-value="blockquote">Quote</button><button type="button" data-editor-cmd="undo">↶</button><button type="button" data-editor-cmd="redo">↷</button>
-            <button type="button" data-editor-link>Link</button><button type="button" data-editor-image>Image</button><button type="button" data-editor-divider>Divider</button><button type="button" data-editor-clear>Clear</button>
-          </div>
-          <div id="postContentEditor" class="rkb-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your article here..." ></div>
-          <textarea id="postContent" hidden required></textarea>
-          <div class="rkb-editor-stats"><span id="rkbWordCount">0 words</span><span id="rkbCharCount">0 characters</span><span id="rkbReadTime">1 min read</span></div>
-          <label for="postImage">Cover Image (optional)</label><input id="postImage" type="file" accept="image/*"><div id="rkbCoverPreview"></div>
-          <label for="postStatus">Article Status</label><select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option>${['editor','admin','super_admin'].includes(state.profile?.role) ? '<option value="published">Published</option>' : ''}</select>
-          <div class="rkb-writing-actions"><button class="btn" type="button" data-editor-preview>Preview</button><button class="btn" type="button" data-editor-focus>Writing Focus</button><button class="btn" type="submit">Submit Article</button></div>
-          <p id="rkbAutosaveStatus" aria-live="polite">Draft backup ready</p>
+        <form id="dashboardPostForm" class="post-editor-form">
+          <label for="postTitle">Article Title</label>
+          <input id="postTitle" type="text" placeholder="Article title" required>
+          <label for="postExcerpt">Short Description</label>
+          <input id="postExcerpt" type="text" placeholder="Short description">
+          <label for="postCategory">Category</label>
+          <select id="postCategory"><option value="">Choose category</option></select>
+          <label for="postContent">Article Content</label>
+          <textarea id="postContent" rows="12" placeholder="Write your article here..." required></textarea>
+          <label for="postImage">Cover Image (optional)</label>
+          <input id="postImage" type="file" accept="image/*">
+          <label for="postStatus">Article Status</label>
+          <select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option></select>
+          <button class="btn" type="submit">Submit Article</button>
         </form>
       `;
       form = $('dashboardPostForm');
@@ -1118,7 +1118,7 @@
     if (!isWriter()) {
       if (prompt) {
         prompt.hidden = false;
-        prompt.textContent = 'Please sign in with an Author account to write articles.';
+        prompt.textContent = 'Please sign in with a Contributor, Author or higher-permission account to write articles.';
       }
       if (form) form.hidden = true;
       return;
@@ -1136,35 +1136,6 @@
       ).join('')}`;
       category.value = selected;
     }
-    setupDashboardWritingStudio();
-  }
-
-  function setupDashboardWritingStudio() {
-    const form = $('dashboardPostForm'), editor = $('postContentEditor'), hiddenContent = $('postContent');
-    if (!form || !editor || form.dataset.studioBound) return;
-    form.dataset.studioBound = '1';
-    const sync = () => {
-      hiddenContent.value = editor.innerHTML;
-      const text = editor.innerText || '', words = text.trim() ? text.trim().split(/\s+/).length : 0;
-      $('rkbWordCount').textContent = words + ' words'; $('rkbCharCount').textContent = text.length + ' characters';
-      $('rkbReadTime').textContent = Math.max(1, Math.ceil(words / 200)) + ' min read';
-      try { localStorage.setItem('rkb_dashboard_draft', JSON.stringify({title:$('postTitle').value,excerpt:$('postExcerpt').value,content:editor.innerHTML,tags:$('postTags').value})); $('rkbAutosaveStatus').textContent='Draft backup saved locally'; } catch(e) {}
-    };
-    editor.addEventListener('input', sync); ['postTitle','postExcerpt','postTags'].forEach(id=>$(id)?.addEventListener('input',sync));
-    form.addEventListener('click', e=>{
-      const b=e.target.closest('button'); if(!b)return;
-      if(b.dataset.editorCmd){editor.focus();document.execCommand(b.dataset.editorCmd,false,b.dataset.editorValue||null);sync();}
-      if(b.dataset.editorBlock){editor.focus();document.execCommand('formatBlock',false,b.dataset.editorBlock);sync();}
-      if(b.hasAttribute('data-editor-link')){const url=prompt('Enter link URL');if(url){editor.focus();document.execCommand('createLink',false,url);sync();}}
-      if(b.hasAttribute('data-editor-image')){const url=prompt('Enter image URL');if(url){editor.focus();document.execCommand('insertImage',false,url);sync();}}
-      if(b.hasAttribute('data-editor-divider')){editor.focus();document.execCommand('insertHorizontalRule');sync();}
-      if(b.hasAttribute('data-editor-clear')){editor.innerHTML='';sync();}
-      if(b.hasAttribute('data-editor-preview')){sync();const w=window.open('','_blank');if(w){w.document.write('<html><head><title>'+($('postTitle').value||'Preview')+'</title></head><body style="font-family:Arial;max-width:850px;margin:40px auto;padding:20px"><h1>'+($('postTitle').value||'Untitled')+'</h1><p>'+($('postExcerpt').value||'')+'</p>'+editor.innerHTML+'</body></html>');w.document.close();}}
-      if(b.hasAttribute('data-editor-focus')){editor.focus();if(!document.fullscreenElement)editor.requestFullscreen?.();else document.exitFullscreen?.();}
-    });
-    $('postImage')?.addEventListener('change',()=>{const file=$('postImage').files?.[0];const box=$('rkbCoverPreview');if(box){box.innerHTML='';if(file){const img=document.createElement('img');img.alt='Cover image preview';img.style.maxWidth='100%';img.style.maxHeight='220px';img.src=URL.createObjectURL(file);box.appendChild(img);}}});
-    try{const saved=JSON.parse(localStorage.getItem('rkb_dashboard_draft')||'null');if(saved&&!editor.innerHTML.trim()){if(saved.title)$('postTitle').value=saved.title;if(saved.excerpt)$('postExcerpt').value=saved.excerpt;if(saved.tags)$('postTags').value=saved.tags;if(saved.content)editor.innerHTML=saved.content;sync();}}catch(e){}
-    sync();
   }
 
   // SUBMIT OR UPDATE POST
@@ -1273,6 +1244,7 @@
       state.userPosts = data || [];
 
       renderUserPosts();
+      renderRolePanel();
 
     } catch (error) {
       console.error('User posts error:', error);
@@ -1304,11 +1276,7 @@
           Edit
         </button>
 
-        <button
-          type="button"
-          data-delete-post="${esc(post.id)}">
-          Delete
-        </button>
+        ${['draft','rejected','revision_requested','revision-requested'].includes(String(post.status || '').toLowerCase()) ? `<button type="button" data-delete-post="${esc(post.id)}">Delete</button>` : ''}
 
       </div>
     `).join('');
@@ -1336,7 +1304,7 @@
 
     $('postTitle').value = post.title || '';
     $('postExcerpt').value = post.excerpt || '';
-    $('postContent').value = post.content || ''; if ($('postContentEditor')) $('postContentEditor').innerHTML = post.content || ''; $('postTags') && ($('postTags').value = post.tags || '');
+    $('postContent').value = post.content || '';
     $('postCategory').value = post.category_id || '';
 
     if ($('postStatus')) {
@@ -1386,8 +1354,8 @@
 
   // ADD CATEGORY
   async function addCategory() {
-    if (!isAdmin()) {
-      alert('Admin permission required.');
+    if (!canManageCategories()) {
+      alert('Editor or Admin permission required.');
       return;
     }
 
@@ -1420,7 +1388,7 @@
 
   // DELETE CATEGORY
   async function deleteCategory(categoryId) {
-    if (!isAdmin()) return;
+    if (!canManageCategories()) return;
 
     if (!confirm('Delete this category?')) return;
 
@@ -1447,7 +1415,7 @@
     const host = $('adminCategories');
     if (!host) return;
 
-    if (!isAdmin()) {
+    if (!canManageCategories()) {
       host.innerHTML = '';
       return;
     }
@@ -1543,8 +1511,12 @@
         <label>User Role</label>
 
         <select id="role-${esc(user.id)}">
-          <option value="user" ${user.role === 'user' ? 'selected' : ''}>
-            User
+          <option value="user" ${['user','reader'].includes(user.role) ? 'selected' : ''}>
+            Reader
+          </option>
+
+          <option value="contributor" ${user.role === 'contributor' ? 'selected' : ''}>
+            Contributor
           </option>
 
           <option value="author" ${user.role === 'author' ? 'selected' : ''}>
@@ -1587,7 +1559,7 @@
 
     const newRole = select.value;
 
-    if (!['user', 'author', 'editor', 'admin'].includes(newRole)) {
+    if (!['user', 'reader', 'contributor', 'author', 'editor', 'admin'].includes(newRole)) {
       alert('Invalid role.');
       return;
     }
@@ -1609,42 +1581,167 @@
     }
   }
 
-  // PAGE ACCESS
+  // ROLE-BASED DASHBOARD: each role gets its own useful workspace and shortcuts.
+  function rolePanelCards(role) {
+    const commonAccount = { title: 'My Account', text: 'Update profile, photo, notifications and personal settings.', href: 'phase4-account.html', icon: '👤' };
+    const cards = {
+      user: [
+        { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
+        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
+        { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
+        { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
+        { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
+        commonAccount
+      ],
+      contributor: [
+        { title: 'Write Article', text: 'Create an article and save it as a draft.', href: 'dashboard.html#write-section', icon: '✍️' },
+        { title: 'My Drafts', text: 'Continue editing your saved drafts.', href: 'dashboard.html#my-posts-section', icon: '📝' },
+        { title: 'Submitted Articles', text: 'Check articles sent to the editorial team.', href: 'dashboard.html#my-posts-section', icon: '📤' },
+        { title: 'Review Feedback', text: 'Check editorial feedback and notifications.', href: 'phase4-account.html#p4-notifications', icon: '🗨️' },
+        { title: 'Writing Guidelines', text: 'Open the article editor and follow its writing fields.', href: 'phase2-write.html', icon: '📋' },
+        commonAccount
+      ],
+      author: [
+        { title: 'Write Article', text: 'Create and submit a new article.', href: 'dashboard.html#write-section', icon: '✍️' },
+        { title: 'Advanced Editor', text: 'Use the full writing and SEO editor.', href: 'phase2-write.html', icon: '🧰' },
+        { title: 'My Articles', text: 'Edit your own articles and check their status.', href: 'dashboard.html#my-posts-section', icon: '📚' },
+        { title: 'Article Performance', text: 'See your article status summary on this dashboard.', href: 'dashboard.html#rolePanel', icon: '📈' },
+        { title: 'Reader Activity', text: 'Visit your saved articles, comments and notifications.', href: 'phase4-account.html', icon: '🔔' },
+        commonAccount
+      ],
+      editor: [
+        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'dashboard.html#review-section', icon: '✅' },
+        { title: 'All Published Articles', text: 'Browse the public article library.', href: 'phase2-articles.html', icon: '📖' },
+        { title: 'Category Management', text: 'Create or remove article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        { title: 'My Articles', text: 'Manage your own drafts and submissions.', href: 'dashboard.html#my-posts-section', icon: '✍️' },
+        { title: 'Moderation Queue', text: 'Open the editorial review queue.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        commonAccount
+      ],
+      admin: [
+        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
+        { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
+        commonAccount
+      ],
+      super_admin: [
+        { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
+        { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
+        { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
+        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        commonAccount
+      ]
+    };
+    return cards[role] || cards.user;
+  }
+
+  function renderRolePanel() {
+    const host = $('rolePanel');
+    if (!host) return;
+    if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
+
+    const rawRole = state.profile?.role || 'user';
+    const role = rawRole === 'reader' ? 'user' : rawRole;
+    const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
+    const myPosts = state.userPosts || [];
+    const counts = {
+      total: myPosts.length,
+      drafts: myPosts.filter(p => String(p.status || '').toLowerCase() === 'draft').length,
+      pending: myPosts.filter(p => ['pending','pending_review'].includes(String(p.status || '').toLowerCase())).length,
+      published: myPosts.filter(p => String(p.status || '').toLowerCase() === 'published').length
+    };
+    const canSeeWriterStats = ['contributor','author','editor','admin','super_admin'].includes(role);
+    const stats = canSeeWriterStats
+      ? [ ['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published] ]
+      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Gallery', 'Open'] ];
+
+    host.hidden = false;
+    host.innerHTML = `
+      <div class="rk-role-panel-head">
+        <div><span class="rk-role-eyebrow">PERSONAL WORKSPACE</span><h2>Welcome, ${esc(getUserName())}</h2><p>Your ${esc(roleNames[role] || 'Reader')} panel. Available tools are based on your account role.</p></div>
+        <span class="rk-role-badge">${esc(roleNames[role] || 'Reader')}</span>
+      </div>
+      <div class="rk-role-stats">${stats.map(item => `<div class="rk-role-stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('')}</div>
+      <div class="rk-role-card-grid">${rolePanelCards(role).map(card => `
+        <a class="rk-role-card" href="${esc(card.href)}"><span class="rk-role-card-icon">${card.icon}</span><span class="rk-role-card-title">${esc(card.title)}</span><span class="rk-role-card-text">${esc(card.text)}</span><span class="rk-role-card-open">Open →</span></a>
+      `).join('')}</div>
+    `;
+  }
+
+  // Editor/Admin review queue. Supabase RLS remains the final permission check.
+  async function loadModerationQueue() {
+    const host = $('reviewQueue');
+    if (!host) return;
+    if (!canModeratePosts()) { host.innerHTML = ''; return; }
+    if (!state.db) { host.textContent = 'Supabase connection unavailable.'; return; }
+    host.innerHTML = '<p>Loading articles awaiting review...</p>';
+    try {
+      const { data, error } = await state.db.from('posts')
+        .select('id,title,excerpt,author_name,status,created_at,category_id')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      state.moderationPosts = data || [];
+      renderModerationQueue();
+    } catch (error) {
+      host.innerHTML = `<p class="rk-panel-error">Could not load review queue: ${esc(error.message)}</p>`;
+    }
+  }
+
+  function renderModerationQueue() {
+    const host = $('reviewQueue');
+    if (!host) return;
+    if (!state.moderationPosts.length) {
+      host.innerHTML = '<div class="rk-panel-empty"><strong>No pending articles</strong><p>New submitted articles will appear here.</p></div>';
+      return;
+    }
+    host.innerHTML = state.moderationPosts.map(post => `
+      <article class="rk-review-card"><div><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p><small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · ${esc(post.status)}</small></div><div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="published">Approve & Publish</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button></div></article>
+    `).join('');
+  }
+
+  async function moderatePost(postId, nextStatus) {
+    if (!canModeratePosts()) { alert('Editor/Admin permission required.'); return; }
+    if (!['published','rejected'].includes(nextStatus)) return;
+    const label = nextStatus === 'published' ? 'publish' : 'reject';
+    if (!confirm(`Are you sure you want to ${label} this article?`)) return;
+    try {
+      const { error } = await state.db.from('posts')
+        .update({ status: nextStatus })
+        .eq('id', postId)
+        .eq('status', 'pending');
+      if (error) throw error;
+      alert(nextStatus === 'published' ? 'Article published.' : 'Article rejected.');
+      await Promise.all([loadModerationQueue(), loadPosts(), loadUserPosts()]);
+      renderRolePanel();
+    } catch (error) {
+      alert('Moderation failed: ' + error.message + '. Check Supabase UPDATE policy.');
+    }
+  }
+
+  // PAGE ACCESS - role panels are visible only to signed-in users.
   function setupPageAccess() {
     const adminArea = $('adminArea');
     const superAdminArea = $('superAdminArea');
     const writerArea = $('writerArea');
+    const reviewArea = $('reviewArea');
     const dashboardWelcome = $('dashboardWelcome');
 
-    if (dashboardWelcome) {
-      dashboardWelcome.hidden = isLoggedIn();
-    }
+    if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
+    if (adminArea) adminArea.hidden = !canManageCategories();
+    if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
+    if (writerArea) writerArea.hidden = !isWriter();
+    if (reviewArea) reviewArea.hidden = !canModeratePosts();
 
-    if (adminArea) {
-      adminArea.hidden = !isAdmin();
-    }
-
-    if (superAdminArea) {
-      superAdminArea.hidden = !isSuperAdmin();
-    }
-
-    if (writerArea) {
-      writerArea.hidden = !isWriter();
-    }
-
+    renderRolePanel();
     renderWriteForm();
 
-    if (isAdmin()) {
-      renderAdminCategories();
-    }
-
-    if (isSuperAdmin()) {
-      loadAllUsers();
-    }
-
-    if (isWriter()) {
-      loadUserPosts();
-    }
+    if (canManageCategories()) renderAdminCategories();
+    if (canModeratePosts()) loadModerationQueue();
+    if (isSuperAdmin()) loadAllUsers();
+    if (isWriter()) loadUserPosts();
   }
 
   // EVENT HANDLERS
@@ -1717,6 +1814,16 @@
         return;
       }
 
+      if (target.dataset.moderatePost) {
+        await moderatePost(target.dataset.moderatePost, target.dataset.moderateStatus);
+        return;
+      }
+
+      if (target.dataset.reviewView) {
+        openPost(target.dataset.reviewView);
+        return;
+      }
+
       if (target.dataset.postId) {
         openPost(target.dataset.postId);
         return;
@@ -1776,6 +1883,9 @@
     if (categoryFilter) {
       categoryFilter.addEventListener('change', loadPosts);
     }
+
+    const articleSort = $('articleSort');
+    if (articleSort) articleSort.addEventListener('change', loadPosts);
   }
 
   // AUTH STATE
@@ -1883,7 +1993,9 @@
     loadAllUsers,
     addCategory,
     deleteCategory,
-    submitPost
+    submitPost,
+    loadModerationQueue,
+    moderatePost
   };
 
   // START APPLICATION

@@ -20,8 +20,8 @@
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["Article Moderation", "dashboard.html#review-section", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
@@ -33,7 +33,7 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
@@ -44,24 +44,8 @@
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
   const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
 
-  // Site-wide footer shortcuts. Each link is shown only to roles that can use it.
-  const FOOTER_FEATURES = [
-    ["Home", "index.html", ["*"]],
-    ["Articles", "phase2-articles.html", ["*"]],
-    ["Gallery", "gallery.html", ["*"]],
-    ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
-    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["Super Admin", "phase5-admin.html", ["super_admin"]],
-    ["Analytics", "phase6-analytics.html", ["super_admin"]]
-  ];
-  const FOOTER_PUBLIC_LINKS = [
-    ["About", "about.html"], ["Contact", "contact.html"], ["FAQ", "faq.html"],
-    ["Privacy Policy", "privacy.html"], ["Terms", "terms.html"],
-    ["Disclaimer", "disclaimer.html"], ["Cookie Policy", "cookie-policy.html"]
-  ];
+  // Footer intentionally contains no internal page-navigation buttons.
+  // Admin-configured external links may still appear in the separate useful-links area.
   let supabaseClient = null;
 
   const currentPage = () => location.pathname.split("/").pop() || "index.html";
@@ -189,13 +173,6 @@
     `;
   }
 
-  function footerLinkMarkup(item, role, className = "rk-footer-feature") {
-    const [label, href, roles] = item;
-    if (roles && !roles.includes("*") && !roles.includes(role)) return "";
-    const active = currentPage() === href.split("#")[0] ? " is-current" : "";
-    return `<a class="${className}${active}" href="${href}">${escapeHTML(label)}</a>`;
-  }
-
   function renderFooter(role) {
     let footer = document.getElementById("rkSiteFooter");
     if (!footer) footer = document.querySelector("body > footer, body footer");
@@ -208,33 +185,22 @@
     footer.className = "rk-site-footer";
     footer.innerHTML = `
       <div class="rk-footer-inner">
-        <div class="rk-footer-top">
-          <div class="rk-footer-brand">
-            <a class="rk-footer-brand-link" href="index.html" aria-label="RK BlogSphere home">
-              <img class="rk-footer-logo" src="${DEFAULT_FOOTER_LOGO}" alt="RK BlogSphere logo" loading="lazy">
-              <span class="rk-footer-brand-copy">
-                <strong class="rk-footer-site-name">RK BlogSphere</strong>
-                <span>Read • Learn • Grow</span>
-              </span>
-            </a>
-            <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
-          </div>
-          <div class="rk-footer-feature-area">
-            <h3>Website Features</h3>
-            <nav class="rk-footer-feature-nav" aria-label="Website feature shortcuts">
-              ${FOOTER_FEATURES.map(item => footerLinkMarkup(item, role)).join("")}
-            </nav>
-          </div>
+        <div class="rk-footer-brand rk-footer-brand-centered">
+          <a class="rk-footer-brand-link" href="index.html" aria-label="RK BlogSphere home">
+            <img class="rk-footer-logo" src="${DEFAULT_FOOTER_LOGO}" alt="RK BlogSphere logo" loading="lazy">
+            <span class="rk-footer-brand-copy">
+              <strong class="rk-footer-site-name">RK BlogSphere</strong>
+              <span>Read • Learn • Grow</span>
+            </span>
+          </a>
+          <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
         </div>
         <div class="rk-footer-bottom-row">
-          <nav class="rk-footer-public-nav" aria-label="Information and support links">
-            ${FOOTER_PUBLIC_LINKS.map(item => footerLinkMarkup(item, role, "rk-footer-text-link")).join("")}
-          </nav>
+          <span class="rk-footer-motto">Read • Learn • Grow</span>
           <button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button>
         </div>
         <div class="rk-footer-copyright">
           <span>© <span data-rk-footer-year></span> <span class="rk-footer-copyright-name">RK BlogSphere</span>. All rights reserved.</span>
-          <span class="rk-footer-role-label">${escapeHTML(role === "guest" ? "Visitor" : (ROLE_NAMES[role] || "Member"))} access</span>
         </div>
       </div>
     `;
@@ -321,6 +287,10 @@
 
     links.forEach(item => {
       if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
+      try {
+        // Do not turn internal site pages into footer navigation buttons.
+        if (new URL(item.url, location.href).hostname === location.hostname) return;
+      } catch { return; }
       const link = document.createElement("a");
       link.textContent = item.title;
       link.href = item.url;
