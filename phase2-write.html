@@ -15,6 +15,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
 <link rel="stylesheet" href="common-header.css">
+  <link rel="stylesheet" href="ios-origin.css">
 </head>
 
 <body>
@@ -66,12 +67,6 @@
 <select id="p2-category">
   <option value="">Select category</option>
 </select>
-        <label for="p2-slug">Article URL Slug</label>
-        <input id="p2-slug" type="text" placeholder="article-url-slug">
-
-        <label for="p2-tags">Tags (comma separated)</label>
-        <input id="p2-tags" type="text" placeholder="technology, education, news">
-
         <label for="p2-excerpt">
           Article Excerpt
         </label>
@@ -178,17 +173,9 @@
             Link
           </button>
 
-          <button type="button" data-cmd="formatBlock" data-value="h4">H4</button>
-          <button type="button" data-cmd="strikeThrough">Strike</button>
-          <button type="button" data-cmd="justifyLeft">Left</button>
-          <button type="button" data-cmd="justifyCenter">Center</button>
-          <button type="button" data-cmd="justifyRight">Right</button>
-          <button type="button" data-cmd="insertUnorderedList">Bullet List</button>
-          <button type="button" data-cmd="insertOrderedList">Numbered List</button>
-          <button type="button" id="p2-quote-btn">Quote</button>
-          <button type="button" id="p2-image-btn">Insert Image URL</button>
-          <button type="button" id="p2-hr-btn">Divider</button>
-          <button type="button" id="p2-clear-btn">Clear Formatting</button>
+          <button type="button" id="p2-quote-btn">
+            Quote
+          </button>
 
         </div>
 
@@ -202,7 +189,6 @@
         ></div>
 
         <div class="p2-stats">
-          <span>Reading time: <b id="p2-reading-time">1 min</b></span>
           <span>
             Words: <b id="p2-word-count">0</b>
           </span>
@@ -215,10 +201,7 @@
       </section>
 
       <section class="p2-card">
-        <label for="p2-writing-goal">Writing Goal (words)</label>
-        <input id="p2-writing-goal" type="number" min="0" value="1000">
-        <div class="p2-stats"><span>Goal progress</span><b id="p2-goal-progress">0 / 1000</b></div>
-        <progress id="p2-goal-bar" max="1000" value="0" style="width:100%"></progress>
+
         <label for="p2-schedule">
           Schedule Date & Time
         </label>
@@ -245,8 +228,12 @@
           Save Draft
         </button>
 
-        <button type="button" id="p2-preview-btn">Preview</button>
-        <button type="button" id="p2-fullscreen-btn">Writing Focus</button>
+        <button
+          type="button"
+          id="p2-preview-btn"
+        >
+          Preview
+        </button>
 
         <button
           type="submit"
