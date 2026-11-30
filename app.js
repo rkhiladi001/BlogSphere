@@ -1090,26 +1090,24 @@
     // used by write.html so both pages share submit/edit logic.
     if (form && form.id === 'writeForm' && !form.querySelector('#postTitle')) {
       form.innerHTML = `
-        <form id="dashboardPostForm" class="post-editor-form">
-          <label for="postTitle">Article Title</label>
-          <input id="postTitle" type="text" placeholder="Article title" required>
-          <label for="postExcerpt">Short Description</label>
-          <input id="postExcerpt" type="text" placeholder="Short description">
-          <label for="postCategory">Category</label>
-          <select id="postCategory"><option value="">Choose category</option></select>
-          <label for="postContent">Article Content</label>
-          <textarea id="postContent" rows="12" placeholder="Write your article here..." required></textarea>
-          <label for="postImage">Cover Image (optional)</label>
-          <input id="postImage" type="file" accept="image/*">
-          <label for="postStatus">Article Status</label>
-<select id="postStatus">
-  <option value="draft">Draft</option>
-  <option value="pending">Pending Review</option>
-  ${['editor', 'admin', 'super_admin'].includes(state.profile?.role)
-    ? '<option value="published">Published</option>'
-    : ''}
-</select>
-          <button class="btn" type="submit">Submit Article</button>
+        <form id="dashboardPostForm" class="post-editor-form rkb-writing-studio">
+          <label for="postTitle">Article Title</label><input id="postTitle" type="text" placeholder="Write a catchy article title..." required>
+          <label for="postExcerpt">Short Description / Excerpt</label><textarea id="postExcerpt" rows="2" placeholder="Summarize your article in a few sentences..."></textarea>
+          <label for="postCategory">Category</label><select id="postCategory"><option value="">Choose category</option></select>
+          <label>Tags (comma separated)</label><input id="postTags" type="text" placeholder="technology, education, tips">
+          <label>Article Content</label>
+          <div class="rkb-editor-toolbar" role="toolbar" aria-label="Article formatting">
+            <button type="button" data-editor-cmd="bold"><b>B</b></button><button type="button" data-editor-cmd="italic"><i>I</i></button><button type="button" data-editor-cmd="underline"><u>U</u></button><button type="button" data-editor-cmd="strikeThrough">S</button>
+            <button type="button" data-editor-block="h2">H2</button><button type="button" data-editor-block="h3">H3</button><button type="button" data-editor-block="p">P</button><button type="button" data-editor-cmd="insertUnorderedList">• List</button><button type="button" data-editor-cmd="insertOrderedList">1. List</button><button type="button" data-editor-cmd="formatBlock" data-editor-value="blockquote">Quote</button><button type="button" data-editor-cmd="undo">↶</button><button type="button" data-editor-cmd="redo">↷</button>
+            <button type="button" data-editor-link>Link</button><button type="button" data-editor-image>Image</button><button type="button" data-editor-divider>Divider</button><button type="button" data-editor-clear>Clear</button>
+          </div>
+          <div id="postContentEditor" class="rkb-content-editor" contenteditable="true" role="textbox" aria-multiline="true" data-placeholder="Write your article here..." ></div>
+          <textarea id="postContent" hidden required></textarea>
+          <div class="rkb-editor-stats"><span id="rkbWordCount">0 words</span><span id="rkbCharCount">0 characters</span><span id="rkbReadTime">1 min read</span></div>
+          <label for="postImage">Cover Image (optional)</label><input id="postImage" type="file" accept="image/*"><div id="rkbCoverPreview"></div>
+          <label for="postStatus">Article Status</label><select id="postStatus"><option value="draft">Draft</option><option value="pending">Pending Review</option></select>
+          <div class="rkb-writing-actions"><button class="btn" type="button" data-editor-preview>Preview</button><button class="btn" type="button" data-editor-focus>Writing Focus</button><button class="btn" type="submit">Submit Article</button></div>
+          <p id="rkbAutosaveStatus" aria-live="polite">Draft backup ready</p>
         </form>
       `;
       form = $('dashboardPostForm');
@@ -1138,6 +1136,35 @@
       ).join('')}`;
       category.value = selected;
     }
+    setupDashboardWritingStudio();
+  }
+
+  function setupDashboardWritingStudio() {
+    const form = $('dashboardPostForm'), editor = $('postContentEditor'), hiddenContent = $('postContent');
+    if (!form || !editor || form.dataset.studioBound) return;
+    form.dataset.studioBound = '1';
+    const sync = () => {
+      hiddenContent.value = editor.innerHTML;
+      const text = editor.innerText || '', words = text.trim() ? text.trim().split(/\s+/).length : 0;
+      $('rkbWordCount').textContent = words + ' words'; $('rkbCharCount').textContent = text.length + ' characters';
+      $('rkbReadTime').textContent = Math.max(1, Math.ceil(words / 200)) + ' min read';
+      try { localStorage.setItem('rkb_dashboard_draft', JSON.stringify({title:$('postTitle').value,excerpt:$('postExcerpt').value,content:editor.innerHTML,tags:$('postTags').value})); $('rkbAutosaveStatus').textContent='Draft backup saved locally'; } catch(e) {}
+    };
+    editor.addEventListener('input', sync); ['postTitle','postExcerpt','postTags'].forEach(id=>$(id)?.addEventListener('input',sync));
+    form.addEventListener('click', e=>{
+      const b=e.target.closest('button'); if(!b)return;
+      if(b.dataset.editorCmd){editor.focus();document.execCommand(b.dataset.editorCmd,false,b.dataset.editorValue||null);sync();}
+      if(b.dataset.editorBlock){editor.focus();document.execCommand('formatBlock',false,b.dataset.editorBlock);sync();}
+      if(b.hasAttribute('data-editor-link')){const url=prompt('Enter link URL');if(url){editor.focus();document.execCommand('createLink',false,url);sync();}}
+      if(b.hasAttribute('data-editor-image')){const url=prompt('Enter image URL');if(url){editor.focus();document.execCommand('insertImage',false,url);sync();}}
+      if(b.hasAttribute('data-editor-divider')){editor.focus();document.execCommand('insertHorizontalRule');sync();}
+      if(b.hasAttribute('data-editor-clear')){editor.innerHTML='';sync();}
+      if(b.hasAttribute('data-editor-preview')){sync();const w=window.open('','_blank');if(w){w.document.write('<html><head><title>'+($('postTitle').value||'Preview')+'</title></head><body style="font-family:Arial;max-width:850px;margin:40px auto;padding:20px"><h1>'+($('postTitle').value||'Untitled')+'</h1><p>'+($('postExcerpt').value||'')+'</p>'+editor.innerHTML+'</body></html>');w.document.close();}}
+      if(b.hasAttribute('data-editor-focus')){editor.focus();if(!document.fullscreenElement)editor.requestFullscreen?.();else document.exitFullscreen?.();}
+    });
+    $('postImage')?.addEventListener('change',()=>{const file=$('postImage').files?.[0];const box=$('rkbCoverPreview');if(box){box.innerHTML='';if(file){const img=document.createElement('img');img.alt='Cover image preview';img.style.maxWidth='100%';img.style.maxHeight='220px';img.src=URL.createObjectURL(file);box.appendChild(img);}}});
+    try{const saved=JSON.parse(localStorage.getItem('rkb_dashboard_draft')||'null');if(saved&&!editor.innerHTML.trim()){if(saved.title)$('postTitle').value=saved.title;if(saved.excerpt)$('postExcerpt').value=saved.excerpt;if(saved.tags)$('postTags').value=saved.tags;if(saved.content)editor.innerHTML=saved.content;sync();}}catch(e){}
+    sync();
   }
 
   // SUBMIT OR UPDATE POST
@@ -1309,7 +1336,7 @@
 
     $('postTitle').value = post.title || '';
     $('postExcerpt').value = post.excerpt || '';
-    $('postContent').value = post.content || '';
+    $('postContent').value = post.content || ''; if ($('postContentEditor')) $('postContentEditor').innerHTML = post.content || ''; $('postTags') && ($('postTags').value = post.tags || '');
     $('postCategory').value = post.category_id || '';
 
     if ($('postStatus')) {

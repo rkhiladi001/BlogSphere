@@ -1605,3 +1605,15 @@ footer a {
     padding: 20px;
   }
 }
+/* RK BlogSphere Dashboard Writing Studio */
+.rkb-writing-studio input,.rkb-writing-studio textarea,.rkb-writing-studio select{width:100%;box-sizing:border-box;margin:5px 0 12px;padding:12px;border:1px solid #d7dce7;border-radius:10px;font:inherit}
+.rkb-editor-toolbar{display:flex;flex-wrap:wrap;gap:6px;padding:9px;margin:6px 0;background:#eef2ff;border:1px solid #dbe3f5;border-radius:12px}
+.rkb-editor-toolbar button,.rkb-writing-actions button{border:0;border-radius:8px;padding:8px 10px;background:#315bd6;color:white;cursor:pointer;font-weight:600}
+.rkb-editor-toolbar button{background:#fff;color:#24324d;border:1px solid #cbd5e1}
+.rkb-content-editor{min-height:280px;max-height:70vh;overflow:auto;padding:16px;border:1px solid #cbd5e1;border-radius:12px;background:#fff;color:#222;line-height:1.7;outline-color:#4f46e5}
+.rkb-content-editor:empty:before{content:attr(data-placeholder);color:#9ca3af;pointer-events:none}
+.rkb-content-editor img{max-width:100%;height:auto;border-radius:8px}
+.rkb-editor-stats{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 16px;color:#64748b;font-size:.9rem}
+.rkb-writing-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+#rkbCoverPreview{margin:8px 0}
+#rkbAutosaveStatus{font-size:.85rem;color:#64748b}
