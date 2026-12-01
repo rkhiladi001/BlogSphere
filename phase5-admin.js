@@ -411,13 +411,22 @@ async function saveColors(){
 
 async function savePublicLinks(){
   try{
-    const raw=$("p5PublicLinks").value;
-    const links=JSON.parse(raw);
+    const raw=$("p5PublicLinks").value.trim();
+    let links;
+    if(!raw) links=[];
+    else {
+      try { links=JSON.parse(raw); }
+      catch(parseError) {
+        if(/^https?:\/\//i.test(raw)) links=[{title:raw.replace(/^https?:\/\//i,"").split(/[/?#]/)[0],url:raw}];
+        else throw Error("Paste links as a JSON array, or enter one complete HTTP(S) URL.");
+      }
+    }
     if(!Array.isArray(links))throw Error("Links must be a JSON array");
     for(const x of links){
       if(!x.title||!x.url||!/^https?:\/\//i.test(x.url))throw Error("Each link needs title and valid HTTP(S) URL");
     }
     await saveSiteSetting("public_links",links);
+    $("p5PublicLinks").value=JSON.stringify(links,null,2);
     message("Public links saved.");
   }catch(e){message("Public links error: "+e.message);}
 }
@@ -487,8 +496,17 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    let links=settings.public_links||[];
-    if(typeof links==="string"){try{links=JSON.parse(links||"[]");}catch{links=[];}}
+    let links=settings.public_links??[];
+    if(typeof links==="string"){
+      const trimmed=links.trim();
+      if(!trimmed) links=[];
+      else if(trimmed.startsWith("[")||trimmed.startsWith("{")){
+        try{links=JSON.parse(trimmed);}catch{links=[];}
+      }else if(/^https?:\/\//i.test(trimmed)){
+        links=[{title:trimmed.replace(/^https?:\/\//i,"").split(/[/?#]/)[0],url:trimmed}];
+      }else links=[];
+    }
+    if(!Array.isArray(links)) links=[];
     $("p5PublicLinks").value=JSON.stringify(links,null,2);
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
     loadVaultRecords();
