@@ -350,9 +350,104 @@
           <a href="privacy.html">Privacy</a><a href="terms.html">Terms</a>
           <a href="disclaimer.html">Disclaimer</a><a href="faq.html">FAQ</a>
         </nav>
+        <button id="rkShareWebsiteButton" class="rk-share-website-btn" type="button">▦ Share Website QR</button>
         <p>© ${new Date().getFullYear()} RK BlogSphere. All rights reserved.</p>
       </div>`;
     document.body.appendChild(footer);
+
+    const existingDialog = document.getElementById("rkWebsiteShareDialog");
+    if (existingDialog) existingDialog.remove();
+    const dialog = document.createElement("div");
+    dialog.id = "rkWebsiteShareDialog";
+    dialog.className = "rk-share-overlay";
+    dialog.hidden = true;
+    dialog.innerHTML = `
+      <section class="rk-share-dialog" role="dialog" aria-modal="true" aria-labelledby="rkShareTitle">
+        <button type="button" class="rk-share-close" id="rkShareClose" aria-label="Close">×</button>
+        <span class="rk-share-kicker">READ · LEARN · GROW</span>
+        <h2 id="rkShareTitle">Share RK BlogSphere</h2>
+        <p>Scan this QR code to open the official website.</p>
+        <div id="rkShareQrCode" class="rk-share-qr-code"></div>
+        <input id="rkShareWebsiteUrl" type="url" readonly aria-label="Website address">
+        <div class="rk-share-actions">
+          <button type="button" id="rkCopyWebsiteLink">Copy Link</button>
+          <button type="button" id="rkNativeShareWebsite">Share</button>
+          <button type="button" id="rkDownloadWebsiteQr">Download QR</button>
+        </div>
+        <p id="rkShareFeedback" class="rk-share-feedback" aria-live="polite"></p>
+      </section>`;
+    document.body.appendChild(dialog);
+  }
+
+  function loadQrCodeLibrary() {
+    if (window.QRCode) return Promise.resolve();
+    if (window.__rkQrLibPromise) return window.__rkQrLibPromise;
+    window.__rkQrLibPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+      script.async = true;
+      script.onload = () => window.QRCode ? resolve() : reject(new Error("QR library loaded but QRCode is unavailable."));
+      script.onerror = () => reject(new Error("Could not load the QR generator. Check your internet connection."));
+      document.head.appendChild(script);
+    });
+    return window.__rkQrLibPromise;
+  }
+
+  function setupSiteShare() {
+    const button = document.getElementById("rkShareWebsiteButton");
+    const dialog = document.getElementById("rkWebsiteShareDialog");
+    if (!button || !dialog || button.dataset.bound === "true") return;
+    button.dataset.bound = "true";
+    const websiteUrl = "https://rkblogsphere.netlify.app/";
+    const close = () => { dialog.hidden = true; document.body.classList.remove("rk-share-open"); };
+    const feedback = text => { const node = document.getElementById("rkShareFeedback"); if (node) node.textContent = text; };
+    const qrNode = document.getElementById("rkShareQrCode");
+    const urlInput = document.getElementById("rkShareWebsiteUrl");
+    urlInput.value = websiteUrl;
+
+    button.addEventListener("click", async () => {
+      dialog.hidden = false;
+      document.body.classList.add("rk-share-open");
+      feedback("Preparing website QR code…");
+      try {
+        await loadQrCodeLibrary();
+        qrNode.innerHTML = "";
+        new window.QRCode(qrNode, {
+          text: websiteUrl, width: 224, height: 224,
+          colorDark: "#172554", colorLight: "#ffffff",
+          correctLevel: window.QRCode.CorrectLevel.H
+        });
+        feedback("Ready. Scan, copy, share or download this QR code.");
+      } catch (error) { feedback(error.message || "QR code could not be generated."); }
+    });
+    document.getElementById("rkShareClose")?.addEventListener("click", close);
+    dialog.addEventListener("click", event => { if (event.target === dialog) close(); });
+    document.getElementById("rkCopyWebsiteLink")?.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(websiteUrl);
+        feedback("Website link copied.");
+      } catch (_) {
+        urlInput.focus(); urlInput.select();
+        feedback("Select and copy the website link above.");
+      }
+    });
+    document.getElementById("rkNativeShareWebsite")?.addEventListener("click", async () => {
+      try {
+        if (navigator.share) { await navigator.share({ title: "RK BlogSphere", text: "Read · Learn · Grow", url: websiteUrl }); }
+        else { await navigator.clipboard.writeText(websiteUrl); feedback("Sharing is unavailable here; link copied instead."); return; }
+        feedback("Share sheet opened.");
+      } catch (error) { if (error?.name !== "AbortError") feedback("Share failed. Copy the link instead."); }
+    });
+    document.getElementById("rkDownloadWebsiteQr")?.addEventListener("click", () => {
+      const canvas = qrNode.querySelector("canvas");
+      const image = qrNode.querySelector("img");
+      const dataUrl = canvas?.toDataURL("image/png") || image?.src;
+      if (!dataUrl) { feedback("Generate the QR code first."); return; }
+      const a = document.createElement("a");
+      a.href = dataUrl; a.download = "RK-BlogSphere-Website-QR.png";
+      document.body.appendChild(a); a.click(); a.remove();
+      feedback("QR image downloaded.");
+    });
   }
 
   function applyBrandLogo(rawURL) {
@@ -376,6 +471,7 @@
   async function initializeHeader() {
     createHeader();
     createSharedFooter();
+    setupSiteShare();
     setupMenu();
     setupLogout();
 
@@ -395,12 +491,17 @@
 
     window.RK_HEADER = {
       role: context.role,
+      session: context.session,
+      profile: context.profile,
       refresh: async () => {
         const next = await getAuthContext();
         renderNavigation(next.role);
         renderAuth(next);
         await applySiteSettings();
-        return next.role;
+        window.RK_HEADER.role = next.role;
+        window.RK_HEADER.session = next.session;
+        window.RK_HEADER.profile = next.profile;
+        return next;
       }
     };
   }

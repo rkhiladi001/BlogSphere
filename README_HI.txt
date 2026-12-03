@@ -1,57 +1,103 @@
-RK BLOGSPHERE – DASHBOARD SESSION + QR EDGE FUNCTION FIX
-========================================================
+RK BLOGSPHERE — QR SERVICE, PROFILE SCANNER, SITE QR SHARE & DASHBOARD FIX
+===========================================================================
 
-IS UPDATE MEIN
---------------
-1. Dashboard ke liye ek independent session bridge add kiya gaya hai. Ye
-   shared Supabase browser session ko dobara read karke Sign In welcome card
-   ko hide aur role-based workspace ko show karta hai.
-2. Role ke hisaab se Reader, Contributor, Author, Editor, Admin aur Super
-   Admin ke dashboard shortcut cards render hote hain.
-3. QR Login ke browser error ko zyada useful banaya gaya hai.
-4. qr-auth Edge Function mein strict allow-list CORS add kiya gaya hai.
-   Production URL ke saath screenshot mein dikhne wala legacy alias bhi allow
-   hai: https://rkblogspher.netlify.app
+इस update में:
+1. QR service call अब qr-service.js से direct Supabase Edge Function endpoint पर जाती है।
+   HTTP status/body के अनुसार error का कारण ज्यादा स्पष्ट दिखाई देगा।
+2. Supabase Edge Function CORS में दोनों known Netlify origins और Supabase JS
+   request headers allow किए गए हैं। Function missing secrets/table errors भी बताती है।
+3. My Account/Profile में phone camera से desktop login QR scan करके approve करने का
+   feature जोड़ा गया है। यह तभी काम करेगा जब phone उसी RK BlogSphere account में login हो।
+4. हर page के shared footer में “Share Website QR” button होगा। इससे official
+   https://rkblogsphere.netlify.app/ का QR दिखेगा; Copy, Share और Download विकल्प हैं।
+5. Dashboard session bridge अब app.js के same session/profile renderer को use करता है।
+   अलग दूसरा role-card renderer नहीं है। Writer cards complete phase2-write.html editor
+   खोलते हैं; My Drafts/Review/Category cards dashboard sections पर जाते हैं।
 
-WEBSITE FILES REPLACE
----------------------
-1. dashboard.html
-2. auth.js
-3. dashboard-session.js (nayi file)
+WEBSITE FILES — ROOT FOLDER में REPLACE/ADD करें
+------------------------------------------------
+Replace:
+- app.js
+- auth.html
+- auth.js
+- common-header.js
+- common-header.css
+- dashboard.html
+- dashboard-session.js
+- phase4-account.html
+- phase4-account.js
+- phase4-account.css
+- qr-approve.html
+- qr-approve.js
+- supabase/functions/qr-auth/index.ts (यह public website root में नहीं, Supabase function source है)
+Add:
+- qr-service.js
 
-In files ko Netlify website ke root folder mein upload/replace karein.
-app.js, config.js, common-header.js, CSS aur Gallery files ko is update ke
-liye replace karna zaroori nahi hai.
+config.js को replace नहीं किया गया है। Existing SUPABASE_URL और public/publishable key वही रखें।
+Service-role key किसी website file में कभी न डालें।
 
-QR EDGE FUNCTION UPDATE (ZAROORI)
----------------------------------
-QR Login tabhi chalega jab Supabase mein qr-auth function deployed ho.
-1. Is ZIP se supabase/functions/qr-auth/index.ts ko apne project mein isi
-   folder structure ke saath rakhein.
-2. Supabase CLI se deploy karein:
+SUPABASE EDGE FUNCTION DEPLOYMENT — REQUIRED FOR QR LOGIN/SCANNER
+-----------------------------------------------------------------
+1. Supabase CLI install और login करें, फिर project link करें:
+   supabase login
+   supabase link --project-ref zyajlhvpccoftutarkot
+
+2. Project root में supplied source path रखें:
+   supabase/functions/qr-auth/index.ts
+
+3. Function deploy करें:
    supabase functions deploy qr-auth --no-verify-jwt
-3. Supabase Dashboard > Edge Functions > qr-auth > Secrets mein ye values
-   confirm karein:
+
+   --no-verify-jwt जरूरी है क्योंकि start/poll desktop challenge-token से call होते हैं;
+   approve action के अंदर signed-in phone access token admin.auth.getUser() से verify होता है।
+   Supabase Dashboard से deploy करें तो qr-auth function के JWT verification को OFF करें।
+
+4. Supabase Dashboard → Edge Functions → Secrets में ये values रखें:
    SITE_URL = https://rkblogsphere.netlify.app
    ALLOWED_ORIGINS = https://rkblogsphere.netlify.app,https://rkblogspher.netlify.app
-   SUPABASE_SERVICE_ROLE_KEY = project ka service role secret (sirf server-side)
-4. SUPABASE_URL bhi function environment mein available hona chahiye.
-5. QR login table pehle banayi ja chuki hai to SQL dobara chalane ki zaroorat nahi.
-   Agar table missing ho, pichhle package ka RK_BlogSphere_QR_Login_Setup.sql
-   ek baar run karein.
-6. Browser mein auth page hard refresh karein aur QR dubara generate karein.
+   SUPABASE_URL = https://zyajlhvpccoftutarkot.supabase.co
+   SUPABASE_SERVICE_ROLE_KEY = Supabase का server-side service_role/secret value
 
-IMPORTANT SECURITY
+   ध्यान: SUPABASE_SERVICE_ROLE_KEY केवल Edge Function Secrets में रहे। इसे Netlify,
+   config.js, HTML या किसी public file में न रखें। यदि project में यह secret पहले से है,
+   तो उसी को रखें; key को chat में न भेजें। Secrets बदलने के बाद function redeploy करें।
+
+5. QR Login Setup SQL पहले run किया जा चुका हो और qr_login_challenges table मौजूद हो तो
+   SQL फिर से run करने की जरूरत नहीं। Table missing हो तो package के पुराने QR setup SQL
+   (RK_BlogSphere_QR_Login_Setup.sql) को एक बार run करें।
+
+AUTH URL CONFIGURATION
+----------------------
+Supabase → Authentication → URL Configuration:
+Site URL: https://rkblogsphere.netlify.app
+Redirect URL allow-list में:
+https://rkblogsphere.netlify.app/**
+https://rkblogspher.netlify.app/**
+
+PROFILE QR SCANNER का उपयोग
+---------------------------
+1. Phone में RK BlogSphere login करके My Account खोलें।
+2. “Scan Desktop Login QR” → “Open Camera Scanner” दबाएँ।
+3. Camera permission allow करें और desktop Sign In page पर बने QR को scan करें।
+4. Profile scanner QR token को verify करके approval request भेजेगा। Desktop पर login पूरा होगा।
+5. Scanner केवल RK BlogSphere के trusted Netlify origins पर बने qr-approve.html links स्वीकार करता है।
+
+WEBSITE SHARE QR
+----------------
+हर page के footer में “Share Website QR” दबाएँ। QR को दूसरे phone से scan करें,
+या Copy Link / Share / Download QR चुनें। Share target official website root है।
+
+DASHBOARD FEATURES
 ------------------
-- Service role key ko config.js, Netlify frontend variables, HTML ya chat mein
-  kabhi na daalein.
-- --no-verify-jwt sirf is function ke liye hai; function khud phone session ko
-  approve action par validate karta hai.
-- ALLOWED_ORIGINS mein sirf apne actual website origins rakhein.
+Dashboard का role workspace app.js के verified session/profile state से render होता है।
+Reader, Contributor, Author, Editor, Admin और Super Admin के अलग cards दिखेंगे।
+Article writing cards phase2-write.html खोलते हैं; drafts, moderation और category cards
+सिर्फ उन roles के लिए दिखाई देंगे जिन्हें संबंधित tool access है।
 
-TEST
-----
-- JavaScript syntax check aur ZIP integrity check ki gayi.
-- Live Netlify/Supabase deployment is package se automatically nahi hota.
-- Agar QR error rahe, Supabase Edge Functions > qr-auth > Logs ka latest error
-  text share karein; secrets ya keys share na karein.
+TESTING / LIMITATIONS
+---------------------
+- Browser JS syntax और ZIP integrity check किए जाएँगे; live Supabase/Netlify deploy इस package
+  से अपने-आप नहीं होता। Edge Function deploy और secrets setup user project पर करना जरूरी है।
+- Profile camera scanner के लिए HTTPS, camera permission और html5-qrcode CDN का load होना जरूरी है।
+- QR pairing केवल phone पर पहले से signed-in user द्वारा approval के बाद complete होती है।
+- Website QR में official home URL encode है।

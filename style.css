@@ -1673,3 +1673,10 @@ main{color:var(--rkb-ink);}
 .dashboard-section h2{color:#49309a;}
 @media(max-width:760px){.rk-role-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.rk-role-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
 @media(max-width:460px){.rk-role-card-grid{grid-template-columns:1fr;}.rk-role-stat strong{font-size:23px;}.dashboard-page{padding:10px;}.dashboard-panel{padding:12px;}}
+
+/* Dashboard role templates and anchor destinations */
+.dashboard-session-status{margin:0 0 12px;color:#8b1d55;font-size:13px;font-weight:750;}
+.dashboard-section[id],#rolePanel{scroll-margin-top:150px;}
+.rk-role-card{cursor:pointer;}
+.rk-role-card:focus-visible{outline:3px solid #f59e0b;outline-offset:3px;}
+.rk-role-card-open{display:inline-flex;align-items:center;gap:5px;}

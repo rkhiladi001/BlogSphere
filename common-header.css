@@ -540,3 +540,22 @@ body:not(.rk-auth-page) main .p2-stats>*{
   background:linear-gradient(125deg,#e0e7ff,#fce7f3 58%,#cffafe);
   border:1px solid #c4b5fd;border-radius:15px;
 }
+
+/* Site-wide share-by-QR dialog */
+.rk-share-website-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 4px;padding:11px 18px;border:1px solid #fcd34d;border-radius:999px;color:#fff;font-weight:900;background:linear-gradient(110deg,#7c3aed,#db2777 55%,#0e7490);box-shadow:0 7px 20px #080b2c35;cursor:pointer;}
+.rk-share-website-btn:hover{filter:brightness(1.1);transform:translateY(-1px);}
+.rk-share-overlay{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(9,12,35,.76);backdrop-filter:blur(7px);}
+.rk-share-overlay[hidden]{display:none!important;}
+.rk-share-dialog{position:relative;width:min(100%,430px);max-height:min(90vh,760px);overflow:auto;padding:26px 22px 22px;border:1px solid #d8b4fe;border-radius:25px;text-align:center;color:#29265e;background:linear-gradient(145deg,#fff 0%,#f5f3ff 60%,#ecfeff 100%);box-shadow:0 24px 70px #03051b88;}
+.rk-share-close{position:absolute;right:13px;top:10px;width:36px;height:36px;border:0;border-radius:50%;font-size:25px;color:#fff;background:linear-gradient(135deg,#7c3aed,#db2777);cursor:pointer;}
+.rk-share-kicker{font-size:10px;font-weight:950;letter-spacing:2px;color:#7c3aed;}
+.rk-share-dialog h2{margin:9px 0 6px;color:#312e81;font-size:25px;}
+.rk-share-dialog p{color:#5b617c;line-height:1.55;}
+.rk-share-qr-code{display:grid;place-items:center;width:244px;min-height:244px;margin:18px auto;padding:10px;border-radius:18px;background:#fff;border:1px solid #ddd6fe;box-shadow:0 8px 25px #312e811a;}
+.rk-share-qr-code img,.rk-share-qr-code canvas{max-width:100%;height:auto!important;}
+#rkShareWebsiteUrl{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #c4b5fd;background:#fff;color:#312e81;text-align:center;font-size:13px;}
+.rk-share-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px;}
+.rk-share-actions button{flex:1 1 95px;padding:11px 12px;border:0;border-radius:10px;color:#fff;font-weight:850;background:linear-gradient(110deg,#6d28d9,#db2777);cursor:pointer;}
+.rk-share-feedback{min-height:20px;font-size:12px;}
+body.rk-share-open{overflow:hidden;}
+@media(max-width:480px){.rk-share-dialog{padding:22px 14px 16px}.rk-share-qr-code{width:220px;min-height:220px}}

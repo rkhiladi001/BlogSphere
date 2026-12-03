@@ -259,73 +259,6 @@
     displayAvatar(avatar);
   }
 
-  async function changePassword(event) {
-    event.preventDefault();
-
-    const message = $("p4-password-message");
-    const button = $("p4-change-password-button");
-    const currentPassword = $("p4-current-password").value;
-    const newPassword = $("p4-new-password").value;
-    const confirmPassword = $("p4-confirm-password").value;
-
-    message.textContent = "";
-    message.className = "p4-password-message";
-
-    if (!user?.email) {
-      message.textContent = "Your account email could not be verified. Please sign in again.";
-      message.classList.add("is-error");
-      return;
-    }
-    if (newPassword.length < 6) {
-      message.textContent = "New password must contain at least 6 characters.";
-      message.classList.add("is-error");
-      $("p4-new-password").focus();
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      message.textContent = "New password and confirmation do not match.";
-      message.classList.add("is-error");
-      $("p4-confirm-password").focus();
-      return;
-    }
-    if (newPassword === currentPassword) {
-      message.textContent = "Your new password must be different from the current password.";
-      message.classList.add("is-error");
-      return;
-    }
-
-    button.disabled = true;
-    button.textContent = "Verifying...";
-    message.textContent = "Checking your current password...";
-
-    try {
-      // Re-authenticate with the current account credentials before changing the password.
-      const verification = await db.auth.signInWithPassword({
-        email: user.email,
-        password: currentPassword
-      });
-      if (verification.error) {
-        throw new Error("Current password is incorrect. Please try again or use Forgot Password.");
-      }
-
-      button.textContent = "Updating...";
-      const update = await db.auth.updateUser({ password: newPassword });
-      if (update.error) throw update.error;
-
-      user = update.data?.user || verification.data?.user || user;
-      $("p4-password-form").reset();
-      message.textContent = "Password changed successfully.";
-      message.classList.add("is-success");
-    } catch (error) {
-      console.error("RK BlogSphere password update:", error);
-      message.textContent = error?.message || "Password could not be changed. Please try again.";
-      message.classList.add("is-error");
-    } finally {
-      button.disabled = false;
-      button.textContent = "Update Password";
-    }
-  }
-
   async function loadBookmarks() {
     const container = $("p4-bookmarks");
 
@@ -583,6 +516,97 @@
     });
   }
 
+  let p4QrScanner = null;
+  let p4QrBusy = false;
+
+  function qrScanMessage(text, kind = '') {
+    const node = $('p4-qr-scan-message');
+    if (!node) return;
+    node.textContent = text;
+    node.className = `p4-qr-message${kind ? ` ${kind}` : ''}`;
+  }
+
+  async function stopProfileQrScanner() {
+    const reader = $('p4-qr-reader');
+    const stopButton = $('p4-stop-qr-scanner');
+    if (p4QrScanner) {
+      try {
+        const state = p4QrScanner.getState?.();
+        if (state === 2 || state === 3) await p4QrScanner.stop();
+        await p4QrScanner.clear();
+      } catch (error) {
+        console.debug('QR scanner stop:', error);
+      }
+      p4QrScanner = null;
+    }
+    if (reader) { reader.hidden = true; reader.innerHTML = ''; }
+    if (stopButton) stopButton.disabled = true;
+  }
+
+  async function handleProfileScannedQr(decodedText) {
+    if (p4QrBusy) return;
+    p4QrBusy = true;
+    try {
+      const scanned = new URL(String(decodedText || ''));
+      const expectedPath = new URL('qr-approve.html', location.origin).pathname;
+      const token = scanned.searchParams.get('token') || '';
+      const trustedOrigins = new Set([location.origin, 'https://rkblogsphere.netlify.app', 'https://rkblogspher.netlify.app']);
+      if (!trustedOrigins.has(scanned.origin) || scanned.protocol !== 'https:' || scanned.pathname !== expectedPath || !/^[a-f0-9]{64}$/.test(token)) {
+        throw new Error('This QR is not a valid RK BlogSphere desktop login QR for this website.');
+      }
+
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) throw new Error('Your profile session has expired. Sign in again before approving.');
+      if (!window.RKQR?.request) throw new Error('QR service helper is missing. Deploy qr-service.js first.');
+
+      qrScanMessage('QR identified. Sending secure approval…');
+      const result = await window.RKQR.request({ action: 'approve', challenge_token: token }, accessToken);
+      if (result?.status !== 'approved') throw new Error(result?.error || 'The desktop login request could not be approved.');
+      await stopProfileQrScanner();
+      qrScanMessage('Desktop login approved successfully. Return to your computer; it should sign in automatically.', 'success');
+    } catch (error) {
+      qrScanMessage(error.message || 'Could not read or approve this QR code.', 'error');
+    } finally {
+      p4QrBusy = false;
+    }
+  }
+
+  async function startProfileQrScanner() {
+    const reader = $('p4-qr-reader');
+    const startButton = $('p4-start-qr-scanner');
+    const stopButton = $('p4-stop-qr-scanner');
+    if (!reader || p4QrScanner) return;
+    if (!window.Html5Qrcode) {
+      qrScanMessage('Camera scanner library did not load. Check your internet connection and reload this page.', 'error');
+      return;
+    }
+    if (!window.RKQR?.request) {
+      qrScanMessage('QR service helper is missing. Ensure qr-service.js is deployed.', 'error');
+      return;
+    }
+    try {
+      reader.hidden = false;
+      startButton.disabled = true;
+      qrScanMessage('Requesting camera permission…');
+      p4QrScanner = new Html5Qrcode('p4-qr-reader');
+      await p4QrScanner.start(
+        { facingMode: 'environment' },
+        { fps: 10, qrbox: { width: 250, height: 250 }, aspectRatio: 1 },
+        handleProfileScannedQr,
+        () => {}
+      );
+      stopButton.disabled = false;
+      qrScanMessage('Point your phone camera at the QR shown on your computer.');
+    } catch (error) {
+      await stopProfileQrScanner();
+      qrScanMessage('Could not start the camera: ' + (error.message || 'Camera permission denied.'), 'error');
+    } finally {
+      startButton.disabled = false;
+    }
+  }
+
   async function init() {
     try {
       await getUser();
@@ -632,14 +656,16 @@
     "submit",
     saveProfile
   );
-
-  $("p4-password-form")?.addEventListener("submit", changePassword);
   $("p4-avatar-file")?.addEventListener("change", uploadProfilePhoto);
 
   $("p4-refresh-notifications").addEventListener(
     "click",
     loadNotifications
   );
+
+  $("p4-start-qr-scanner")?.addEventListener("click", startProfileQrScanner);
+  $("p4-stop-qr-scanner")?.addEventListener("click", stopProfileQrScanner);
+  window.addEventListener("pagehide", () => { stopProfileQrScanner(); });
 
   init();
 

@@ -31,8 +31,12 @@
   $('approveButton').addEventListener('click',async()=>{
     const button=$('approveButton');button.disabled=true;button.textContent='Approving…';
     try {
-      const {data,error}=await db.functions.invoke('qr-auth',{body:{action:'approve',challenge_token:token}});
-      if(error)throw error;
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      if (sessionError) throw sessionError;
+      const accessToken = sessionData?.session?.access_token;
+      if (!accessToken) throw new Error('Your phone session has expired. Sign in again, then approve the QR code.');
+      if (!window.RKQR?.request) throw new Error('QR service helper is missing. Deploy qr-service.js and refresh.');
+      const data = await window.RKQR.request({action:'approve',challenge_token:token}, accessToken);
       if(data?.status!=='approved')throw new Error(data?.error || 'This request is no longer available. Generate a fresh QR code on your computer.');
       $('approvalIntro').textContent='Desktop login approved.';
       msg('You can now return to your computer. The computer will sign in automatically.','success');

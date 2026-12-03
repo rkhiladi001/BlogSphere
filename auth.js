@@ -160,26 +160,10 @@
   async function startQr() {
     stopQr();
     if (!window.QRCode) { setMessage('qrStatus','QR generator could not load. Check your internet connection.','error'); return; }
+    if (!window.RKQR?.request) { setMessage('qrStatus','QR service helper did not load. Refresh the page and check qr-service.js deployment.','error'); return; }
     const button = $('startQrButton'); button.disabled = true; button.textContent = 'Creating secure QR...';
     try {
-      const { data, error } = await client().functions.invoke('qr-auth',{body:{action:'start'}});
-      if (error) {
-        let detail = error.message || 'Request failed';
-        try {
-          const response = error.context;
-          if (response && typeof response.text === 'function') {
-            const raw = await response.text();
-            if (raw) {
-              try { const parsed = JSON.parse(raw); detail = parsed.error || parsed.message || raw; }
-              catch { detail = raw.slice(0, 260); }
-            }
-          }
-        } catch (_) {}
-        if (/Failed to send a request|fetch/i.test(detail)) {
-          detail = 'QR service is unreachable. Confirm that the qr-auth Edge Function is deployed, its CORS SITE_URL/ALLOWED_ORIGINS include this website domain, and Supabase project URL/key in config.js are correct.';
-        }
-        throw new Error(detail);
-      }
+      const data = await window.RKQR.request({ action: 'start' });
       if (!data?.challenge_token || !data?.approve_url) throw new Error(data?.error || 'QR login service is not configured yet.');
       qrChallenge = data.challenge_token;
       $('qrCode').innerHTML = '';
@@ -195,8 +179,7 @@
     const stopAt = Date.now() + 125000;
     while (qrActive && qrChallenge === token && Date.now() < stopAt) {
       try {
-        const { data, error } = await client().functions.invoke('qr-auth',{body:{action:'poll',challenge_token:token}});
-        if (error) throw new Error('QR status check failed: ' + (error.message || 'Edge Function unavailable.'));
+        const data = await window.RKQR.request({ action: 'poll', challenge_token: token });
         if (data?.status === 'approved' && data?.token_hash) {
           qrActive = false;
           setMessage('qrStatus','Login approved. Signing you in...','success');
