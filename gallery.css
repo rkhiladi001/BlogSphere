@@ -202,3 +202,20 @@ body.rkg-viewer-open { overflow: hidden !important; }
 }
 .rkg-viewer .rkg-viewer-actions button:not(.rk-auth-btn):not(.rk-menu-toggle) { background: #3157a4 !important; }
 .rkg-viewer .rkg-viewer-head-tools button:not(.rk-auth-btn):not(.rk-menu-toggle) { background: #ffffff14 !important; }
+
+/* Gallery folders */
+.rkg-folder-panel{margin-top:18px;padding:17px 19px;border:1px solid rgba(59,91,160,.18);border-radius:16px;background:var(--card-bg,#fff);box-shadow:0 6px 20px rgba(15,23,42,.05)}
+.rkg-folder-panel[hidden]{display:none!important}
+.rkg-folder-heading{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.rkg-folder-heading h2{margin:0 0 5px;font-size:17px;color:var(--text-color,#172033)}
+.rkg-folder-heading p{margin:0;color:#64748b;font-size:12px;line-height:1.5}
+.rkg-folder-create{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rkg-folder-create input{width:min(230px,55vw);min-height:39px;padding:9px 11px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#172033;font:inherit;font-size:12px}
+.rkg-folder-create button{min-height:39px;padding:9px 13px;border:0;border-radius:10px;background:#24458e;color:#fff;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.rkg-folder-create button:disabled{opacity:.55;cursor:not-allowed}
+.rkg-folder-nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:15px}
+.rkg-folder-chip{min-height:35px;padding:8px 12px;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#334155;font:inherit;font-size:12px;font-weight:800;cursor:pointer}
+.rkg-folder-chip:hover{border-color:#647fbd;background:#eef3ff}
+.rkg-folder-chip.is-active{border-color:#24458e;background:#24458e;color:#fff;box-shadow:0 4px 12px rgba(36,69,142,.18)}
+.rkg-folder-target{margin:11px 0 0;color:#64748b;font-size:11px;font-weight:750}
+@media(max-width:680px){.rkg-folder-panel{padding:14px}.rkg-folder-heading{align-items:stretch;flex-direction:column}.rkg-folder-create{align-items:stretch;flex-direction:column}.rkg-folder-create input{width:100%}.rkg-folder-create button{width:100%}.rkg-folder-nav{gap:6px}.rkg-folder-chip{font-size:11px;padding:7px 10px}}

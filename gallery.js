@@ -21,12 +21,19 @@
     upload: $("rkg-upload"), viewer: $("rkg-viewer"), stage: $("rkg-viewer-stage"),
     viewerTitle: $("rkg-viewer-title"), closeViewer: $("rkg-close-viewer"),
     previous: $("rkg-previous"), next: $("rkg-next"), viewerDownload: $("rkg-viewer-download"),
-    tools: $("rkg-media-tools"), fullscreen: $("rkg-fullscreen"), viewerPanel: document.querySelector(".rkg-viewer-panel")
+    tools: $("rkg-media-tools"), fullscreen: $("rkg-fullscreen"), viewerPanel: document.querySelector(".rkg-viewer-panel"),
+    folderPanel: $("rkg-folder-panel"), folderName: $("rkg-folder-name"), createFolder: $("rkg-create-folder"),
+    folderNav: $("rkg-folder-nav"), folderTarget: $("rkg-folder-target")
   };
   let db = null;
   let currentUser = null;
   let currentRole = "guest";
   let mediaItems = [];
+  let visibleItems = [];
+  let folderItems = [];
+  let foldersAvailable = false;
+  // __all__ shows every file; null selects the root/unfiled area; a UUID selects one folder.
+  let activeFolderId = "__all__";
   let viewerIndex = -1;
 
   function message(text) { if (ui.message) ui.message.textContent = text; }
@@ -169,6 +176,78 @@
     ui.panel.hidden = !UPLOAD_ROLES.has(currentRole);
   }
 
+  function renderFolderNavigation() {
+    if (!ui.folderNav || !foldersAvailable) return;
+    ui.folderNav.replaceChildren();
+    const entries = [
+      { id: "__all__", label: "All Media", icon: "▦" },
+      { id: null, label: "Unfiled", icon: "▱" },
+      ...folderItems.map(folder => ({ id: folder.id, label: folder.name, icon: "📁" }))
+    ];
+    entries.forEach(entry => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "rkg-folder-chip" + (activeFolderId === entry.id ? " is-active" : "");
+      button.setAttribute("aria-pressed", activeFolderId === entry.id ? "true" : "false");
+      button.textContent = `${entry.icon} ${entry.label}`;
+      button.addEventListener("click", () => {
+        activeFolderId = entry.id;
+        renderFolderNavigation();
+        render();
+      });
+      ui.folderNav.appendChild(button);
+    });
+    const selected = folderItems.find(folder => folder.id === activeFolderId);
+    const destination = selected ? selected.name : "Root / Unfiled";
+    if (ui.folderTarget) ui.folderTarget.textContent = `Upload destination: ${destination}`;
+  }
+
+  async function loadFolders() {
+    try {
+      const result = await db.from("gallery_folders").select("id,name,created_at").order("name", { ascending: true });
+      if (result.error) throw result.error;
+      folderItems = result.data || [];
+      foldersAvailable = true;
+      if (activeFolderId !== "__all__" && activeFolderId !== null && !folderItems.some(folder => folder.id === activeFolderId)) {
+        activeFolderId = "__all__";
+      }
+      if (ui.folderPanel) ui.folderPanel.hidden = !UPLOAD_ROLES.has(currentRole);
+      renderFolderNavigation();
+      return true;
+    } catch (error) {
+      foldersAvailable = false;
+      folderItems = [];
+      if (ui.folderPanel) ui.folderPanel.hidden = true;
+      console.warn("Gallery folders unavailable. Apply the Gallery folders SQL migration:", error);
+      return false;
+    }
+  }
+
+  async function createFolder() {
+    if (!foldersAvailable || !currentUser || !UPLOAD_ROLES.has(currentRole)) return;
+    const name = String(ui.folderName?.value || "").trim().replace(/\s+/g, " ");
+    if (!name) { message("Enter a folder name first."); ui.folderName?.focus(); return; }
+    if (name.length > 60) { message("Folder name must be 60 characters or fewer."); return; }
+    if (folderItems.some(folder => folder.name.toLowerCase() === name.toLowerCase())) {
+      message("A folder with this name already exists."); return;
+    }
+    ui.createFolder.disabled = true;
+    try {
+      const result = await db.from("gallery_folders").insert({ name, created_by: currentUser.id }).select("id,name,created_at").single();
+      if (result.error) throw result.error;
+      folderItems.push(result.data);
+      folderItems.sort((a, b) => a.name.localeCompare(b.name));
+      activeFolderId = result.data.id;
+      ui.folderName.value = "";
+      renderFolderNavigation();
+      render();
+      message(`Folder “${result.data.name}” created. Uploads will go into this folder.`);
+    } catch (error) {
+      console.error("Gallery folder creation failed:", error);
+      message("Could not create folder: " + (error.message || "Check folder migration and permissions."));
+    } finally { ui.createFolder.disabled = false; }
+  }
+
   function createMediaPreview(item, compact = false) {
     let node;
     if (item.media_type === "image") {
@@ -189,12 +268,19 @@
 
   function render() {
     ui.grid.replaceChildren();
-    ui.total.textContent = String(mediaItems.length);
-    if (!mediaItems.length) {
-      ui.grid.appendChild(emptyState("No accessible media files", "Previously uploaded files will appear here when their Gallery records or storage URLs are available."));
+    visibleItems = foldersAvailable && activeFolderId !== "__all__"
+      ? mediaItems.filter(item => (item.folder_id || null) === activeFolderId)
+      : mediaItems.slice();
+    ui.total.textContent = String(visibleItems.length);
+    if (!visibleItems.length) {
+      const title = foldersAvailable && activeFolderId !== "__all__" ? "This folder is empty" : "No accessible media files";
+      const detail = foldersAvailable && activeFolderId !== "__all__"
+        ? "Upload media while this folder is selected to add files here."
+        : "Previously uploaded files will appear here when their Gallery records or storage URLs are available.";
+      ui.grid.appendChild(emptyState(title, detail));
       return;
     }
-    mediaItems.forEach((item, index) => {
+    visibleItems.forEach((item, index) => {
       const card = document.createElement("article"); card.className = "rkg-media-card";
       const preview = document.createElement("button"); preview.type = "button"; preview.className = "rkg-media-preview";
       preview.setAttribute("aria-label", `Open ${item.file_name}`);
@@ -234,6 +320,7 @@
         ui.grid.replaceChildren(emptyState("Super Admin sign-in required", "Sign in with the Super Admin account to open the private Gallery."));
         message("Please sign in with the Super Admin account."); return;
       }
+      await loadFolders();
       const result = await db.from("gallery_images").select("*").order("created_at", { ascending: false });
       const tableRows = result.error ? [] : (result.data || []);
       if (result.error) console.warn("Gallery metadata table could not be read; checking Gallery storage buckets:", result.error);
@@ -241,10 +328,12 @@
       const rows = await includeUnindexedStorageFiles(tableRows);
       const resolved = await Promise.all(rows.map(resolveMedia));
       mediaItems = resolved.filter(Boolean);
+      renderFolderNavigation();
       render();
       const unavailable = rows.length - mediaItems.length;
       const tableNote = result.error ? " Metadata rows could not be read; showing files discovered in Gallery Storage." : "";
-      message(`${mediaItems.length} media file(s) loaded.${unavailable ? ` ${unavailable} record(s) have no usable file URL; their database rows were kept.` : ""}${tableNote}`);
+      const folderNote = foldersAvailable ? "" : " Folder feature is disabled until the Gallery Folders SQL migration is applied.";
+      message(`${mediaItems.length} media file(s) loaded.${unavailable ? ` ${unavailable} record(s) have no usable file URL; their database rows were kept.` : ""}${tableNote}${folderNote}`);
     } catch (error) {
       console.error("Gallery load failed:", error);
       mediaItems = []; ui.total.textContent = "0";
@@ -322,9 +411,9 @@
   }
 
   function openViewer(index) {
-    if (index < 0 || index >= mediaItems.length) return;
+    if (index < 0 || index >= visibleItems.length) return;
     viewerIndex = index;
-    const item = mediaItems[index];
+    const item = visibleItems[index];
     ui.viewerTitle.textContent = item.file_name;
     ui.stage.replaceChildren();
     ui.tools.replaceChildren();
@@ -359,7 +448,7 @@
     ui.stage.appendChild(media);
     buildMediaTools(item, media);
     ui.previous.disabled = index === 0;
-    ui.next.disabled = index === mediaItems.length - 1;
+    ui.next.disabled = index === visibleItems.length - 1;
     ui.viewer.hidden = false;
     document.body.classList.add("rkg-viewer-open");
   }
@@ -422,14 +511,17 @@
         const mime = inferredMime(file);
         const extension = safeFileName(file.name).split(".").pop().toLowerCase() || "bin";
         const unique = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-        const path = `${currentUser.id}/${unique}.${extension}`;
+        const targetFolderId = foldersAvailable && activeFolderId !== "__all__" ? activeFolderId : null;
+        const path = `${currentUser.id}/${targetFolderId ? `${targetFolderId}/` : ""}${unique}.${extension}`;
         message(`Uploading ${completed + 1} of ${files.length}: ${file.name}`);
         const upload = await db.storage.from(BUCKET).upload(path, file, { cacheControl: "3600", upsert: false, contentType: mime });
         if (upload.error) throw upload.error;
-        const record = await db.from("gallery_images").insert({
+        const recordData = {
           file_name: safeFileName(file.name), storage_path: path, image_url: `private://${path}`,
           mime_type: mime, file_size: file.size, uploaded_by: currentUser.id
-        });
+        };
+        if (foldersAvailable) recordData.folder_id = targetFolderId;
+        const record = await db.from("gallery_images").insert(recordData);
         if (record.error) {
           await db.storage.from(BUCKET).remove([path]);
           throw record.error;
@@ -469,10 +561,12 @@
 
   ui.refresh.addEventListener("click", loadMedia);
   ui.upload.addEventListener("click", uploadMedia);
+  ui.createFolder?.addEventListener("click", createFolder);
+  ui.folderName?.addEventListener("keydown", event => { if (event.key === "Enter") createFolder(); });
   ui.closeViewer.addEventListener("click", closeViewer);
   ui.previous.addEventListener("click", () => openViewer(viewerIndex - 1));
   ui.next.addEventListener("click", () => openViewer(viewerIndex + 1));
-  ui.viewerDownload.addEventListener("click", () => { if (mediaItems[viewerIndex]) downloadMedia(mediaItems[viewerIndex]); });
+  ui.viewerDownload.addEventListener("click", () => { if (visibleItems[viewerIndex]) downloadMedia(visibleItems[viewerIndex]); });
   ui.fullscreen?.addEventListener("click", async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
@@ -484,7 +578,7 @@
     if (ui.viewer.hidden) return;
     if (event.key === "Escape") closeViewer();
     if (event.key === "ArrowLeft" && viewerIndex > 0) openViewer(viewerIndex - 1);
-    if (event.key === "ArrowRight" && viewerIndex < mediaItems.length - 1) openViewer(viewerIndex + 1);
+    if (event.key === "ArrowRight" && viewerIndex < visibleItems.length - 1) openViewer(viewerIndex + 1);
   });
   init();
 })();
