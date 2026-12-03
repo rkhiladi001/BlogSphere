@@ -239,7 +239,6 @@ justify-content:center;
 }
 
 </style>
-  <link rel="stylesheet" href="ios-origin.css">
 </head>
 
 <body>
@@ -341,12 +340,6 @@ type="search">
 <option value="">All categories</option>
 </select>
 
-<select id="articleSort" aria-label="Sort articles">
-<option value="newest">Newest first</option>
-<option value="oldest">Oldest first</option>
-<option value="title">Article title</option>
-</select>
-
 <button
 id="refreshBtn"
 class="btn secondary"
@@ -370,7 +363,7 @@ Loading…
 
 </div>
 
-<div id="posts" class="posts home-article-grid"></div>
+<div id="posts" class="posts"></div>
 
 </section>
 
@@ -429,19 +422,49 @@ Stay connected with stories and ideas.
 
 </main>
 
-<!-- FOOTER: shared component fills this area; no page-navigation buttons -->
-<footer id="rkSiteFooter" class="rk-site-footer">
-  <div class="rk-footer-inner">
-    <div class="rk-footer-brand rk-footer-brand-centered">
-      <a class="rk-footer-brand-link" href="index.html">
-        <img class="rk-footer-logo" src="rk-blogspheere-logo.png" alt="RK BlogSphere">
-        <span class="rk-footer-brand-copy"><strong>RK BlogSphere</strong><span>Read • Learn • Grow</span></span>
-      </a>
-      <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
-    </div>
-    <div class="rk-footer-bottom-row"><span class="rk-footer-motto">Read • Learn • Grow</span><button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button></div>
-    <div class="rk-footer-copyright">© <span id="year"></span> RK BlogSphere. All rights reserved.</div>
-  </div>
+<!-- FOOTER -->
+
+<footer>
+
+<div class="rkb-logo-frame rkb-footer-frame">
+
+<img
+src="rk-blogspheere-logo.png"
+class="rkb-logo-image rkb-footer-logo"
+alt="RK BlogSphere"
+onerror="this.style.display='none'">
+
+</div>
+
+<p>
+© <span id="year"></span>
+RK BlogSphere · Made for readers and writers
+</p>
+
+<!-- PUBLIC FOOTER LINKS -->
+
+<div class="phase1-footer-links">
+
+<a href="index.html">Home</a>
+
+<a href="phase2-articles.html">Articles</a>
+
+<a href="about.html">About</a>
+
+<a href="contact.html">Contact</a>
+
+<a href="faq.html">FAQ</a>
+
+<a href="privacy.html">Privacy Policy</a>
+
+<a href="terms.html">Terms & Conditions</a>
+
+<a href="disclaimer.html">Disclaimer</a>
+
+<a href="cookie-policy.html">Cookie Policy</a>
+
+</div>
+
 </footer>
 
 <!-- MODAL -->
@@ -481,7 +504,7 @@ onerror="this.style.display='none'">
 
 <!-- COMMON HEADER -->
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=20261203-authfix1"></script>
 
 <!-- EXISTING APP -->
 

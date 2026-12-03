@@ -80,7 +80,6 @@ Website Settings
 <button data-section="system" class="p5-nav">
 System Status
 </button>
-<a class="p5-nav" href="gallery.html" style="display:block;text-decoration:none;text-align:left">Private Media Gallery</a>
 
 </aside>
 
@@ -360,15 +359,6 @@ Check System
 </button>
 
 <div id="p5SystemResults"></div>
-<hr>
-<h2>Website Source Code Backup</h2>
-<p>Upload a sanitized website source ZIP. Super Admin can later download or delete saved versions. Never include Supabase service-role keys, passwords, .env secrets or private user data.</p>
-<label for="p5SourceZip">Website source ZIP (max 50 MB)</label>
-<input id="p5SourceZip" type="file" accept=".zip,application/zip">
-<label style="display:flex;gap:8px;align-items:flex-start"><input id="p5SourceSafeConfirm" type="checkbox" style="width:auto;margin-top:4px"> I confirm this ZIP does not contain service-role keys, passwords, .env files or private user data.</label>
-<button id="p5UploadSourceZip" class="btn" type="button">Upload Source ZIP</button>
-<div id="p5SourceBackupStatus" role="status"></div>
-<div id="p5SourceBackupList"></div><p class="p5-help">Each upload is retained as a separate timestamped backup. Database backups must be exported separately from Supabase.</p>
 
 </section>
 
@@ -388,6 +378,6 @@ Check System
 <script src="config.js"></script>
 <script src="phase5-admin.js"></script>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=20261203-authfix1"></script>
 </body>
 </html>

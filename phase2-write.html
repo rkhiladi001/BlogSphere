@@ -139,10 +139,6 @@
 
         <div class="p2-toolbar">
 
-          <label class="p2-style-control">Text color <input type="color" id="p2-text-color" value="#202938" aria-label="Text color"></label>
-          <label class="p2-style-control">Highlight <input type="color" id="p2-highlight-color" value="#fff29a" aria-label="Highlight color"></label>
-          <select id="p2-font-size" aria-label="Text size"><option value="3">Normal</option><option value="2">Small</option><option value="4">Large</option><option value="5">Extra large</option><option value="6">Heading size</option></select>
-          <select id="p2-font-family" aria-label="Font family"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Tahoma">Tahoma</option><option value="Trebuchet MS">Trebuchet MS</option><option value="Times New Roman">Times New Roman</option><option value="Courier New">Courier New</option></select>
           <button type="button" data-cmd="bold">
             <b>B</b>
           </button>
@@ -155,21 +151,15 @@
             <u>U</u>
           </button>
 
-          <button type="button" data-cmd="formatBlock" data-value="h1">H1</button>
-          <button type="button" data-cmd="formatBlock" data-value="h2">H2</button>
+          <button type="button" data-cmd="formatBlock"
+                  data-value="h2">
+            H2
+          </button>
 
-          <button type="button" data-cmd="formatBlock" data-value="h3">H3</button>
-          <button type="button" data-cmd="formatBlock" data-value="h4">H4</button>
-          <button type="button" data-cmd="justifyLeft">Left</button>
-          <button type="button" data-cmd="justifyCenter">Center</button>
-          <button type="button" data-cmd="justifyRight">Right</button>
-          <button type="button" data-cmd="justifyFull">Justify</button>
-          <button type="button" data-cmd="indent">Indent</button>
-          <button type="button" data-cmd="outdent">Outdent</button>
-          <button type="button" data-cmd="removeFormat">Clear Style</button>
-          <button type="button" id="p2-image-btn">Insert Image</button>
-          <button type="button" id="p2-table-btn">Insert Table</button>
-          <button type="button" data-cmd="insertHorizontalRule">Divider</button>
+          <button type="button" data-cmd="formatBlock"
+                  data-value="h3">
+            H3
+          </button>
 
           <button type="button" data-cmd="insertUnorderedList">
             List
@@ -277,6 +267,6 @@
 
   <script src="phase2.js"></script>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=20261203-authfix1"></script>
 </body>
 </html>

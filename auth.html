@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>Sign In / Sign Up | RK BlogSphere</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(135deg,#081a3a,#183e78 55%,#673ab7);display:flex;align-items:center;justify-content:center;padding:22px;color:#172033}.auth-shell{width:min(100%,490px);background:#fff;border-radius:24px;padding:30px;box-shadow:0 24px 70px #0005}.brand{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:22px;text-align:left}.brand img{width:82px;height:65px;object-fit:contain}.brand strong{display:block;font-size:22px;color:#102b59}.brand small{color:#64748b}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border-radius:13px;background:#edf2fb;margin:20px 0}.tabs a{text-align:center;text-decoration:none;padding:11px;border-radius:10px;color:#334155;font-weight:750}.tabs a.active{background:#174a91;color:#fff;box-shadow:0 3px 10px #174a912a}h1{margin:8px 0 5px;font-size:27px;color:#102b59}.intro{margin:0 0 20px;color:#64748b}form{display:grid;gap:11px}label{font-weight:700;font-size:14px;color:#26364d}input{width:100%;padding:13px 14px;border:1px solid #cbd5e1;border-radius:11px;font:inherit;color:#172033;outline:none}input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20}.submit{border:0;border-radius:11px;padding:14px;background:linear-gradient(110deg,#174a91,#6d28d9);color:white;font:inherit;font-weight:800;cursor:pointer;margin-top:6px}.submit:disabled{opacity:.65;cursor:wait}.message{min-height:22px;margin:5px 0 0;font-size:14px;line-height:1.5}.message.error{color:#b91c1c}.message.success{color:#166534}.back{text-align:center;margin:18px 0 0}.back a{color:#174a91;font-weight:700;text-decoration:none}.fine{font-size:12px;color:#64748b;text-align:center;margin:18px 0 0;line-height:1.5}@media(max-width:420px){.auth-shell{padding:22px}.brand img{width:66px}.brand strong{font-size:19px}}
+  </style>
+</head>
+<body>
+  <main class="auth-shell">
+    <div class="brand">
+      <img src="rk-blogsphere-header-logo.png" alt="RK BlogSphere logo" onerror="this.style.display='none'">
+      <div><strong>RK BlogSphere</strong><small>Read • Learn • Grow</small></div>
+    </div>
+    <nav class="tabs" aria-label="Authentication options">
+      <a id="loginTab" href="#login">Sign In</a>
+      <a id="signupTab" href="#signup">Sign Up</a>
+    </nav>
+    <h1 id="authTitle">Welcome Back</h1>
+    <p class="intro" id="authIntro">Sign in to continue to RK BlogSphere.</p>
+    <form id="authForm" novalidate>
+      <div id="nameField" hidden>
+        <label for="fullName">Full Name</label>
+        <input id="fullName" name="fullName" type="text" minlength="2" autocomplete="name" placeholder="Enter your full name">
+      </div>
+      <div>
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" autocomplete="email" required placeholder="Enter your email">
+      </div>
+      <div>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Enter your password">
+      </div>
+      <p id="authMessage" class="message" role="status" aria-live="polite"></p>
+      <button id="submitButton" class="submit" type="submit">Sign In</button>
+    </form>
+    <p class="back"><a id="homeLink" href="index.html">← Back to website</a></p>
+    <p class="fine">Your account is secured by Supabase authentication. Never share your password with anyone.</p>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="auth.js"></script>
+</body>
+</html>
