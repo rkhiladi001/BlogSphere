@@ -1,16 +1,28 @@
-RK BlogSphere – Header Sign In / Sign Up Fix
+RK BlogSphere – Dashboard / Super Admin Session Sync Fix
 
-यह अपडेट Notification Bell और shared header को बनाए रखता है। इसमें केवल common-header.js बदली गई है।
+यह update Notification Bell और हाल के Header Sign In/Sign Up fix को बनाए रखते हुए Dashboard में गलत Sign In/Sign Up prompt दिखने की समस्या ठीक करने के लिए है।
 
-इंस्टॉल करने के चरण:
-1. ZIP Extract करें।
-2. ZIP के अंदर RK_BlogSphere_Header_Auth_Reliable_Fix/common-header.js खोलें।
-3. इस फाइल को अपनी वेबसाइट के Root Folder में मौजूद common-header.js की जगह रखें। Root Folder वही है जहाँ index.html है।
-4. Netlify पर पूरी साइट का नया deploy करें (पुरानी साइट की बाकी फाइलें हटाएँ/बदलें नहीं)।
-5. वेबसाइट खोलकर मोबाइल ब्राउज़र में Refresh करें।
+इस ZIP में 4 files हैं:
+- dashboard.html
+- app.js
+- config.js
+- common-header.js
 
-Sign In / Sign Up अब Home पर redirect करने की जगह उसी पेज पर modal खोलेगा। Login सफल होने पर वही पेज reload होगा ताकि role/header refresh हो जाए। Sign Up में Full Name, Email और Password हैं; username existing Supabase signup trigger के अनुसार generate होगा।
+INSTALLATION (Netlify)
+1. अपनी मौजूदा पूरी वेबसाइट का backup रखें।
+2. ZIP Extract करें।
+3. इन चारों files को उस website Root Folder में पुरानी files की जगह रखें जहाँ index.html मौजूद है।
+4. बाकी files/folders को न हटाएँ और न बदलें।
+5. Netlify पर पूरी site deploy करें। Android browser में नया deploy खुलने के बाद page refresh करें; जरूरत पड़े तो private/incognito tab से जाँचें।
 
-SQL चलाने की जरूरत नहीं। config.js या service_role key में कोई बदलाव न करें।
+क्या ठीक किया गया:
+- Dashboard पर guest Sign In/Sign Up prompt अब valid saved session होने पर hidden रहता है।
+- Super Admin role की value को trim/lowercase करके पढ़ा जाता है।
+- Dashboard load होने पर साझा Supabase session को दोबारा जाँचा जाता है, जिससे Super Admin panel से लौटने पर delayed session read संभल सके।
+- Profile/role load में समस्या हो तो गलत Sign In prompt के बजाय स्पष्ट account/profile status दिखेगा।
+- Header account controls auth state बदलने पर refresh होते हैं।
+- Notification Bell/ticker/popup code common-header.js में रखा गया है।
 
-सीमा: यह ZIP JavaScript स्तर पर syntax-checked है; आपके live Netlify और Supabase खाते से end-to-end login test नहीं किया गया।
+SQL चलाने की जरूरत नहीं है। Supabase config में service_role key कभी न डालें।
+
+जाँच: JavaScript syntax और ZIP integrity स्थानीय रूप से जाँची गई। Live Netlify/Supabase account पर end-to-end परीक्षण नहीं किया गया है।

@@ -67,8 +67,9 @@
   }
 
   function normalizeRole(role) {
-    if (role === "reader") return "user";
-    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, role) ? role : "user";
+    const value = String(role || "user").trim().toLowerCase();
+    if (value === "reader") return "user";
+    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, value) ? value : "user";
   }
 
   async function getAuthContext() {
@@ -562,6 +563,26 @@
     setupMenu();
     setupAuthActions();
     setupNotificationControls();
+
+    // Keep the shared header account controls synchronized when auth changes
+    // on another panel or through the in-page login modal. Defer the lookup so
+    // it does not run inside Supabase's auth-state callback lock.
+    const authClient = getClient();
+    if (authClient?.auth && !window.__RKB_HEADER_AUTH_SUBSCRIBED) {
+      window.__RKB_HEADER_AUTH_SUBSCRIBED = true;
+      authClient.auth.onAuthStateChange(() => {
+        setTimeout(async () => {
+          try {
+            const next = await getAuthContext();
+            renderNavigation(next.role);
+            renderAuth(next);
+            if (window.RK_HEADER) window.RK_HEADER.role = next.role;
+          } catch (error) {
+            console.warn("RK BlogSphere header auth refresh:", error);
+          }
+        }, 0);
+      });
+    }
 
     let context = { role: "guest", session: null, profile: null };
     try {

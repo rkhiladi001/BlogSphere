@@ -36,20 +36,27 @@
     return !!state.session?.user;
   }
 
+  // Normalize the database role once so capitalization or surrounding spaces
+  // cannot make a valid Super Admin appear to be a guest/ordinary reader.
+  function currentRole() {
+    const role = String(state.profile?.role || 'user').trim().toLowerCase();
+    return role === 'reader' ? 'user' : role;
+  }
+
   function isSuperAdmin() {
-    return state.profile?.role === 'super_admin';
+    return currentRole() === 'super_admin';
   }
 
   function isAdmin() {
-    return ['admin', 'super_admin'].includes(state.profile?.role);
+    return ['admin', 'super_admin'].includes(currentRole());
   }
 
   function isReader() {
-    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
+    return isLoggedIn() && currentRole() === 'user';
   }
 
   function isEditor() {
-    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+    return ['editor', 'admin', 'super_admin'].includes(currentRole());
   }
 
   function canModeratePosts() {
@@ -57,12 +64,12 @@
   }
 
   function canManageCategories() {
-    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+    return ['editor', 'admin', 'super_admin'].includes(currentRole());
   }
 
   function isWriter() {
     return ['contributor', 'author', 'editor', 'admin', 'super_admin']
-      .includes(state.profile?.role);
+      .includes(currentRole());
   }
 
   // MESSAGES
@@ -393,7 +400,7 @@
 
       if (error) throw error;
 
-      state.profile = data || null;
+      state.profile = data ? { ...data, role: String(data.role || 'user').trim().toLowerCase() } : null;
 
       if (!state.profile) {
         console.warn('User profile not found.');
@@ -1662,9 +1669,13 @@
     const host = $('rolePanel');
     if (!host) return;
     if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
+    if (!state.profile) {
+      host.hidden = false;
+      host.innerHTML = '<div class="rk-role-panel-head"><div><span class="rk-role-eyebrow">ACCOUNT VERIFIED</span><h2>Signed in successfully</h2><p>Your account session is active, but the profile/role could not be loaded. Please ask the Super Admin to check your profile record and RLS access. Sign In again is not required.</p></div></div>';
+      return;
+    }
 
-    const rawRole = state.profile?.role || 'user';
-    const role = rawRole === 'reader' ? 'user' : rawRole;
+    const role = currentRole();
     const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
     const myPosts = state.userPosts || [];
     const counts = {
@@ -1750,7 +1761,13 @@
     const reviewArea = $('reviewArea');
     const dashboardWelcome = $('dashboardWelcome');
 
-    if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
+    const authenticated = isLoggedIn();
+    const dashboardAuthStatus = $('dashboardAuthStatus');
+    if (dashboardAuthStatus) dashboardAuthStatus.hidden = true;
+    if (dashboardWelcome) {
+      dashboardWelcome.hidden = authenticated;
+      dashboardWelcome.style.setProperty('display', authenticated ? 'none' : '', authenticated ? 'important' : '');
+    }
     if (adminArea) adminArea.hidden = !canManageCategories();
     if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
     if (writerArea) writerArea.hidden = !isWriter();
@@ -1974,6 +1991,9 @@
         history.replaceState({}, '', location.pathname);
       }
       renderAuth();
+      const dashboardAuthStatus = $('dashboardAuthStatus');
+      if (dashboardAuthStatus) dashboardAuthStatus.hidden = true;
+      if ($('dashboardWelcome')) $('dashboardWelcome').hidden = false;
       setStatus('Sign-in service is unavailable. Check config.js and the Supabase connection.');
       console.error('Please verify SUPABASE_URL, SUPABASE_ANON_KEY and the Supabase JS script.');
       return;
@@ -1984,7 +2004,15 @@
 
       if (error) throw error;
 
-      await handleAuthState(data.session);
+      let initialSession = data?.session || null;
+      if (!initialSession && page === 'dashboard.html') {
+        await new Promise(resolve => setTimeout(resolve, 350));
+        const retry = await state.db.auth.getSession();
+        if (retry.error) throw retry.error;
+        initialSession = retry.data?.session || null;
+      }
+
+      await handleAuthState(initialSession);
 
       // Support Header auth buttons on pages that do not load app.js.
       if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
@@ -2021,6 +2049,12 @@
     } catch (error) {
       console.error('Application initialization error:', error);
 
+      const dashboardAuthStatus = $('dashboardAuthStatus');
+      if (dashboardAuthStatus && page === 'dashboard.html') {
+        dashboardAuthStatus.hidden = false;
+        dashboardAuthStatus.textContent = 'We could not verify your saved sign-in session. Please refresh this page. Your account has not been signed out.';
+        if ($('dashboardWelcome')) $('dashboardWelcome').hidden = true;
+      }
       setStatus('Unable to initialize application: ' + error.message);
     }
   }

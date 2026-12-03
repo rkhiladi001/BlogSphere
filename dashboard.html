@@ -21,7 +21,7 @@ border-radius:18px;
 margin-bottom:25px;
 }
 #rolePanel{margin:12px 0 24px;padding:22px;border-radius:20px;background:linear-gradient(135deg,#fdfbff,#f3f6ff);border:1px solid #e2daf7;box-shadow:0 12px 32px rgba(51,36,107,.09)}
-#rolePanel[hidden]{display:none!important}
+#rolePanel[hidden],#dashboardWelcome[hidden],#dashboardAuthStatus[hidden]{display:none!important}
 .rk-role-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
 .rk-role-eyebrow{font-size:11px;font-weight:900;letter-spacing:1.6px;color:#7a4bc3}
 .rk-role-panel-head h2{margin:5px 0;color:#34206b}.rk-role-panel-head p{margin:0;color:#675b7e}
@@ -65,7 +65,9 @@ class="rkb-logo-image rkb-header-logo">
 
 <div id="dashboardContent" class="dashboard-panel">
 
-  <div id="dashboardWelcome">
+  <div id="dashboardAuthStatus" class="message" role="status" hidden>Checking your saved account session...</div>
+
+  <div id="dashboardWelcome" hidden>
     <h2>Welcome to RK BlogSphere</h2>
     <p>Please sign in to access your dashboard.</p>
     <button type="button" onclick="BLOGSPHERE.openLogin()">Sign In / Sign Up</button>
