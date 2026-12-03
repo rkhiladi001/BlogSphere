@@ -21,9 +21,10 @@
     return;
   }
 
-  const db = typeof window.getRKSupabaseClient === 'function'
-    ? window.getRKSupabaseClient()
-    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+  const db = window.supabase.createClient(
+    cfg.SUPABASE_URL,
+    cfg.SUPABASE_ANON_KEY
+  );
 
   const $ = id => document.getElementById(id);
 
@@ -104,12 +105,10 @@
   }
 
   async function getUser() {
-    const sessionResult = await db.auth.getSession();
-    user = sessionResult.data?.session?.user || null;
-    if (!user) {
-      const result = await db.auth.getUser();
-      user = result.data?.user || null;
-    }
+    const result = await db.auth.getUser();
+
+    user = result.data?.user || null;
+
     return user;
   }
 
@@ -161,84 +160,11 @@
     displayAvatar(avatar);
 
     profile._mobileKey = mobileKey;
-    // avatar_url is the canonical field used by the shared header and app profile.
-    profile._avatarKey = avatarKey || "avatar_url";
+    profile._avatarKey = avatarKey;
   }
 
-  async function uploadProfilePhoto() {
-    const input = $("p4-avatar-file");
-    const file = input?.files?.[0];
-    const msg = $("p4-profile-message");
-    if (!file) return;
-
-    const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-    if (!allowedTypes.has(file.type)) {
-      msg.textContent = "Please select a JPG, PNG, WEBP or GIF image.";
-      input.value = "";
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      msg.textContent = "Profile photo must be 5 MB or smaller.";
-      input.value = "";
-      return;
-    }
-    if (!user?.id) {
-      msg.textContent = "Please sign in again before uploading a profile photo.";
-      return;
-    }
-
-    const avatarKey = profile?._avatarKey || "avatar_url";
-
-    const uploadButton = $("p4-profile-form")?.querySelector('button[type="submit"]');
-    if (uploadButton) uploadButton.disabled = true;
-    input.disabled = true;
-
-    try {
-      msg.textContent = "Uploading profile photo...";
-      const extension = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
-      const unique = window.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(16).slice(2)}`;
-      const path = `${user.id}/${unique}.${extension}`;
-      const upload = await db.storage.from("profile-photos").upload(path, file, {
-        upsert: false,
-        cacheControl: "3600",
-        contentType: file.type
-      });
-      if (upload.error) throw upload.error;
-
-      const publicURL = db.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;
-      if (!validImageUrl(publicURL)) throw new Error("Supabase returned an invalid image URL.");
-
-      msg.textContent = "Saving photo to your profile...";
-      const updates = { [avatarKey]: publicURL };
-      const saved = await db.from("profiles")
-        .update(updates)
-        .eq("id", user.id)
-        .select("id,avatar_url")
-        .maybeSingle();
-      if (saved.error || !saved.data) {
-        await db.storage.from("profile-photos").remove([path]);
-        throw new Error("Photo uploaded but could not be saved to your profile. Run the Profile Photo SQL setup. " + (saved.error?.message || "No profile row was updated."));
-      }
-
-      profile[avatarKey] = publicURL;
-      profile.avatar_url = publicURL;
-      profile._avatarKey = avatarKey;
-      $("p4-avatar").value = publicURL;
-      displayAvatar(publicURL);
-      msg.textContent = "Profile photo uploaded and saved successfully.";
-      if (window.RK_HEADER?.refresh) {
-        try { await window.RK_HEADER.refresh(); }
-        catch (headerError) { console.warn("Header avatar refresh failed:", headerError); }
-      }
-    } catch (error) {
-      console.error("Profile photo upload failed:", error);
-      msg.textContent = "Photo upload failed: " + (error.message || "Check the profile-photos bucket and storage policies in Supabase.");
-    } finally {
-      input.value = "";
-      input.disabled = false;
-      if (uploadButton) uploadButton.disabled = false;
-    }
-  }
+  async function uploadProfilePhoto(){
+    const file=$("p4-avatar-file")?.files?.[0];if(!file)return;const msg=$("p4-profile-message");if(file.size>3*1024*1024){msg.textContent="Photo must be 3 MB or smaller.";return;}try{msg.textContent="Uploading photo...";const ext=(file.name.split(".").pop()||"jpg").replace(/[^a-z0-9]/gi,"");const path=`${user.id}/${Date.now()}.${ext}`;const upload=await db.storage.from("profile-photos").upload(path,file,{upsert:true,contentType:file.type});if(upload.error)throw upload.error;const url=db.storage.from("profile-photos").getPublicUrl(path).data.publicUrl;$ ("p4-avatar").value=url;displayAvatar(url);msg.textContent="Photo uploaded. Click Save Profile to save changes.";}catch(e){msg.textContent="Upload failed: "+e.message+" (Storage bucket/policies check karein)";}}
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -331,9 +257,72 @@
       "Profile updated successfully.";
 
     displayAvatar(avatar);
-    if (window.RK_HEADER?.refresh) {
-      try { await window.RK_HEADER.refresh(); }
-      catch (headerError) { console.warn("Header refresh failed:", headerError); }
+  }
+
+  async function changePassword(event) {
+    event.preventDefault();
+
+    const message = $("p4-password-message");
+    const button = $("p4-change-password-button");
+    const currentPassword = $("p4-current-password").value;
+    const newPassword = $("p4-new-password").value;
+    const confirmPassword = $("p4-confirm-password").value;
+
+    message.textContent = "";
+    message.className = "p4-password-message";
+
+    if (!user?.email) {
+      message.textContent = "Your account email could not be verified. Please sign in again.";
+      message.classList.add("is-error");
+      return;
+    }
+    if (newPassword.length < 6) {
+      message.textContent = "New password must contain at least 6 characters.";
+      message.classList.add("is-error");
+      $("p4-new-password").focus();
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      message.textContent = "New password and confirmation do not match.";
+      message.classList.add("is-error");
+      $("p4-confirm-password").focus();
+      return;
+    }
+    if (newPassword === currentPassword) {
+      message.textContent = "Your new password must be different from the current password.";
+      message.classList.add("is-error");
+      return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Verifying...";
+    message.textContent = "Checking your current password...";
+
+    try {
+      // Re-authenticate with the current account credentials before changing the password.
+      const verification = await db.auth.signInWithPassword({
+        email: user.email,
+        password: currentPassword
+      });
+      if (verification.error) {
+        throw new Error("Current password is incorrect. Please try again or use Forgot Password.");
+      }
+
+      button.textContent = "Updating...";
+      const update = await db.auth.updateUser({ password: newPassword });
+      if (update.error) throw update.error;
+
+      user = update.data?.user || verification.data?.user || user;
+      $("p4-password-form").reset();
+      message.textContent = "Password changed successfully.";
+      message.classList.add("is-success");
+    } catch (error) {
+      console.error("RK BlogSphere password update:", error);
+      message.textContent = error?.message || "Password could not be changed. Please try again.";
+      message.classList.add("is-error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Update Password";
     }
   }
 
@@ -643,6 +632,8 @@
     "submit",
     saveProfile
   );
+
+  $("p4-password-form")?.addEventListener("submit", changePassword);
   $("p4-avatar-file")?.addEventListener("change", uploadProfilePhoto);
 
   $("p4-refresh-notifications").addEventListener(

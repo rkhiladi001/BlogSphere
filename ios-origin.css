@@ -24,57 +24,7 @@ body {
   letter-spacing: -.012em;
 }
 
-/* Large brand mark, compact single account control, glass navigation. */
-#siteHeader { background: transparent !important; border: 0 !important; box-shadow: 0 10px 34px rgba(23,47,91,.12) !important; }
-.rk-site-header { box-shadow: 0 10px 34px rgba(23,47,91,.12); }
-.rk-top-header {
-  background: linear-gradient(118deg, #071a3c 0%, #102f67 54%, #2454a2 100%) !important;
-  border-bottom: 1px solid rgba(255,255,255,.14) !important;
-}
-.rk-top-inner { min-height: 148px; padding: 9px 0; }
-.rk-brand { gap: 17px; }
-#siteHeader .rk-header-logo-img {
-  width: 252px !important;
-  height: 142px !important;
-  max-width: 40vw;
-  object-fit: contain !important;
-  background: transparent !important;
-  padding: 0 !important;
-  border-radius: 0 !important;
-  filter: drop-shadow(0 8px 15px rgba(0,0,0,.16));
-}
-.rk-brand-copy { gap: 4px; }
-.rk-brand-name { letter-spacing: -.035em; font-size: clamp(22px, 2.4vw, 31px) !important; }
-.rk-brand-tagline { opacity: .82; }
-.rk-account-tools, .rk-auth-area { gap: 10px; }
-.rk-auth-btn {
-  border: 1px solid rgba(255,255,255,.32) !important;
-  border-radius: 999px !important;
-  padding: 12px 18px !important;
-  min-height: 44px;
-  background: linear-gradient(135deg, #70b8ff, #8a80ff) !important;
-  color: #071a3c !important;
-  font-size: 14px;
-  font-weight: 800;
-  box-shadow: 0 7px 20px rgba(75,127,255,.25);
-}
-.rk-auth-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
-.rk-signed-in-label { color: #bcd8ff; }
-.rk-account-name { color: white; }
-.rk-auth-loading { color: #d8e7ff; font-size: 13px; }
-.rk-nav-header {
-  background: rgba(10,45,98,.96) !important;
-  border-bottom: 1px solid rgba(255,255,255,.14) !important;
-  backdrop-filter: blur(18px);
-}
-.rk-nav-inner { min-height: 56px; }
-.rk-nav-link { border-radius: 999px !important; padding: 10px 15px !important; }
-.rk-nav-link:hover, .rk-nav-link.is-active {
-  color: #10234a !important;
-  background: linear-gradient(135deg, #d5eaff, #e4e0ff) !important;
-  border-color: transparent !important;
-}
-.rk-menu-toggle { border-radius: 999px !important; }
+/* Shared site header is styled only by common-header.css on every page. */
 
 /* Shared glass cards and controls. */
 main, .p2-container, .p3-container, .p4-container, .p5-container, .p6-container, .rkg-shell {
@@ -91,7 +41,7 @@ main, .p2-container, .p3-container, .p4-container, .p5-container, .p6-container,
 }
 .p2-container, .p3-container, .p4-container, .rkg-shell { padding-bottom: 36px; }
 .p2-card, .p4-card, .p4-item, .rkg-upload-panel, .writebox, .dashbox { padding: 24px; }
-button, .btn, input[type="submit"] {
+button:not(.rk-auth-btn):not(.rk-menu-toggle), .btn, input[type="submit"] {
   border: 0;
   border-radius: 999px !important;
   background: linear-gradient(135deg, var(--rk-ios-blue), var(--rk-ios-violet)) !important;
@@ -100,11 +50,11 @@ button, .btn, input[type="submit"] {
   box-shadow: 0 7px 18px rgba(64,105,216,.18);
   transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
 }
-button:hover, .btn:hover, input[type="submit"]:hover {
+button:not(.rk-auth-btn):not(.rk-menu-toggle):hover, .btn:hover, input[type="submit"]:hover {
   transform: translateY(-1px);
   box-shadow: 0 10px 22px rgba(64,105,216,.23);
 }
-button:disabled { opacity: .55; transform: none; }
+button:not(.rk-auth-btn):not(.rk-menu-toggle):disabled { opacity: .55; transform: none; }
 .modalcard .close {
   width: 38px; height: 38px; padding: 0 !important;
   background: rgba(226,235,249,.92) !important; color: #1d355c !important;
@@ -168,33 +118,8 @@ h1, h2, h3 { color: #152849; letter-spacing: -.035em; }
 }
 .rk-footer-legal-links a { border-radius: 999px; }
 
-@media (max-width: 900px) {
-  .rk-top-inner { min-height: 126px; }
-  #siteHeader .rk-header-logo-img { width: 205px !important; height: 116px !important; max-width: 38vw; }
-}
 @media (max-width: 680px) {
-  .rk-top-inner { width: calc(100% - 22px); flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; min-height: 112px; padding: 5px 0; }
-  .rk-brand { justify-content: flex-start; gap: 7px; }
-  #siteHeader .rk-header-logo-img { width: 164px !important; height: 96px !important; max-width: 48vw; }
-  .rk-brand-copy { display: none; }
-  .rk-account-tools, .rk-auth-area { width: auto; justify-content: flex-end; }
-  .rk-auth-btn { min-height: 40px; padding: 9px 12px !important; font-size: 12px; }
-  .rk-signed-in-label { display: none; }
-  .rk-account-name { display: none; }
-  .rk-nav-inner { width: calc(100% - 22px); }
-  .rk-menu-toggle { margin: 7px 0; }
   .p2-card, .p4-card, .rkg-upload-panel, .writebox, .dashbox { padding: 17px; }
   .rkg-hero { padding: 22px !important; }
   .home-article-cover { height: 190px; }
 }
-
-/* Phase 3: role workspace refinement */
-.rk-role-dashboard{margin:0 0 28px}
-.rk-role-panel-head{border-radius:22px;box-shadow:0 12px 30px rgba(30,64,175,.16)}
-.rk-role-stats .rk-role-stat{transition:transform .18s ease,box-shadow .18s ease}
-.rk-role-stats .rk-role-stat:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.09)}
-.rk-role-card-grid{align-items:stretch}
-.rk-role-card{position:relative;overflow:hidden;min-height:168px;border-radius:20px}
-.rk-role-card:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
-.rk-role-card-open{letter-spacing:.2px}
-@media(prefers-reduced-motion:reduce){.rk-role-card,.rk-role-stat{transition:none!important}}

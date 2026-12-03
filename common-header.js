@@ -355,7 +355,7 @@
 
   function applyBrandLogo(rawURL) {
     const logoURL = settingValue(rawURL).trim() || DEFAULT_LOGO;
-    document.querySelectorAll("img.rkb-logo-image, .brand img, [data-rk-site-logo], #rkHeaderLogo").forEach(img => {
+    document.querySelectorAll("img.rkb-logo-image, .brand img, .home-article-brand img, .p2-reader-brand img, [data-rk-site-logo], #siteLogo, #rkHeaderLogo").forEach(img => {
       img.onerror = () => {
         if (img.dataset.rkFallbackApplied !== "true") {
           img.dataset.rkFallbackApplied = "true";

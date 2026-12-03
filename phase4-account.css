@@ -186,3 +186,41 @@ align-items:flex-start;
 }
 
 }
+
+
+/* Password management form */
+#p4-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#p4-password-form label {
+  font-weight: 700;
+  margin-top: 8px;
+}
+#p4-password-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(128,128,128,.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+#p4-password-form button {
+  align-self: flex-start;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #512d98;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+#p4-password-form button:disabled { opacity: .65; cursor: wait; }
+.p4-password-help { line-height: 1.6; opacity: .78; }
+.p4-password-help a { color: #765cff; font-weight: 700; text-decoration: underline; }
+.p4-password-message { min-height: 1.4em; margin: 3px 0; font-weight: 650; }
+.p4-password-message.is-error { color: #b42318; }
+.p4-password-message.is-success { color: #167345; }

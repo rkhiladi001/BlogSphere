@@ -1,18 +1,19 @@
-RK BlogSphere - Header/Footer + Super Admin Gallery Link Fix
+RK BlogSphere – Shared Header and My Account Password Update
 
-Replace these files in your existing website root:
-- common-header.js
-- common-header.css
-- phase5-admin.html
-- gallery.html
+FILES
+- common-header.js / common-header.css: shared website header and logo handling used by all pages.
+- style.css / ios-origin.css: remove legacy header/logo overrides so all pages and panels use the same shared header styling and normal logo dimensions.
+- phase4-account.html / phase4-account.js / phase4-account.css: add My Account > Change Password. The current password is verified before Supabase Auth updates the password.
+- HTML files: cache-bust the shared header CSS/JS references so the newest shared header styles load.
 
-Then deploy the complete website folder to Netlify (not just this ZIP as a standalone site).
+INSTALL (Netlify)
+1. Extract this ZIP.
+2. Copy all files inside this folder into the website root folder, keeping the same filenames, and replace existing files.
+3. Deploy the complete website root folder to Netlify.
+4. Open the site and hard-refresh (Android Chrome: menu > Reload; if old style remains, clear site cache).
+5. Sign in, open My Account, scroll to Change Password, enter current password and new password twice, then tap Update Password.
 
-Changes:
-- Shared header is retained across pages that load common-header.js.
-- A consistent shared footer is inserted on pages using common-header.js.
-- Gallery link is added to the role-filtered main navigation for Super Admin.
-- Gallery Management link is restored in the Super Admin Control Center sidebar.
-- Gallery page copy and file picker now advertise media formats; actual video/audio/PDF playback still depends on gallery.js and its current database/storage support.
-
-No SQL is included. No database data is changed.
+NOTES
+- No SQL migration is needed for password changes; passwords are managed by Supabase Auth, not the profiles table.
+- A user who cannot remember the current password should use Forgot Password on the Sign In page.
+- This package was syntax/markup checked locally. The live Netlify and Supabase project were not accessed, so final runtime behavior still needs testing after deployment.
