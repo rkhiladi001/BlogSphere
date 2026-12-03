@@ -187,19 +187,81 @@ align-items:flex-start;
 
 }
 
-/* Secure QR scanner panel in My Account */
-.p4-qr-card{position:relative;overflow:hidden;background:linear-gradient(135deg,#eff6ff 0%,#f5eaff 48%,#ecfeff 100%);border:1px solid #c4b5fd;}
-.p4-qr-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;}
-.p4-qr-kicker{display:block;color:#6d28d9;font-size:11px;letter-spacing:2px;font-weight:900;}
-.p4-qr-heading h2{margin:6px 0;color:#312e81;}
-.p4-qr-heading p{color:#59627e;line-height:1.65;max-width:680px;}
-.p4-qr-icon{display:grid;place-items:center;flex:0 0 48px;width:48px;height:48px;border-radius:16px;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:28px;box-shadow:0 8px 20px #7c3aed38;}
-.p4-qr-actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0;}
-.p4-qr-actions button{border:0;border-radius:12px;padding:12px 18px;font-weight:850;cursor:pointer;color:#fff;background:linear-gradient(110deg,#6d28d9,#db2777);}
-.p4-qr-actions button:disabled{opacity:.48;cursor:not-allowed;}
-.p4-qr-actions #p4-stop-qr-scanner{background:linear-gradient(110deg,#475569,#334155);}
-.p4-qr-reader{max-width:440px;margin:16px auto;padding:10px;background:#fff;border:1px solid #c4b5fd;border-radius:16px;overflow:hidden;}
-.p4-qr-message{margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#ffffffb8;color:#39436b;line-height:1.55;}
-.p4-qr-message.success{background:#dcfce7;color:#166534;}
-.p4-qr-message.error{background:#fee2e2;color:#991b1b;}
-@media(max-width:600px){.p4-qr-heading{align-items:center}.p4-qr-actions button{flex:1 1 160px}.p4-qr-reader{width:100%;box-sizing:border-box}}
+
+/* Password management form */
+#p4-password-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#p4-password-form label {
+  font-weight: 700;
+  margin-top: 8px;
+}
+#p4-password-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 13px;
+  border-radius: 10px;
+  border: 1px solid rgba(128,128,128,.35);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+#p4-password-form button {
+  align-self: flex-start;
+  padding: 12px 18px;
+  border: 0;
+  border-radius: 10px;
+  background: #512d98;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+#p4-password-form button:disabled { opacity: .65; cursor: wait; }
+.p4-password-help { line-height: 1.6; opacity: .78; }
+.p4-password-help a { color: #765cff; font-weight: 700; text-decoration: underline; }
+.p4-password-message { min-height: 1.4em; margin: 3px 0; font-weight: 650; }
+.p4-password-message.is-error { color: #b42318; }
+.p4-password-message.is-success { color: #167345; }
+
+/* Automatic colourful RK BlogSphere member ID card */
+.p4-idcard-section {
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(87, 44, 177, .10), rgba(236, 72, 153, .09), rgba(14, 165, 233, .10));
+}
+.p4-idcard-help { line-height: 1.6; opacity: .78; max-width: 760px; }
+.p4-idcard-status { font-size: .88rem; font-weight: 700; color: #6d46c7; }
+.p4-idcard-preview-wrap {
+  width: 100%;
+  margin: 18px 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #17152d;
+  box-shadow: 0 18px 44px rgba(28, 19, 74, .22);
+}
+#p4-idcard-canvas { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; }
+.p4-idcard-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+.p4-idcard-actions button {
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 18px;
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+  background: linear-gradient(110deg, #6136c8, #b832a5 55%, #ed6a47);
+  box-shadow: 0 8px 18px rgba(106, 57, 190, .20);
+}
+.p4-idcard-actions button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.p4-idcard-actions button:disabled { opacity: .55; cursor: wait; transform: none; }
+@media (max-width: 600px) {
+  .p4-idcard-actions { display: grid; grid-template-columns: 1fr; }
+  .p4-idcard-actions button { width: 100%; }
+  .p4-idcard-status { width: 100%; }
+}
+@media print {
+  body.p4-print-idcard * { visibility: hidden !important; }
+  body.p4-print-idcard #p4-idcard-canvas,
+  body.p4-print-idcard #p4-idcard-canvas * { visibility: visible !important; }
+  body.p4-print-idcard #p4-idcard-canvas { position: fixed; inset: 0; width: 100vw; }
+}
