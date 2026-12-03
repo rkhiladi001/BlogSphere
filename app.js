@@ -1638,15 +1638,14 @@
         commonAccount
       ],
       editor: [
-        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'dashboard.html#review-section', icon: '✅' },
+        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'article-moderation.html', icon: '✅' },
         { title: 'All Published Articles', text: 'Browse the public article library.', href: 'phase2-articles.html', icon: '📖' },
         { title: 'Category Management', text: 'Create or remove article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'My Articles', text: 'Manage your own drafts and submissions.', href: 'dashboard.html#my-posts-section', icon: '✍️' },
-        { title: 'Moderation Queue', text: 'Open the editorial review queue.', href: 'dashboard.html#review-section', icon: '🛡️' },
         commonAccount
       ],
       admin: [
-        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'article-moderation.html', icon: '🛡️' },
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
         { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
@@ -1657,7 +1656,7 @@
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
-        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'article-moderation.html', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         commonAccount
       ]
@@ -1760,6 +1759,22 @@
     const writerArea = $('writerArea');
     const reviewArea = $('reviewArea');
     const dashboardWelcome = $('dashboardWelcome');
+    const moderationAuthStatus = $('moderationAuthStatus');
+
+    if (moderationAuthStatus) {
+      if (!isLoggedIn()) {
+        moderationAuthStatus.hidden = false;
+        moderationAuthStatus.textContent = 'Checking your saved session and moderation permissions...';
+      } else if (!state.profile) {
+        moderationAuthStatus.hidden = false;
+        moderationAuthStatus.textContent = 'Your account is signed in, but your profile role could not be verified. Please check your profile permissions.';
+      } else if (!canModeratePosts()) {
+        moderationAuthStatus.hidden = false;
+        moderationAuthStatus.textContent = 'Your account does not have Article Moderation permission.';
+      } else {
+        moderationAuthStatus.hidden = true;
+      }
+    }
 
     const authenticated = isLoggedIn();
     const dashboardAuthStatus = $('dashboardAuthStatus');

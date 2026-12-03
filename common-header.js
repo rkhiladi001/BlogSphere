@@ -21,7 +21,7 @@
     ["Gallery", "gallery.html", ["super_admin"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
+    ["Article Moderation", "article-moderation.html", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
@@ -34,6 +34,7 @@
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "article-moderation.html": ["editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "author", "editor", "admin", "super_admin"],

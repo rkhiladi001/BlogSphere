@@ -22,6 +22,7 @@ margin-bottom:25px;
 }
 #rolePanel{margin:12px 0 24px;padding:22px;border-radius:20px;background:linear-gradient(135deg,#fdfbff,#f3f6ff);border:1px solid #e2daf7;box-shadow:0 12px 32px rgba(51,36,107,.09)}
 #rolePanel[hidden],#dashboardWelcome[hidden],#dashboardAuthStatus[hidden]{display:none!important}
+#dashboardAuthStatus{display:block;margin:16px 0;padding:16px 18px;border:1px solid #d9d2f3;border-radius:14px;background:#f7f4ff;color:#443276;font-weight:650;line-height:1.5}
 .rk-role-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
 .rk-role-eyebrow{font-size:11px;font-weight:900;letter-spacing:1.6px;color:#7a4bc3}
 .rk-role-panel-head h2{margin:5px 0;color:#34206b}.rk-role-panel-head p{margin:0;color:#675b7e}
@@ -38,23 +39,6 @@ margin-bottom:25px;
 </head>
 <body>
 
-<header class="topbar">
-<a class="brand" href="index.html">
-<img src="rk-blogspheere-logo.png"
-alt="RK BlogSphere"
-class="rkb-logo-image rkb-header-logo">
-</a>
-
-<nav>
-<a href="index.html">Home</a>
-<a href="write.html">Write</a>
-<a href="dashboard.html">Dashboard</a>
-<a href="about.html">About</a>
-<a href="contact.html">Contact</a>
-</nav>
-
-<div class="legacy-auth-area"></div>
-</header>
 
 <main class="dashboard-page">
 
@@ -65,7 +49,7 @@ class="rkb-logo-image rkb-header-logo">
 
 <div id="dashboardContent" class="dashboard-panel">
 
-  <div id="dashboardAuthStatus" class="message" role="status" hidden>Checking your saved account session...</div>
+  <div id="dashboardAuthStatus" class="message" role="status">Loading your dashboard and checking the saved sign-in session. If this message stays here, refresh the page and check that app.js is deployed in the site root.</div>
 
   <div id="dashboardWelcome" hidden>
     <h2>Welcome to RK BlogSphere</h2>
@@ -96,13 +80,6 @@ class="rkb-logo-image rkb-header-logo">
         <button type="submit">Add Category</button>
       </form>
       <div id="adminCategories"></div>
-    </section>
-  </div>
-
-  <div id="reviewArea" hidden>
-    <section id="review-section" class="dashboard-section">
-      <h2>Article Moderation Queue</h2>
-      <div id="reviewQueue"></div>
     </section>
   </div>
 
