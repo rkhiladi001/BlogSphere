@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browse and download images from the RK BlogSphere image gallery.">
+  <meta name="description" content="Private RK BlogSphere gallery for images, videos, audio and PDF files.">
   <meta name="theme-color" content="#172554">
-  <title>Image Gallery | RK BlogSphere</title>
+  <title>Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="gallery.css">
@@ -18,19 +18,19 @@
     <section class="rkg-hero" aria-labelledby="rkg-title">
       <div>
         <span class="rkg-eyebrow">RK BLOGSPHERE</span>
-        <h1 id="rkg-title">Image Gallery</h1>
-        <p>A private media library managed by the Super Admin, separate from articles.</p>
+        <h1 id="rkg-title">Media Gallery</h1>
+        <p>A private media library managed by the Super Admin, separate from articles. Open images, videos, audio and PDF files in the built-in viewer.</p>
       </div>
-      <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Images</span></div>
+      <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Media Files</span></div>
     </section>
 
     <section id="rkg-upload-panel" class="rkg-upload-panel" hidden>
       <div>
-        <h2>Upload Gallery Images</h2>
+        <h2>Upload Gallery Media</h2>
         <p>Gallery uploads are separate from articles.</p>
       </div>
       <div class="rkg-upload-controls">
-        <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,audio/mpeg,audio/wav,audio/ogg,application/pdf" multiple>
+        <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/wav,audio/ogg,audio/mp4,application/pdf" multiple>
         <button id="rkg-upload" type="button">Upload Media</button>
       </div>
     </section>
@@ -40,10 +40,25 @@
       <button id="rkg-refresh" type="button">Refresh</button>
     </div>
 
-    <section id="rkg-grid" class="rkg-grid" aria-label="Gallery images"></section>
+    <section id="rkg-grid" class="rkg-grid" aria-label="Gallery media files"></section>
+
+  <div id="rkg-viewer" class="rkg-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-viewer-title">
+    <div class="rkg-viewer-panel">
+      <div class="rkg-viewer-head">
+        <strong id="rkg-viewer-title">Media Viewer</strong>
+        <button id="rkg-close-viewer" type="button" aria-label="Close viewer">×</button>
+      </div>
+      <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
+      <div class="rkg-viewer-actions">
+        <button id="rkg-previous" type="button">Previous</button>
+        <button id="rkg-viewer-download" type="button">Download</button>
+        <button id="rkg-next" type="button">Next</button>
+      </div>
+    </div>
+  </div>
   </main>
 
-  <script src="gallery.js"></script>
-  <script src="common-header.js?v=20261203-authfix1"></script>
+  <script src="gallery.js?v=20261203-media2"></script>
+  <script src="common-header.js?v=20261203-rkbs-fix2"></script>
 </body>
 </html>

@@ -20,10 +20,7 @@
     ["Gallery", "gallery.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]],
-    ["About", "about.html", ["*"]],
-    ["Contact", "contact.html", ["*"]],
-    ["FAQ", "faq.html", ["*"]]
+    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]]
   ];
 
   const PAGE_ACCESS = {
@@ -37,7 +34,7 @@
     "phase6-analytics.html": ["super_admin"]
   };
 
-  const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
+  const DEFAULT_LOGO = "rk-blogspheere-logo.png";
   let supabaseClient = null;
 
   const currentPage = () => location.pathname.split("/").pop() || "index.html";
@@ -90,6 +87,10 @@
   function createHeader() {
     const previous = document.getElementById("siteHeader");
     if (previous) previous.remove();
+
+    // Every page uses one shared header. Remove legacy page-level headers
+    // (article-level headers inside main/article are intentionally untouched).
+    document.querySelectorAll("body > header").forEach(header => header.remove());
 
     const mount = document.createElement("div");
     mount.id = "siteHeader";
@@ -159,6 +160,37 @@
       <button class="rk-auth-btn rk-logout-btn" type="button" data-action="logout">Log Out</button>`;
   }
 
+  function createFooter() {
+    document.querySelectorAll("body > footer").forEach(footer => footer.remove());
+    const previous = document.getElementById("rkSiteFooter");
+    if (previous) previous.remove();
+
+    const yearId = currentPage() === "phase5-admin.html" ? "p5Year" : "year";
+    const footer = document.createElement("footer");
+    footer.id = "rkSiteFooter";
+    footer.className = "rk-site-footer";
+    footer.innerHTML = `
+      <div class="rk-footer-inner">
+        <a class="rk-footer-brand" href="index.html" aria-label="RK BlogSphere home">
+          <img src="${DEFAULT_LOGO}" alt="RK BlogSphere logo" onerror="this.style.display='none'">
+          <span><strong>RK BlogSphere</strong><small>Read · Learn · Grow</small></span>
+        </a>
+        <p class="rk-footer-copy">© <span id="${yearId}">${new Date().getFullYear()}</span> RK BlogSphere · Made for readers and writers</p>
+        <nav class="rk-footer-links" aria-label="Footer links">
+          <a href="index.html">Home</a>
+          <a href="phase2-articles.html">Articles</a>
+          <a href="about.html">About</a>
+          <a href="contact.html">Contact</a>
+          <a href="faq.html">FAQ</a>
+          <a href="privacy.html">Privacy</a>
+          <a href="terms.html">Terms</a>
+          <a href="disclaimer.html">Disclaimer</a>
+          <a href="cookie-policy.html">Cookie Policy</a>
+        </nav>
+      </div>`;
+    document.body.appendChild(footer);
+  }
+
   function setupMenu() {
     const toggle = document.getElementById("rkMenuToggle");
     const nav = document.getElementById("rkNavigation");
@@ -199,7 +231,10 @@
   }
 
   function settingValue(value) {
-    return value == null ? "" : (typeof value === "string" ? value : String(value));
+    if (value == null) return "";
+    if (typeof value === "string") return value;
+    if (typeof value === "object" && typeof value.url === "string") return value.url;
+    return String(value);
   }
 
   function renderPublicLinks(raw) {
@@ -225,7 +260,11 @@
       link.rel = "noopener noreferrer";
       section.appendChild(link);
     });
-    if (section.querySelector("a")) document.body.appendChild(section);
+    if (section.querySelector("a")) {
+      const footer = document.getElementById("rkSiteFooter");
+      if (footer) footer.before(section);
+      else document.body.appendChild(section);
+    }
   }
 
   async function applySiteSettings() {
@@ -241,12 +280,8 @@
       const brandName = document.querySelector(".rk-brand-name");
       if (brandName && settingValue(settings.site_name).trim()) brandName.textContent = settingValue(settings.site_name).trim();
       const logoURL = settingValue(settings.site_logo_url).trim() || DEFAULT_LOGO;
-      if (logo) {
-        logo.src = logoURL;
-        logo.onerror = () => {
-          if (!logo.src.endsWith(DEFAULT_LOGO)) logo.src = DEFAULT_LOGO;
-        };
-      }
+      if (logo) logo.src = logoURL;
+      applyBrandLogo(logoURL);
 
       const themeMap = {
         classic: ["#f7f8fc", "#1d4ed8", "#ffffff", "#172033"],
@@ -297,12 +332,17 @@
 
   function createSharedFooter() {
     document.querySelectorAll("body > footer").forEach(node => node.remove());
+    const previous = document.getElementById("rkSharedFooter");
+    if (previous) previous.remove();
     const footer = document.createElement("footer");
     footer.id = "rkSharedFooter";
     footer.className = "rk-shared-footer";
     footer.innerHTML = `
       <div class="rk-footer-inner">
-        <a class="rk-footer-brand" href="index.html">RK <span>BlogSphere</span></a>
+        <a class="rk-footer-brand" href="index.html" aria-label="RK BlogSphere home">
+          <img id="rkFooterLogo" data-rk-site-logo src="${DEFAULT_LOGO}" alt="RK BlogSphere logo">
+          <span class="rk-footer-brand-copy"><strong>RK BlogSphere</strong><small>Read · Learn · Grow</small></span>
+        </a>
         <nav class="rk-footer-links" aria-label="Footer links">
           <a href="about.html">About</a><a href="contact.html">Contact</a>
           <a href="privacy.html">Privacy</a><a href="terms.html">Terms</a>
@@ -311,6 +351,24 @@
         <p>© ${new Date().getFullYear()} RK BlogSphere. All rights reserved.</p>
       </div>`;
     document.body.appendChild(footer);
+  }
+
+  function applyBrandLogo(rawURL) {
+    const logoURL = settingValue(rawURL).trim() || DEFAULT_LOGO;
+    document.querySelectorAll("img.rkb-logo-image, .brand img, [data-rk-site-logo], #rkHeaderLogo").forEach(img => {
+      img.onerror = () => {
+        if (img.dataset.rkFallbackApplied !== "true") {
+          img.dataset.rkFallbackApplied = "true";
+          img.src = DEFAULT_LOGO;
+        }
+      };
+      img.dataset.rkFallbackApplied = "false";
+      img.src = logoURL;
+    });
+    const socialImage = document.querySelector('meta[property="og:image"]');
+    const twitterImage = document.querySelector('meta[name="twitter:image"]');
+    if (socialImage) socialImage.setAttribute("content", new URL(logoURL, location.href).href);
+    if (twitterImage) twitterImage.setAttribute("content", new URL(logoURL, location.href).href);
   }
 
   async function initializeHeader() {

@@ -31,6 +31,14 @@
     })[char]);
   }
 
+  // One site-wide logo source for static and dynamically rendered brand marks.
+  function activeSiteLogo() {
+    const configured = state.settings?.site_logo_url ?? state.settings?.logo_url;
+    if (typeof configured === 'string' && configured.trim()) return configured.trim();
+    if (configured && typeof configured === 'object' && typeof configured.url === 'string') return configured.url;
+    return 'rk-blogspheere-logo.png';
+  }
+
   // USER PERMISSIONS
   function isLoggedIn() {
     return !!state.session?.user;
@@ -661,12 +669,15 @@
       heroDescription.textContent = settings.hero_description;
     }
 
-    const logo = $('siteLogo');
-
-    if (logo && settings.logo_url) {
-      logo.src = settings.logo_url;
-      logo.hidden = false;
-    }
+    const logoURL = activeSiteLogo();
+    document.querySelectorAll('img.rkb-logo-image, img[data-rk-site-logo], .home-article-brand img, #siteLogo').forEach(image => {
+      image.src = logoURL;
+      image.hidden = false;
+    });
+    const socialImage = document.querySelector('meta[property="og:image"]');
+    const twitterImage = document.querySelector('meta[name="twitter:image"]');
+    if (socialImage) socialImage.setAttribute('content', new URL(logoURL, location.href).href);
+    if (twitterImage) twitterImage.setAttribute('content', new URL(logoURL, location.href).href);
   }
 
   // LOAD CATEGORIES
@@ -816,7 +827,7 @@
             <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
             <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
             <div class="home-article-meta">
-              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
+              <span class="home-article-brand"><img src="${esc(activeSiteLogo())}" alt="" loading="lazy"> RK BlogSphere</span>
               <span>${esc(post.author_name || 'Author')}</span>
               <span>${formatDate(post.created_at)}</span>
             </div>
@@ -1605,6 +1616,7 @@
     const cards = {
       user: [
         { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
+        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
         { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
         { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
         { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
@@ -1639,12 +1651,12 @@
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
         { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
         commonAccount
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
-        { title: 'Private Media Gallery', text: 'Upload and manage images, videos, audio and PDF files.', href: 'gallery.html', icon: '🗂️' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
@@ -1672,7 +1684,7 @@
     const canSeeWriterStats = ['contributor','author','editor','admin','super_admin'].includes(role);
     const stats = canSeeWriterStats
       ? [ ['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published] ]
-      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'] ];
+      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Gallery', 'Open'] ];
 
     host.hidden = false;
     host.innerHTML = `
