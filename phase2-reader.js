@@ -10,9 +10,10 @@
     return;
   }
 
-  const db = typeof window.getRKSupabaseClient === 'function'
-    ? window.getRKSupabaseClient()
-    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+  const db = window.supabase.createClient(
+    cfg.SUPABASE_URL,
+    cfg.SUPABASE_ANON_KEY
+  );
 
   const $ = id => document.getElementById(id);
 
@@ -250,7 +251,7 @@
     const query = db
       .from("posts")
       .select("id,title,excerpt,cover_image,content,status,author_id,author_name,category_id,created_at")
-      .eq("status", "published")
+      .ilike("status", "published")
       .neq("id", post.id)
       .order("created_at", { ascending: false })
       .limit(3);
@@ -327,7 +328,7 @@
     const result = await db
       .from("posts")
       .select("id,title,excerpt,cover_image,content,status,author_id,author_name,category_id,created_at")
-      .eq("status", "published")
+      .ilike("status", "published")
       .order("created_at", { ascending: false });
 
     if (result.error) {

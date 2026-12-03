@@ -241,3 +241,30 @@ font-size:22px;
 }
 
 }
+
+/* Public links editor, Super Admin private vault and ZIP backup manager */
+.p5-public-link-list,
+.p5-backup-list,
+.p5-vault-list{display:grid;gap:12px;margin:14px 0}
+.p5-public-link-row,
+.p5-backup-row,
+.p5-vault-record{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:15px;border:1px solid #d8d8f2;border-radius:14px;background:linear-gradient(135deg,#f8f7ff,#effaff)}
+.p5-public-link-row a,.p5-backup-row a,.p5-vault-record a{overflow-wrap:anywhere;color:#4338ca}
+.p5-backup-row small{display:block;color:#64748b;margin-top:5px}
+.p5-backup-actions{display:flex;flex-wrap:wrap;gap:8px}
+.p5-vault-record{display:block;background:linear-gradient(135deg,#fff7ed,#f5f3ff)}
+.p5-vault-record p{overflow-wrap:anywhere;margin:8px 0}
+.p5-vault-record-head{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+.p5-vault-record-head small{color:#64748b}
+.p5-inline-status,.p5-empty-note{color:#475569;font-size:.95rem}
+.p5-error-note{color:#991b1b;background:#fff1f2;border:1px solid #fecdd3;padding:12px;border-radius:10px;overflow-wrap:anywhere}
+.p5-setting .btn.small{padding:6px 10px;font-size:.84rem;margin:3px}
+.p5-setting .btn.danger{background:#b91c1c;color:#fff;border-color:#b91c1c}
+.p5-setting .btn.secondary{background:#e0e7ff;color:#312e81;border-color:#c7d2fe}
+.p5-public-link-row{align-items:center}
+.p5-public-link-row > div{min-width:0;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .p5-public-link-row,.p5-backup-row{align-items:flex-start;flex-direction:column}
+  .p5-backup-actions{width:100%}
+  .p5-backup-actions button{flex:1}
+}

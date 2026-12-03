@@ -244,8 +244,16 @@
     if (old) old.remove();
     let links = raw;
     if (typeof links === "string") {
-      try { links = JSON.parse(links || "[]"); } catch { links = []; }
+      try { links = JSON.parse(links || "[]"); }
+      catch {
+        const text = links.trim();
+        if (/^https?:\/\//i.test(text)) {
+          try { links = [{ title: new URL(text).hostname, url: text }]; }
+          catch { links = []; }
+        } else links = [];
+      }
     }
+    if (links && !Array.isArray(links) && typeof links === "object") links = [links];
     if (!Array.isArray(links) || !links.length) return;
     const section = document.createElement("section");
     section.id = "rkPublicLinks";
@@ -263,7 +271,9 @@
       section.appendChild(link);
     });
     if (section.querySelector("a")) {
-      const footer = document.getElementById("rkSiteFooter");
+      const footer = document.getElementById("rkSharedFooter") ||
+        document.getElementById("rkSiteFooter") ||
+        document.querySelector("body > footer");
       if (footer) footer.before(section);
       else document.body.appendChild(section);
     }

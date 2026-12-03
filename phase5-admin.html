@@ -8,7 +8,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="phase5-admin.css">
-<link rel="stylesheet" href="common-header.css?v=20261203-public-nav-white-logo1">
+<link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
 
@@ -81,7 +81,9 @@ Website Settings
 System Status
 </button>
 
-<a class="p5-nav p5-gallery-link" href="gallery.html">Gallery Management</a>
+<button data-section="vault" class="p5-nav">
+Private Vault & ZIP Backups
+</button>
 
 </aside>
 
@@ -338,8 +340,17 @@ Save Contact Email
 
 <div class="p5-setting"><h3>Website Logo Upload</h3><p>Upload PNG, JPG, SVG or WebP (max 2 MB). Uses Supabase Storage bucket <code>rk-website-assets</code>.</p><input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button class="btn" id="p5UploadLogo" type="button">Upload Logo</button><div id="p5LogoPreview"></div></div>
 <div class="p5-setting"><h3>Website Colors</h3><label>Header color <input type="color" id="p5HeaderColor" value="#111827"></label><label>Footer color <input type="color" id="p5FooterColor" value="#111827"></label><label>Text color <input type="color" id="p5TextColor" value="#172033"></label><label>Page background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label><label>Primary color <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label><button class="btn" id="p5SaveColors" type="button">Save Website Colors</button></div>
-<div class="p5-setting"><h3>Public Website Links</h3><p>Links yahan save karne par sabhi visitors/users ko dikh sakte hain.</p><textarea id="p5PublicLinks" rows="5" placeholder='[{"title":"Example","url":"https://example.com"}]'></textarea><button class="btn" id="p5SavePublicLinks" type="button">Save Public Links</button></div>
-<div class="p5-setting"><h3>Super Admin Private Website Vault</h3><p>Private credentials (ID/password) ko secure RLS protected table mein store karne ke liye SQL setup required hai. Avoid reusing passwords.</p><input id="p5VaultTitle" placeholder="Website / Account name"><input id="p5VaultUrl" placeholder="Website URL"><input id="p5VaultLogin" placeholder="Login ID / Email"><input id="p5VaultPassword" type="password" placeholder="Password"><textarea id="p5VaultNotes" placeholder="Private notes"></textarea><button class="btn" id="p5VaultAdd" type="button">Save Private Record</button><div id="p5VaultRecords"></div></div>
+<div class="p5-setting p5-public-links-editor">
+<h3>Public Website Links</h3>
+<p>Add links one at a time. Saved links will appear on the public website footer for visitors.</p>
+<label for="p5PublicLinkTitle">Link title</label>
+<input id="p5PublicLinkTitle" maxlength="80" placeholder="Example: Official Website">
+<label for="p5PublicLinkUrl">Website URL</label>
+<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com">
+<button class="btn secondary" id="p5AddPublicLink" type="button">Add Link</button>
+<div id="p5PublicLinkList" class="p5-public-link-list" aria-live="polite"></div>
+<button class="btn" id="p5SavePublicLinks" type="button">Save Public Links</button>
+</div>
 <div class="p5-setting"><h3>Website UI Design</h3><p>Choose one of 10 design themes. The theme is saved as a website setting.</p><div id="p5ThemeGrid" class="p5-theme-grid"></div><button class="btn" id="p5SaveTheme" type="button">Save UI Design</button></div>
 
 <button
@@ -348,6 +359,39 @@ class="btn secondary">
 Load Saved Settings
 </button>
 
+</section>
+
+<!-- PRIVATE VAULT AND WEBSITE ZIP BACKUPS -->
+
+<section id="p5-vault" class="p5-section" hidden>
+<h2>Private Website Vault & ZIP Backups</h2>
+<div class="p5-setting">
+  <h3>Website Backup ZIP Manager</h3>
+  <p>Only Super Admin can upload, download, and delete private website ZIP backups. Files are stored in a private Supabase Storage bucket.</p>
+  <label for="p5BackupZip">Select website ZIP file (maximum 100 MB)</label>
+  <input id="p5BackupZip" type="file" accept=".zip,application/zip,application/x-zip-compressed">
+  <button class="btn" id="p5BackupUpload" type="button">Upload Website ZIP</button>
+  <button class="btn secondary" id="p5BackupRefresh" type="button">Refresh ZIP List</button>
+  <p id="p5BackupStatus" class="p5-inline-status" aria-live="polite"></p>
+  <div id="p5BackupList" class="p5-backup-list" aria-live="polite"></div>
+</div>
+<div class="p5-setting">
+  <h3>Super Admin Private Website Vault</h3>
+  <p>Store private website/account references. Supabase Row Level Security restricts records to Super Admin. Password fields are not application-encrypted by this feature; use a dedicated password manager for highly sensitive credentials.</p>
+  <label for="p5VaultTitle">Website / Account name</label>
+  <input id="p5VaultTitle" maxlength="120" placeholder="Website / Account name">
+  <label for="p5VaultUrl">Website URL</label>
+  <input id="p5VaultUrl" type="url" placeholder="https://example.com">
+  <label for="p5VaultLogin">Login ID / Email</label>
+  <input id="p5VaultLogin" maxlength="254" placeholder="Login ID / Email">
+  <label for="p5VaultPassword">Password / Secret (optional)</label>
+  <input id="p5VaultPassword" type="password" autocomplete="off" placeholder="Password / Secret">
+  <label for="p5VaultNotes">Private notes</label>
+  <textarea id="p5VaultNotes" maxlength="5000" placeholder="Private notes"></textarea>
+  <button class="btn" id="p5VaultAdd" type="button">Save Private Record</button>
+  <button class="btn secondary" id="p5VaultRefresh" type="button">Refresh Vault</button>
+  <div id="p5VaultRecords" class="p5-vault-list" aria-live="polite"></div>
+</div>
 </section>
 
 <!-- SYSTEM -->
@@ -378,8 +422,8 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261203-nullfix2"></script>
+<script src="phase5-admin.js"></script>
 
-<script src="common-header.js?v=20261203-public-nav-white-logo1"></script>
+<script src="common-header.js"></script>
 </body>
 </html>
