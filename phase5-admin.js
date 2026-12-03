@@ -53,13 +53,23 @@ function escapeHTML(value) {
     .replaceAll("'", "&#039;");
 }
 
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = String(value ?? "");
+  else console.warn(`[Phase 5] Missing element: #${id}`);
+}
+
 function message(text) {
+  if (!statusBox) {
+    console.error("[Phase 5] #p5Status is missing:", text);
+    return;
+  }
   statusBox.hidden = false;
-  statusBox.textContent = text;
+  statusBox.textContent = String(text ?? "");
 }
 
 function hideMessage() {
-  statusBox.hidden = true;
+  if (statusBox) statusBox.hidden = true;
 }
 
 function formatDate(value) {
@@ -96,7 +106,7 @@ async function initialize() {
     if (sessionError) throw sessionError;
 
     if (!sessionData.session) {
-      appBox.hidden = true;
+      if (appBox) appBox.hidden = true;
       message("Please log in first. Return to the homepage and sign in.");
       return;
     }
@@ -111,15 +121,15 @@ async function initialize() {
     const isSuperAdmin = currentProfile?.role === "super_admin";
 
     if (!isSuperAdmin) {
-      appBox.hidden = true;
+      if (appBox) appBox.hidden = true;
       message("Access denied. Super Admin permission is required.");
       return;
     }
 
-    appBox.hidden = false;
+    if (appBox) appBox.hidden = false;
     hideMessage();
 
-    $("p5Year").textContent = new Date().getFullYear();
+    setText("p5Year", new Date().getFullYear());
 
     setupNavigation();
     setupEvents();
@@ -131,7 +141,7 @@ async function initialize() {
     await loadSettings();
 
   } catch (error) {
-    appBox.hidden = true;
+    if (appBox) appBox.hidden = true;
     message("Phase 5 error: " + error.message);
     console.error(error);
   }
@@ -211,13 +221,13 @@ async function loadOverview() {
 
     overview = data || {};
 
-    $("p5UsersCount").textContent = overview.users ?? 0;
-    $("p5PostsCount").textContent = overview.posts ?? 0;
-    $("p5PublishedCount").textContent = overview.published_posts ?? 0;
-    $("p5PendingCount").textContent = overview.pending_posts ?? 0;
-    $("p5CategoriesCount").textContent = overview.categories ?? 0;
-    $("p5CommentsCount").textContent = overview.comments ?? 0;
-    $("p5AdminsCount").textContent = overview.admins ?? 0;
+    setText("p5UsersCount", overview.users ?? 0);
+    setText("p5PostsCount", overview.posts ?? 0);
+    setText("p5PublishedCount", overview.published_posts ?? 0);
+    setText("p5PendingCount", overview.pending_posts ?? 0);
+    setText("p5CategoriesCount", overview.categories ?? 0);
+    setText("p5CommentsCount", overview.comments ?? 0);
+    setText("p5AdminsCount", overview.admins ?? 0);
 
   } catch (error) {
     message("Overview error: " + error.message);
@@ -823,7 +833,7 @@ async function checkSystem() {
 db.auth.onAuthStateChange((event, session) => {
 
   if (event === "SIGNED_OUT" || !session) {
-    appBox.hidden = true;
+    if (appBox) appBox.hidden = true;
     message("You are signed out. Please log in again.");
   }
 
