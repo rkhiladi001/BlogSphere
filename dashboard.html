@@ -1,65 +1,38 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard - RK BlogSphere</title>
-<meta name="description" content="RK BlogSphere account and author dashboard.">
+<meta name="description" content="Role-based RK BlogSphere dashboard for readers, contributors, authors, editors, admins and super admins.">
 <link rel="stylesheet" href="style.css">
-<style>
-.dashboard-page{
-max-width:1100px;
-margin:40px auto;
-padding:20px;
-}
-.dashboard-panel{
-padding:20px;
-border-radius:18px;
-}
-.dashboard-heading{
-margin-bottom:25px;
-}
-#rolePanel{margin:12px 0 24px;padding:22px;border-radius:20px;background:linear-gradient(135deg,#fdfbff,#f3f6ff);border:1px solid #e2daf7;box-shadow:0 12px 32px rgba(51,36,107,.09)}
-#rolePanel[hidden],#dashboardWelcome[hidden],#dashboardAuthStatus[hidden]{display:none!important}
-#dashboardAuthStatus{display:block;margin:16px 0;padding:16px 18px;border:1px solid #d9d2f3;border-radius:14px;background:#f7f4ff;color:#443276;font-weight:650;line-height:1.5}
-.rk-role-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:16px}
-.rk-role-eyebrow{font-size:11px;font-weight:900;letter-spacing:1.6px;color:#7a4bc3}
-.rk-role-panel-head h2{margin:5px 0;color:#34206b}.rk-role-panel-head p{margin:0;color:#675b7e}
-.rk-role-badge{padding:8px 13px;border-radius:30px;background:linear-gradient(120deg,#5d45c7,#c62c94);color:#fff;font-weight:800}
-.rk-role-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0}
-.rk-role-stat{display:grid;gap:5px;padding:14px;border-radius:13px;background:#fff;border:1px solid #ebe4f7}.rk-role-stat span{font-size:12px;color:#776b8d}.rk-role-stat strong{font-size:22px;color:#5535a5}
-.rk-role-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
-.rk-role-card{display:flex;flex-direction:column;gap:8px;padding:16px;border-radius:15px;border:1px solid #e7def7;background:linear-gradient(140deg,#fff,#f8f5ff);color:#33235f;text-decoration:none;min-height:145px;box-shadow:0 5px 16px rgba(46,31,94,.05);transition:transform .15s ease,box-shadow .15s ease}
-.rk-role-card:hover{transform:translateY(-3px);box-shadow:0 12px 24px rgba(62,42,132,.12)}.rk-role-card-icon{font-size:24px}.rk-role-card-title{font-weight:900;color:#4d2f9a}.rk-role-card-text{font-size:13px;line-height:1.5;color:#6c627d}.rk-role-card-open{margin-top:auto;font-size:12px;font-weight:900;color:#bc318e}
-@media(max-width:700px){.rk-role-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.rk-role-card-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.rk-role-card-grid{grid-template-columns:1fr}}
-
-.dashboard-page{max-width:1220px;margin:30px auto 58px;padding:clamp(14px,2.5vw,28px)}
-.dashboard-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;padding:24px 26px;margin-bottom:22px;border-radius:22px;background:linear-gradient(120deg,#21144e,#5432a3 58%,#a52a8e);color:#fff;box-shadow:0 15px 38px rgba(49,27,103,.18)}
-.dashboard-heading h1,.dashboard-heading span{color:#fff!important}.dashboard-heading h1{font-size:clamp(27px,4vw,38px);margin:0 0 6px}.dashboard-heading span{opacity:.88;font-weight:650}
-#dashboardContent{display:grid;gap:20px;padding:0;border:0;background:transparent;box-shadow:none}
-#rolePanel{margin:0!important;padding:clamp(18px,3vw,28px)!important;border-radius:22px!important}
-.dashboard-section{padding:22px;margin:0 0 18px;border:1px solid #e8e2f3;border-radius:19px;background:#fff;box-shadow:0 8px 25px rgba(42,29,83,.06)}
-.dashboard-section h2{margin-top:0;color:#35206c}
-#writerArea,#adminArea,#superAdminArea{display:grid;gap:16px}
-#writerArea[hidden],#adminArea[hidden],#superAdminArea[hidden]{display:none!important}
-.rk-role-card{min-height:160px!important}
-#dashboardAuthStatus{border-radius:14px}
-@media(max-width:600px){.dashboard-heading{padding:20px}.dashboard-section{padding:16px}}
-
-</style>
-  <link rel="stylesheet" href="common-header.css">
-  <link rel="stylesheet" href="common-footer.css">
-  <link rel="stylesheet" href="mode-control.css">
+<link rel="stylesheet" href="common-header.css">
+<link rel="stylesheet" href="ios-origin.css">
+<link rel="stylesheet" href="workspace-refresh.css">
+<link rel="stylesheet" href="mode-control.css">
 </head>
 <body>
+<header class="topbar">
+<a class="brand" href="index.html">
+<img src="rk-blogspheere-logo.png"
+alt="RK BlogSphere"
+class="rkb-logo-image rkb-header-logo">
+</a>
 
+<nav>
+<a href="index.html">Home</a>
+<a href="write.html">Write</a>
+<a href="dashboard.html">Dashboard</a>
+<a href="about.html">About</a>
+<a href="contact.html">Contact</a>
+</nav>
 
+<div class="legacy-auth-area"></div>
+</header>
 <main class="dashboard-page">
 
 <div class="sectionhead dashboard-heading">
-  <div><h1>Dashboard</h1><span>Personal workspace • Role-based controls</span></div>
+  <div><h1>Dashboard</h1><span>Personal workspace • Reader, Contributor, Author, Editor, Admin and Super Admin</span></div>
   <a href="index.html" style="color:#fff;font-weight:800;text-decoration:none">← Visit Website</a>
 </div>
 
@@ -74,6 +47,14 @@ margin-bottom:25px;
   </div>
 
   <section id="rolePanel" class="rk-role-panel" hidden aria-live="polite"></section>
+
+
+  <section id="reviewArea" class="dashboard-section" hidden aria-live="polite">
+    <span id="moderation" class="workspace-anchor" aria-hidden="true"></span>
+    <div class="workspace-section-head"><div><span class="workspace-eyebrow">EDITORIAL CONTROL</span><h2>Quick Moderation Queue</h2><p>Only Editor, Admin and Super Admin roles can review submitted articles.</p></div><a class="workspace-link" href="article-moderation.html">Open full moderation →</a></div>
+    <div class="moderation-toolbar"><label for="moderationFilter">Filter by status</label><select id="moderationFilter"><option value="pending">Pending Review</option><option value="revision_requested">Revision Requested</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="all">All moderation articles</option></select></div>
+    <div id="reviewQueue"><p>Loading moderation queue...</p></div>
+  </section>
 
   <div id="writerArea" hidden>
     <section id="write-section" class="dashboard-section">
@@ -109,7 +90,6 @@ margin-bottom:25px;
 </div>
 
 </main>
-
 <footer>
 <p>© <span id="year"></span> RK BlogSphere</p>
 </footer>
@@ -117,25 +97,14 @@ margin-bottom:25px;
 <div id="modal" class="modal" hidden>
 <div class="modalcard">
 <button id="closeModal" class="close">×</button>
-
-<div class="rkb-logo-frame">
-<img src="rk-blogspheere-logo.png"
-class="rkb-logo-image rkb-auth-logo"
-alt="RK BlogSphere">
-</div>
-
+<div class="rkb-logo-frame"><img src="rk-blogspheere-logo.png" class="rkb-logo-image rkb-auth-logo" alt="RK BlogSphere"></div>
 <div id="modalContent"></div>
 </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-
 <script src="common-header.js"></script>
 <script src="app.js"></script>
-
-
-<script src="common-footer.js"></script>
 <script src="mode-control.js"></script>
 </body>
 </html>

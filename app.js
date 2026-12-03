@@ -828,6 +828,28 @@
     }).join('');
   }
 
+  // Clean rich-text article HTML before showing a moderation preview.
+  function safeModerationHTML(html) {
+    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+    const allowed = new Set(['P','BR','B','STRONG','I','EM','U','H1','H2','H3','H4','UL','OL','LI','BLOCKQUOTE','A','IMG','DIV','SPAN','HR','TABLE','THEAD','TBODY','TR','TH','TD']);
+    const clean = node => Array.from(node.childNodes).forEach(child => {
+      if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
+      if (child.nodeType !== Node.ELEMENT_NODE) return;
+      if (!allowed.has(child.tagName)) { child.replaceWith(doc.createTextNode(child.textContent || '')); return; }
+      Array.from(child.attributes).forEach(attr => {
+        const name = attr.name.toLowerCase(), value = attr.value;
+        if (child.tagName === 'A' && name === 'href') {
+          if (!/^(https?:|mailto:)/i.test(value)) child.removeAttribute(attr.name);
+        } else if (child.tagName === 'IMG' && (name === 'src' || name === 'alt')) {
+          if (name === 'src' && !/^https?:\/\//i.test(value)) child.removeAttribute(attr.name);
+        } else { child.removeAttribute(attr.name); }
+      });
+      clean(child);
+    });
+    clean(doc.body);
+    return doc.body.innerHTML;
+  }
+
   // OPEN POST - internal review preview for editors/admins.
   // Public Home cards navigate separately to the same full reader as Articles.
   async function openPost(postId) {
@@ -846,7 +868,7 @@
           <span>${esc(categoryName(post.category_id))}</span>
           <h1>${esc(post.title)}</h1>
           <p>By ${esc(post.author_name || 'Author')} · ${formatDate(post.created_at)}</p>
-          <div class="post-content">${esc(post.content || '').replace(/\n/g, '<br>')}</div>
+          <div class="post-content">${safeModerationHTML(post.content || '')}</div>
           <hr>
           <h3>Comments</h3>
           <div id="commentsArea">Loading comments...</div>
@@ -1684,7 +1706,7 @@
         ? [['My Articles', counts.total], ['Pending Review', state.moderationPosts.length], ['Published Articles', state.posts.filter(p => p.status === 'published').length], ['Categories', state.categories.length]]
         : ['contributor','author'].includes(role)
           ? [['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published]]
-          : [['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Notifications', 'Open']];
+          : [['Published Articles', state.posts.length], ['Saved Articles', 'Open'], ['My Comments', 'Open'], ['Notifications', 'Open']];
 
     host.hidden = false;
     host.innerHTML = `
@@ -1711,7 +1733,8 @@
       let query = state.db.from('posts')
         .select('id,title,excerpt,author_name,status,created_at,category_id,moderation_note')
         .order('created_at', { ascending: true });
-      if (filter === 'all') query = query.in('status', ['pending','revision_requested','published','rejected']);
+      if (filter === 'all') query = query.in('status', ['pending','pending_review','revision_requested','published','rejected']);
+      else if (filter === 'pending') query = query.in('status', ['pending','pending_review']);
       else query = query.eq('status', filter);
       const { data, error } = await query;
       if (error) throw error;
@@ -1731,7 +1754,7 @@
       return;
     }
     host.innerHTML = state.moderationPosts.map(post => {
-      const pending = ['pending','revision_requested'].includes(String(post.status || '').toLowerCase());
+      const pending = ['pending','pending_review','revision_requested'].includes(String(post.status || '').toLowerCase());
       return `<article class="rk-review-card">
         <div class="rk-review-content"><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p>
           <small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · <strong>${esc(post.status || 'unknown')}</strong></small>
@@ -1759,7 +1782,7 @@
       const { error } = await state.db.from('posts')
         .update({ status: nextStatus, moderation_note: note || null, moderated_by: state.session.user.id, moderated_at: new Date().toISOString() })
         .eq('id', postId)
-        .in('status', ['pending','revision_requested']);
+        .in('status', ['pending','pending_review','revision_requested']);
       if (error) throw error;
       alert(nextStatus === 'published' ? 'Article approved and published.' : nextStatus === 'rejected' ? 'Article rejected and reason saved.' : 'Changes requested. The author can revise and resubmit.');
       await Promise.all([loadModerationQueue(), loadPosts(), loadUserPosts()]);

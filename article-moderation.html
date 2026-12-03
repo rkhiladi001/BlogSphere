@@ -1,87 +1,65 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Review and moderate submitted articles on RK BlogSphere.">
-  <title>Article Moderation | RK BlogSphere</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="common-header.css">
-  <style>
-    .moderation-page{max-width:1100px;margin:38px auto;padding:20px;min-height:55vh}
-    .moderation-heading{margin-bottom:22px}
-    .moderation-heading h1{margin:0 0 8px}
-    .moderation-heading p{margin:0;color:#667085}
-    #moderationAuthStatus{display:block;margin:16px 0;padding:16px 18px;border:1px solid #d9d2f3;border-radius:14px;background:#f7f4ff;color:#443276;font-weight:650;line-height:1.5}
-    #moderationAuthStatus[hidden],#reviewArea[hidden]{display:none!important}
-    #reviewArea{display:block;background:#fff;border:1px solid #e9d5ff;border-radius:20px;padding:24px;box-shadow:0 8px 24px rgba(39,39,90,.08)}
-    .rk-review-card{display:flex;justify-content:space-between;gap:18px;align-items:flex-start;padding:18px;margin:14px 0;border:1px solid #e7def7;border-radius:16px;background:linear-gradient(135deg,#fff,#f8f5ff)}
-    .rk-review-card h3{margin:0 0 8px;color:#34206b}.rk-review-card p{margin:0 0 8px;color:#586174;line-height:1.5}.rk-review-card small{color:#788095}
-    .rk-review-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;min-width:210px}
-    .rk-review-actions button{border:0;border-radius:10px;padding:10px 13px;background:#ede9fe;color:#4c1d95;font-weight:700;cursor:pointer}
-    .rk-review-actions .rk-review-approve{background:#dcfce7;color:#166534}
-    .rk-review-actions .rk-review-reject{background:#fee2e2;color:#991b1b}
-    .rk-panel-empty{padding:24px;border:1px dashed #c4b5fd;border-radius:15px;text-align:center;background:#faf8ff;color:#4c3a75}
-    .rk-panel-empty p{margin-bottom:0;color:#6b6680}
-    .rk-panel-error{padding:16px;border:1px solid #fecaca;border-radius:12px;background:#fff1f2;color:#991b1b}
-    .moderation-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0;padding:15px;border:1px solid #e8def9;border-radius:15px;background:#faf8ff}
-    .moderation-toolbar label{font-weight:800;color:#49317c}.moderation-toolbar select{min-width:190px;padding:10px 12px;border:1px solid #cfc4e7;border-radius:10px;background:#fff;font:inherit}
-    .moderation-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
-    .moderation-summary div{padding:15px;border-radius:14px;background:linear-gradient(135deg,#f7f3ff,#eef3ff);border:1px solid #e7ddfa}
-    .moderation-summary strong{display:block;font-size:21px;color:#5535a5}.moderation-summary span{font-size:12px;color:#685f7a}
-    .rk-moderation-note{padding:10px 12px;border-left:3px solid #8b5cf6;background:#f5f3ff;border-radius:8px;color:#4b3b69!important}
-    .rk-review-content{flex:1;min-width:0}.rk-review-actions button{white-space:nowrap}
-    @media(max-width:650px){.moderation-summary{grid-template-columns:1fr}.moderation-toolbar select{width:100%}}
-    @media(max-width:650px){.rk-review-card{display:block}.rk-review-actions{justify-content:flex-start;min-width:0;margin-top:14px}}
-  </style>
-  <link rel="stylesheet" href="common-footer.css">
-  <link rel="stylesheet" href="mode-control.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Role-restricted editorial moderation workspace for RK BlogSphere.">
+<title>Article Moderation | RK BlogSphere</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="common-header.css">
+<link rel="stylesheet" href="ios-origin.css">
+<link rel="stylesheet" href="workspace-refresh.css">
+<link rel="stylesheet" href="mode-control.css">
 </head>
 <body>
-  <main class="moderation-page">
-    <header class="moderation-heading">
-      <div class="sectionhead"><h1>Article Moderation</h1><span>Editorial Review Workspace</span></div>
-      <p>Review submitted articles, preview content, and approve or reject submissions.</p>
-    </header>
+<header class="topbar">
+<a class="brand" href="index.html">
+<img src="rk-blogspheere-logo.png"
+alt="RK BlogSphere"
+class="rkb-logo-image rkb-header-logo">
+</a>
 
-    <div id="moderationAuthStatus" role="status">Loading Article Moderation and checking your saved account session. If this message remains, refresh the page and confirm app.js is deployed in the site root.</div>
+<nav>
+<a href="index.html">Home</a>
+<a href="write.html">Write</a>
+<a href="dashboard.html">Dashboard</a>
+<a href="about.html">About</a>
+<a href="contact.html">Contact</a>
+</nav>
 
-    <section id="reviewArea" hidden aria-live="polite">
-      <div class="moderation-summary" aria-label="Moderation workflow">
-        <div><strong>01</strong><span>Review submitted articles</span></div>
-        <div><strong>02</strong><span>Preview full article content</span></div>
-        <div><strong>03</strong><span>Approve, request changes or reject</span></div>
-      </div>
-      <div class="moderation-toolbar">
-        <label for="moderationFilter">Article status</label>
-        <select id="moderationFilter">
-          <option value="pending">Pending Review</option>
-          <option value="revision_requested">Revision Requested</option>
-          <option value="published">Published</option>
-          <option value="rejected">Rejected</option>
-          <option value="all">All Moderation Articles</option>
-        </select>
-      </div>
-      <div id="reviewQueue"><p>Loading article queue...</p></div>
-    </section>
-  </main>
-
-  <footer><p>© <span id="year"></span> RK BlogSphere</p></footer>
-
-  <div id="modal" class="modal" hidden>
-    <div class="modalcard">
-      <button id="closeModal" class="close" type="button" aria-label="Close">×</button>
-      <div class="rkb-logo-frame"><img src="rk-blogspheere-logo.png" class="rkb-logo-image rkb-auth-logo" alt="RK BlogSphere"></div>
-      <div id="modalContent"></div>
+<div class="legacy-auth-area"></div>
+</header>
+<main class="moderation-page">
+  <section class="workspace-hero moderation-hero">
+    <div><span class="workspace-eyebrow">EDITORIAL WORKSPACE</span><h1>Article Moderation</h1><p>Review submitted articles, read the full content and make publishing decisions according to your role.</p></div>
+    <a class="workspace-link workspace-hero-link" href="dashboard.html">← Back to Dashboard</a>
+  </section>
+  <div id="moderationAuthStatus" class="workspace-notice" role="status" aria-live="polite">Checking your login and moderation permissions…</div>
+  <section id="reviewArea" class="workspace-panel" hidden aria-live="polite">
+    <div class="workspace-kpi-grid">
+      <article class="workspace-kpi"><span>Review process</span><strong>01</strong><small>Open submitted article</small></article>
+      <article class="workspace-kpi"><span>Editorial decision</span><strong>02</strong><small>Approve, request changes or reject</small></article>
+      <article class="workspace-kpi"><span>Access</span><strong>03</strong><small>Editor · Admin · Super Admin</small></article>
     </div>
-  </div>
+    <div class="workspace-toolbar"><div><h2>Article Review Queue</h2><p>Choose a status to inspect previously reviewed and pending submissions.</p></div><label for="moderationFilter">Status<select id="moderationFilter"><option value="pending">Pending Review</option><option value="revision_requested">Revision Requested</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="all">All moderation articles</option></select></label></div>
+    <div id="reviewQueue"><p>Loading articles…</p></div>
+  </section>
+</main>
+<footer>
+<p>© <span id="year"></span> RK BlogSphere</p>
+</footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="common-header.js"></script>
-  <script src="app.js"></script>
-
-<script src="common-footer.js"></script>
+<div id="modal" class="modal" hidden>
+<div class="modalcard">
+<button id="closeModal" class="close">×</button>
+<div class="rkb-logo-frame"><img src="rk-blogspheere-logo.png" class="rkb-logo-image rkb-auth-logo" alt="RK BlogSphere"></div>
+<div id="modalContent"></div>
+</div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="common-header.js"></script>
+<script src="app.js"></script>
 <script src="mode-control.js"></script>
 </body>
 </html>
