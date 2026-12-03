@@ -24,8 +24,8 @@
     ["Article Moderation", "article-moderation.html", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
-    ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]],
+    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],
     ["Contact", "contact.html", ["*"]],
     ["FAQ", "faq.html", ["*"]]
@@ -36,8 +36,8 @@
     "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "article-moderation.html": ["editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
-    "my-account.html": ["user", "author", "editor", "admin", "super_admin"],
+    "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
   };
@@ -65,6 +65,34 @@
       console.warn("RK BlogSphere shared Supabase client:", error);
       return null;
     }
+  }
+
+  async function authenticateByIdentifier(db, action, identifier, password = "") {
+    const value = String(identifier || "").trim();
+    if (!value) throw new Error("Enter your User ID or email address.");
+    if (value.includes("@")) {
+      if (action === "reset") {
+        const { error } = await db.auth.resetPasswordForEmail(value, { redirectTo: `${location.origin}/reset-password.html` });
+        if (error) throw error;
+        return { resetSent: true };
+      }
+      const result = await db.auth.signInWithPassword({ email: value, password });
+      if (result.error) throw result.error;
+      return result.data;
+    }
+    const cfg = window.BLOGSPHERE_CONFIG || {};
+    if (!cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) throw new Error("Supabase configuration is missing.");
+    const response = await fetch(`${cfg.SUPABASE_URL.replace(/\/$/, "")}/functions/v1/rk-username-auth`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "apikey": cfg.SUPABASE_ANON_KEY, "Authorization": `Bearer ${cfg.SUPABASE_ANON_KEY}` },
+      body: JSON.stringify({ action, identifier: value, password, redirectTo: `${location.origin}/reset-password.html` })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.error) throw new Error(payload.error || "User ID authentication is unavailable. Deploy the rk-username-auth Supabase Function included in this update.");
+    if (action === "reset") return { resetSent: true };
+    const sessionResult = await db.auth.setSession({ access_token: payload.session?.access_token, refresh_token: payload.session?.refresh_token });
+    if (sessionResult.error) throw sessionResult.error;
+    return sessionResult.data;
   }
 
   function normalizeRole(role) {
@@ -247,18 +275,25 @@
         event.preventDefault();
         const submit = form.querySelector("[type=submit]");
         const message = overlay.querySelector(".rkb-auth-message");
-        const email = form.querySelector('[name="email"]')?.value.trim();
+        const mode = form.dataset.mode || "login";
+        const signingUp = mode === "signup";
+        const resetting = mode === "reset";
+        const identifier = form.querySelector('[name="identifier"]')?.value.trim() || form.querySelector('[name="email"]')?.value.trim() || "";
         const password = form.querySelector('[name="password"]')?.value || "";
         const fullName = form.querySelector('[name="fullName"]')?.value.trim() || "";
-        const signingUp = form.dataset.mode === "signup";
-        if (message) message.textContent = "";
+        if (message) { message.textContent = ""; message.style.color = "#b91c1c"; }
         if (submit) { submit.disabled = true; submit.textContent = "Please wait…"; }
         try {
           const db = getClient();
           if (!db?.auth) throw new Error("Sign-in service is not available. Please check your internet connection and Supabase configuration.");
           const result = signingUp
-            ? await db.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
-            : await db.auth.signInWithPassword({ email, password });
+            ? await db.auth.signUp({ email: identifier, password, options: { data: { full_name: fullName } } })
+            : await authenticateByIdentifier(db, resetting ? "reset" : "login", identifier, password);
+          if (resetting) {
+            if (message) { message.style.color = "#047857"; message.textContent = "If the account details match, a password reset link has been sent to the registered email."; }
+            if (submit) { submit.disabled = false; submit.textContent = "Send Reset Link"; }
+            return;
+          }
           if (result.error) throw result.error;
           if (signingUp && !result.data?.session) {
             if (message) {
@@ -276,7 +311,7 @@
           console.error("RK BlogSphere header authentication:", error);
           if (message) { message.style.color = "#b91c1c"; message.textContent = error?.message || "Authentication failed. Please try again."; }
         } finally {
-          if (submit && document.contains(submit)) { submit.disabled = false; submit.textContent = signingUp ? "Create Account" : "Sign In"; }
+          if (submit && document.contains(submit)) { submit.disabled = false; submit.textContent = signingUp ? "Create Account" : resetting ? "Send Reset Link" : "Sign In"; }
         }
       });
     }
@@ -287,26 +322,29 @@
     const overlay = document.getElementById("rkbHeaderAuthOverlay");
     if (!overlay) return;
     const signup = mode === "signup";
+    const resetting = mode === "reset";
+    const title = signup ? "Create your account" : resetting ? "Reset your password" : "Welcome back";
+    const intro = signup ? "Join RK BlogSphere and start reading and sharing." : resetting ? "Enter your User ID or registered email to receive a reset link." : "Sign in to continue to RK BlogSphere.";
     overlay.innerHTML = `
       <section class="rkb-auth-card" role="dialog" aria-modal="true" aria-labelledby="rkbHeaderAuthTitle">
         <button class="rkb-auth-close" type="button" data-rkb-auth-close aria-label="Close">×</button>
-        <h2 id="rkbHeaderAuthTitle">${signup ? "Create your account" : "Welcome back"}</h2>
-        <p class="rkb-auth-sub">${signup ? "Join RK BlogSphere and start reading and sharing." : "Sign in to continue to RK BlogSphere."}</p>
-        <form id="rkbHeaderAuthForm" data-mode="${signup ? "signup" : "login"}">
+        <h2 id="rkbHeaderAuthTitle">${title}</h2>
+        <p class="rkb-auth-sub">${intro}</p>
+        <form id="rkbHeaderAuthForm" data-mode="${mode}">
           ${signup ? '<label for="rkbHeaderFullName">Full Name</label><input id="rkbHeaderFullName" name="fullName" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Enter your full name">' : ""}
-          <label for="rkbHeaderEmail">Email Address</label>
-          <input id="rkbHeaderEmail" name="email" type="email" autocomplete="email" required placeholder="Enter your email">
-          <label for="rkbHeaderPassword">Password</label>
-          <input id="rkbHeaderPassword" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="6" required placeholder="Enter your password">
+          <label for="rkbHeaderIdentifier">${signup ? "Email Address" : "User ID or Email"}</label>
+          <input id="rkbHeaderIdentifier" name="${signup ? "email" : "identifier"}" type="${signup ? "email" : "text"}" autocomplete="${signup ? "email" : "username"}" required placeholder="${signup ? "Enter your email" : "Enter your User ID or email"}">
+          ${resetting ? "" : `<label for="rkbHeaderPassword">Password</label><input id="rkbHeaderPassword" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="6" required placeholder="Enter your password">`}
           <p class="rkb-auth-message" aria-live="polite"></p>
-          <button class="rkb-auth-submit" type="submit">${signup ? "Create Account" : "Sign In"}</button>
+          <button class="rkb-auth-submit" type="submit">${signup ? "Create Account" : resetting ? "Send Reset Link" : "Sign In"}</button>
+          ${!signup && !resetting ? '<p class="rkb-auth-switch"><button type="button" data-rkb-auth-switch="reset">Forgot Password?</button></p>' : ""}
         </form>
-        <p class="rkb-auth-switch">${signup ? "Already have an account?" : "New to RK BlogSphere?"}
-          <button type="button" data-rkb-auth-switch="${signup ? "login" : "signup"}">${signup ? "Sign In" : "Sign Up"}</button>
+        <p class="rkb-auth-switch">${signup ? "Already have an account?" : resetting ? "Remember your password?" : "New to RK BlogSphere?"}
+          <button type="button" data-rkb-auth-switch="${signup ? "login" : "login"}">${signup || resetting ? "Sign In" : "Sign Up"}</button>
         </p>
       </section>`;
     overlay.hidden = false;
-    overlay.querySelector(signup ? "#rkbHeaderFullName" : "#rkbHeaderEmail")?.focus();
+    overlay.querySelector(signup ? "#rkbHeaderFullName" : "#rkbHeaderIdentifier")?.focus();
   }
 
   function setupAuthActions() {
@@ -363,7 +401,11 @@
 
     let links = raw;
     if (typeof links === "string") {
-      try { links = JSON.parse(links || "[]"); } catch { links = []; }
+      try { links = JSON.parse(links || "[]"); }
+      catch { links = /^https?:\/\//i.test(links.trim()) ? [{ title: "Website Link", url: links.trim() }] : []; }
+    }
+    if (links && !Array.isArray(links) && typeof links === "object") {
+      links = links.url ? [{ title: links.title || "Website Link", url: links.url }] : Object.entries(links).map(([title, url]) => ({ title, url }));
     }
     if (!Array.isArray(links) || !links.length) return;
 
@@ -385,9 +427,13 @@
     });
 
     if (section.querySelector("a")) {
-      const footer = document.querySelector("footer");
-      if (footer) footer.appendChild(section);
-      else document.body.appendChild(section);
+      const footerHost = document.getElementById("rkFooterPublicLinks");
+      if (footerHost) footerHost.replaceChildren(section);
+      else {
+        const footer = document.querySelector("footer");
+        if (footer) footer.appendChild(section);
+        else document.body.appendChild(section);
+      }
     }
   }
 

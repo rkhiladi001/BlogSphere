@@ -24,8 +24,18 @@
     .rk-panel-empty{padding:24px;border:1px dashed #c4b5fd;border-radius:15px;text-align:center;background:#faf8ff;color:#4c3a75}
     .rk-panel-empty p{margin-bottom:0;color:#6b6680}
     .rk-panel-error{padding:16px;border:1px solid #fecaca;border-radius:12px;background:#fff1f2;color:#991b1b}
+    .moderation-toolbar{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin:18px 0;padding:15px;border:1px solid #e8def9;border-radius:15px;background:#faf8ff}
+    .moderation-toolbar label{font-weight:800;color:#49317c}.moderation-toolbar select{min-width:190px;padding:10px 12px;border:1px solid #cfc4e7;border-radius:10px;background:#fff;font:inherit}
+    .moderation-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+    .moderation-summary div{padding:15px;border-radius:14px;background:linear-gradient(135deg,#f7f3ff,#eef3ff);border:1px solid #e7ddfa}
+    .moderation-summary strong{display:block;font-size:21px;color:#5535a5}.moderation-summary span{font-size:12px;color:#685f7a}
+    .rk-moderation-note{padding:10px 12px;border-left:3px solid #8b5cf6;background:#f5f3ff;border-radius:8px;color:#4b3b69!important}
+    .rk-review-content{flex:1;min-width:0}.rk-review-actions button{white-space:nowrap}
+    @media(max-width:650px){.moderation-summary{grid-template-columns:1fr}.moderation-toolbar select{width:100%}}
     @media(max-width:650px){.rk-review-card{display:block}.rk-review-actions{justify-content:flex-start;min-width:0;margin-top:14px}}
   </style>
+  <link rel="stylesheet" href="common-footer.css">
+  <link rel="stylesheet" href="mode-control.css">
 </head>
 <body>
   <main class="moderation-page">
@@ -37,9 +47,22 @@
     <div id="moderationAuthStatus" role="status">Loading Article Moderation and checking your saved account session. If this message remains, refresh the page and confirm app.js is deployed in the site root.</div>
 
     <section id="reviewArea" hidden aria-live="polite">
-      <h2>Pending Article Queue</h2>
-      <p>Only Editor, Admin and Super Admin accounts can access this workspace.</p>
-      <div id="reviewQueue"><p>Loading pending articles...</p></div>
+      <div class="moderation-summary" aria-label="Moderation workflow">
+        <div><strong>01</strong><span>Review submitted articles</span></div>
+        <div><strong>02</strong><span>Preview full article content</span></div>
+        <div><strong>03</strong><span>Approve, request changes or reject</span></div>
+      </div>
+      <div class="moderation-toolbar">
+        <label for="moderationFilter">Article status</label>
+        <select id="moderationFilter">
+          <option value="pending">Pending Review</option>
+          <option value="revision_requested">Revision Requested</option>
+          <option value="published">Published</option>
+          <option value="rejected">Rejected</option>
+          <option value="all">All Moderation Articles</option>
+        </select>
+      </div>
+      <div id="reviewQueue"><p>Loading article queue...</p></div>
     </section>
   </main>
 
@@ -57,5 +80,8 @@
   <script src="config.js"></script>
   <script src="common-header.js"></script>
   <script src="app.js"></script>
+
+<script src="common-footer.js"></script>
+<script src="mode-control.js"></script>
 </body>
 </html>

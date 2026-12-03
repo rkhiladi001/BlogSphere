@@ -1,0 +1,28 @@
+/* RK BlogSphere - Light / Dark / System display mode */
+#rkModeControl{position:fixed;right:18px;bottom:84px;z-index:99990;font-family:inherit}
+#rkModeToggle{width:48px;height:48px;border:2px solid #fff;border-radius:50%;background:linear-gradient(135deg,#3020a0,#8b35d1);color:#fff;font-size:22px;cursor:pointer;box-shadow:0 5px 18px #0004;display:grid;place-items:center}
+#rkModePanel{position:absolute;right:0;bottom:58px;width:190px;padding:10px;border:1px solid #d8d2ef;border-radius:15px;background:#fff;color:#1f2937;box-shadow:0 15px 40px #1113}
+#rkModePanel[hidden]{display:none!important}
+#rkModePanel strong{display:block;padding:5px 8px 8px;font-size:13px}
+#rkModePanel button{display:flex;width:100%;align-items:center;gap:9px;padding:10px 9px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+#rkModePanel button[aria-pressed="true"]{background:#ede9fe;color:#4c1d95;font-weight:800}
+#rkModePanel button:hover{background:#f3f4f6}
+html[data-rk-mode="dark"] body{background:#0b1220!important;color:#e5e7eb!important}
+html[data-rk-mode="dark"] body :is(main,.page-container,.dashboard-panel,.dashboard-section,.content-card,.article-card,.post-card,.rk-role-panel,#rolePanel,#reviewArea,.rk-review-card,.rk-panel-empty,.modalcard,.modal-card,.auth-modal,.panel,.card,.stat-card,.account-panel,.reader-shell,.p4-card,.p5-card,.p6-card){background-color:#121d30!important;color:#e5e7eb!important;border-color:#334155!important}
+html[data-rk-mode="dark"] body :is(h1,h2,h3,h4,h5,strong,label,.rk-role-card-title,.rk-role-stat strong){color:#f8fafc!important}
+html[data-rk-mode="dark"] body :is(p,small,span,li,td,th,.muted,.rk-role-card-text,.rk-role-stat span){color:inherit}
+html[data-rk-mode="dark"] body :is(input,textarea,select){background:#0b1729!important;color:#f8fafc!important;border-color:#475569!important}
+html[data-rk-mode="dark"] body :is(input,textarea,select)::placeholder{color:#94a3b8!important}
+html[data-rk-mode="dark"] body :is(a:not(.rk-nav-link):not(.rk-footer-links a)){color:#c4b5fd}
+html[data-rk-mode="dark"] body .rk-role-card{background:linear-gradient(140deg,#17243a,#1d2940)!important}
+html[data-rk-mode="dark"] #rkModePanel{background:#111c2e;color:#e5e7eb;border-color:#334155}
+html[data-rk-mode="dark"] #rkModePanel button:hover{background:#26344b}
+html[data-rk-mode="dark"] #rkModePanel button[aria-pressed="true"]{background:#3b2c66;color:#ddd6fe}
+html[data-rk-mode="dark"] .rk-shared-footer{background:linear-gradient(125deg,#090f20,#241747 55%,#3b176c)!important}
+@media(max-width:480px){#rkModeControl{right:13px;bottom:78px}#rkModeToggle{width:45px;height:45px}}
+/* Light preference explicitly resets dark inline colors from older theme settings. */
+html[data-rk-mode="light"] body{background:#f7f8fc!important;color:#172033!important}
+html[data-rk-mode="light"] body :is(.dashboard-panel,.dashboard-section,.content-card,.article-card,.post-card,.rk-role-panel,#rolePanel,#reviewArea,.rk-review-card,.rk-panel-empty,.modalcard,.modal-card,.auth-modal,.panel,.card,.stat-card,.account-panel,.reader-shell,.p4-card,.p5-card,.p6-card,.rk-role-stat){background-color:#fff!important;color:#172033!important;border-color:#e5e7eb!important}
+html[data-rk-mode="light"] body :is(h1,h2,h3,h4,h5,strong,label,.rk-role-card-title,.rk-role-stat strong){color:#26345a}
+html[data-rk-mode="light"] body :is(input,textarea,select){background:#fff!important;color:#172033!important;border-color:#cbd5e1!important}
+html[data-rk-mode="light"] #rkModePanel{background:#fff;color:#1f2937}

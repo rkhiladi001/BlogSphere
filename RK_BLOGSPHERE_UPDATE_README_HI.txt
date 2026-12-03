@@ -1,23 +1,67 @@
-RK BLOGSPHERE - MULTIMEDIA GALLERY + BLOG STYLES + SOURCE ZIP BACKUP
+RK BLOGSPHERE — DASHBOARD / MODERATION / SIGN-IN / FOOTER / MODE UPDATE
+=====================================================================
 
-IS UPDATE MEIN
-1. Header logo ko contain sizing ke saath responsive kiya gaya hai.
-2. Gallery ab Super Admin-only hai. Images, videos, audio aur PDF upload/view/download/delete ho sakte hain. Multiple file upload supported hai.
-3. Article editor mein H1-H4, font family/size, text/highlight colors, bold/italic/underline, alignment, lists, indent/outdent, clear style, quote, links, images with caption, tables aur divider tools add kiye gaye hain.
-4. Super Admin > System Status > Website Source Code Backup se ZIP upload/list/download/delete kar sakte hain. Har upload alag timestamped version ke roop mein store hota hai.
+यह ZIP केवल बदली हुई और नई files रखती है। इसे अपनी पूरी वेबसाइट ZIP की जगह नहीं,
+बल्कि मौजूदा project folder के ऊपर merge/replace करना है।
 
-DEPLOYMENT STEPS
-1. ZIP extract karein. Andar rkbs_work folder ke files ko website ke Netlify publish root mein upload/replace karein. Existing project ka backup pehle rakhein.
-2. Supabase Dashboard > SQL Editor kholein.
-3. RK_BlogSphere_Multimedia_Gallery_And_Backup_Setup.sql ka poora code run karein.
-4. SQL success ke baad website redeploy/refresh karein. Super Admin account se login karke Gallery aur Super Admin panel test karein.
-5. Article editor mein ek draft test karein; preview aur save dono verify karein.
+1) NETLIFY FILES
+----------------
+ZIP extract करें। ZIP के अंदर की files को अपने Netlify site के मौजूदा project
+folder में उसी relative path पर copy/replace करें। केवल changed files replace होंगी;
+बाकी website files को delete न करें। फिर पूरी project folder को Netlify पर deploy करें।
 
-SECURITY NOTES
-- Gallery metadata aur Storage bucket RLS policies Super Admin-only set karte hain. Existing custom RLS policies agar alag naam se permissive hain to Supabase Table Editor > Policies aur Storage Policies mein unhe audit karein.
-- Source ZIP upload karne se pehle .env, service_role key, passwords, private vault exports, user data aur local secrets hata dein. Browser upload ZIP ke andar ke secrets ko scan nahi karta.
-- Database backup source-code ZIP se alag hai. Database export Supabase ke backup/export tools se alag banayein.
-- Browser editor formatting ke liye contenteditable/execCommand use karta hai; browser ke hisaab se kuch toolbar behavior thoda alag ho sakta hai.
+2) SUPABASE SQL
+---------------
+Supabase Dashboard → SQL Editor → New Query खोलें।
+RK_BlogSphere_Dashboard_Moderation_Setup.sql की पूरी SQL एक बार Run करें।
+यह posts table में moderation_note, moderated_by और moderated_at columns जोड़ती है;
+मौजूदा articles/posts delete नहीं करती।
 
-FILES CHANGED
-app.js, common-header.js, common-header.css, gallery.html, gallery.js, phase2-write.html, phase2.js, phase2.css, phase5-admin.html, phase5-admin.js, PHASE6_SOURCE_BACKUP_SETUP.sql
+3) USER ID SIGN-IN (महत्वपूर्ण)
+-------------------------------
+Email से Sign In सामान्य Supabase Auth से चलता है। Username/User ID से Sign In और
+Username से Password Reset चालू करने के लिए Supabase Edge Function deploy करना जरूरी है:
+
+- Supabase Dashboard → Edge Functions → Deploy a new function
+- Function name: rk-username-auth
+- ZIP में supabase/functions/rk-username-auth/index.ts के अंदर का पूरा code डालें
+- Function deploy करें।
+
+यह function SUPABASE_URL, SUPABASE_ANON_KEY और SUPABASE_SERVICE_ROLE_KEY नाम के
+Supabase function secrets पढ़ता है। Supabase के built-in project secrets मौजूद हों तो
+उन्हें हटाएं/बदलें नहीं। SERVICE_ROLE_KEY कभी Netlify config.js या browser JavaScript
+में न डालें। Function केवल server side पर इसका उपयोग करती है।
+
+यदि Edge Function deploy नहीं है, तो Email login और Email password reset चलते रहेंगे;
+Username/User ID login के समय स्पष्ट setup error दिखेगा।
+
+4) PASSWORD RESET
+------------------
+Supabase → Authentication → URL Configuration में Site URL
+https://rkblogsphere.netlify.app रखें। Redirect URLs में यह URL allow करें:
+https://rkblogsphere.netlify.app/reset-password.html
+
+Email templates में Password Recovery template enabled होना चाहिए। Reset email link
+खोलने पर reset-password.html पर नया password set होगा।
+
+5) ROLE / RLS SECURITY
+----------------------
+Dashboard और Article Moderation की frontend visibility role-based है। Supabase RLS
+ही अंतिम security boundary है। Editor/Admin/Super Admin के पास posts UPDATE permission
+होनी चाहिए। अगर moderation update पर RLS error आए तो पूरा error message साझा करें;
+बिना आपकी policies देखे कोई broad public UPDATE policy न बनाएं।
+
+6) नया क्या है
+--------------
+- सभी HTML pages और role panels में एक जैसा responsive footer
+- हर page पर Light / Dark / System Default mode selector
+- Sign In में Email या Username/User ID
+- Forgot Password और Set New Password page
+- Role-based Dashboard cards और role-specific statistics
+- Article Moderation filters: Pending, Revision Requested, Published, Rejected, All
+- Preview, Approve & Publish, Request Changes, Reject तथा moderation notes
+- Public Links setting में plain https:// URL को JSON समझकर parse करने की समस्या का fix
+
+जाँच: JavaScript files Node syntax check पास की गई हैं। Live Netlify deployment,
+Supabase SQL execution, Edge Function deployment और वास्तविक account/RLS test
+इस package बनाने के दौरान नहीं किए गए हैं।

@@ -12,13 +12,15 @@
 <meta name="theme-color" content="#172554">
 
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase4-account.css?v=20261203-idcard">
+<link rel="stylesheet" href="phase4-account.css">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 
-<link rel="stylesheet" href="common-header.css?v=20261203-rkbs-fix3">
+<link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="ios-origin.css">
+  <link rel="stylesheet" href="common-footer.css">
+  <link rel="stylesheet" href="mode-control.css">
 </head>
 
 <body>
@@ -135,49 +137,6 @@ aria-live="polite">
 
 </section>
 
-<!-- CHANGE ACCOUNT PASSWORD -->
-<section class="p4-card p4-password-card">
-  <h2>Change Password</h2>
-  <p class="p4-password-help">Verify your current password, then choose a new password for this account.</p>
-  <form id="p4-password-form" autocomplete="off">
-    <label for="p4-current-password">Current Password</label>
-    <input id="p4-current-password" type="password" autocomplete="current-password" required minlength="6">
-
-    <label for="p4-new-password">New Password</label>
-    <input id="p4-new-password" type="password" autocomplete="new-password" required minlength="6">
-
-    <label for="p4-confirm-password">Confirm New Password</label>
-    <input id="p4-confirm-password" type="password" autocomplete="new-password" required minlength="6">
-
-    <button id="p4-change-password-button" type="submit">Update Password</button>
-    <p id="p4-password-message" class="p4-password-message" role="status" aria-live="polite"></p>
-  </form>
-  <p class="p4-password-help">Forgot your current password? <a href="auth.html?mode=login">Use Forgot Password on the Sign In page.</a></p>
-</section>
-
-<!-- AUTOMATIC MEMBER ID CARD -->
-<section class="p4-card p4-idcard-section" aria-labelledby="p4-idcard-title">
-  <div class="p4-section-heading">
-    <div>
-      <h2 id="p4-idcard-title">My RK BlogSphere ID Card</h2>
-      <p class="p4-idcard-help">Your personal member card is generated automatically using your profile and the current website name and logo.</p>
-    </div>
-    <span class="p4-idcard-status" id="p4-idcard-status" role="status" aria-live="polite">Generating your ID card…</span>
-  </div>
-
-  <div class="p4-idcard-preview-wrap">
-    <canvas id="p4-idcard-canvas" width="1200" height="720" role="img" aria-label="Your colourful RK BlogSphere member ID card"></canvas>
-  </div>
-
-  <div class="p4-idcard-actions">
-    <button id="p4-idcard-jpeg" type="button">Download JPEG</button>
-    <button id="p4-idcard-pdf" type="button">Download PDF</button>
-    <button id="p4-idcard-share-jpeg" type="button">Share JPEG</button>
-    <button id="p4-idcard-share-pdf" type="button">Share PDF</button>
-  </div>
-  <p class="p4-idcard-help">The shareable card does not display your email address or phone number. Keep your member ID card private if you do not want to share your account identity.</p>
-</section>
-
 <!-- NOTIFICATIONS -->
 
 <section class="p4-card">
@@ -234,9 +193,11 @@ RK BlogSphere
 
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" referrerpolicy="no-referrer"></script>
-<script src="phase4-account.js?v=20261203-idcard"></script>
+<script src="phase4-account.js"></script>
 
-<script src="common-header.js?v=20261203-rkbs-fix3"></script>
+<script src="common-header.js"></script>
+
+<script src="common-footer.js"></script>
+<script src="mode-control.js"></script>
 </body>
 </html>
