@@ -196,11 +196,122 @@
     });
   }
 
+  // Header-owned authentication dialog. It works on every page, including
+  // pages that intentionally do not load app.js. After a successful login the
+  // current page reloads so role navigation and protected-page checks refresh.
+  function ensureHeaderAuthStyles() {
+    if (document.getElementById("rkbHeaderAuthStyles")) return;
+    const style = document.createElement("style");
+    style.id = "rkbHeaderAuthStyles";
+    style.textContent = `
+      #rkbHeaderAuthOverlay{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,10,25,.78);backdrop-filter:blur(8px)}
+      #rkbHeaderAuthOverlay[hidden]{display:none!important}
+      #rkbHeaderAuthOverlay .rkb-auth-card{position:relative;width:min(100%,430px);max-height:90vh;overflow:auto;border:1px solid rgba(148,163,184,.35);border-radius:22px;padding:28px;background:linear-gradient(145deg,#fff,#f5f3ff);color:#172033;box-shadow:0 24px 80px rgba(0,0,0,.4)}
+      #rkbHeaderAuthOverlay .rkb-auth-close{position:absolute;right:13px;top:10px;width:36px;height:36px;border:0;border-radius:50%;background:#e8e7ef;color:#25233a;font-size:24px;cursor:pointer}
+      #rkbHeaderAuthOverlay h2{margin:8px 38px 8px 0;font-size:25px;color:#24164d}
+      #rkbHeaderAuthOverlay .rkb-auth-sub{margin:0 0 22px;color:#5b6475;font-size:14px}
+      #rkbHeaderAuthOverlay label{display:block;margin:13px 0 6px;font-weight:650;font-size:13px}
+      #rkbHeaderAuthOverlay input{box-sizing:border-box;width:100%;min-height:46px;padding:11px 13px;border:1px solid #cbd1df;border-radius:11px;background:#fff;color:#111827;font:inherit}
+      #rkbHeaderAuthOverlay input:focus{outline:2px solid #8b5cf6;outline-offset:1px}
+      #rkbHeaderAuthOverlay .rkb-auth-submit{width:100%;min-height:47px;margin-top:19px;border:0;border-radius:12px;background:linear-gradient(100deg,#5b21b6,#7c3aed,#2563eb);color:#fff;font-weight:750;font-size:15px;cursor:pointer}
+      #rkbHeaderAuthOverlay .rkb-auth-submit:disabled{opacity:.65;cursor:wait}
+      #rkbHeaderAuthOverlay .rkb-auth-message{min-height:20px;margin:12px 0 0;font-size:13px;color:#b91c1c;overflow-wrap:anywhere}
+      #rkbHeaderAuthOverlay .rkb-auth-switch{margin:17px 0 0;text-align:center;color:#4b5563;font-size:14px}
+      #rkbHeaderAuthOverlay .rkb-auth-switch button{border:0;background:transparent;color:#6d28d9;font-weight:750;text-decoration:underline;cursor:pointer}
+      @media(max-width:480px){#rkbHeaderAuthOverlay .rkb-auth-card{padding:23px 19px;border-radius:18px}}
+    `;
+    document.head.appendChild(style);
+  }
+
+  function openHeaderAuthModal(mode = "login") {
+    ensureHeaderAuthStyles();
+    let overlay = document.getElementById("rkbHeaderAuthOverlay");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "rkbHeaderAuthOverlay";
+      overlay.hidden = true;
+      overlay.setAttribute("role", "presentation");
+      document.body.appendChild(overlay);
+      overlay.addEventListener("click", event => {
+        if (event.target === overlay || event.target.closest("[data-rkb-auth-close]")) {
+          overlay.hidden = true;
+        }
+        const switchButton = event.target.closest("[data-rkb-auth-switch]");
+        if (switchButton) renderHeaderAuthModal(switchButton.dataset.rkbAuthSwitch);
+      });
+      overlay.addEventListener("submit", async event => {
+        const form = event.target.closest("#rkbHeaderAuthForm");
+        if (!form) return;
+        event.preventDefault();
+        const submit = form.querySelector("[type=submit]");
+        const message = overlay.querySelector(".rkb-auth-message");
+        const email = form.querySelector('[name="email"]')?.value.trim();
+        const password = form.querySelector('[name="password"]')?.value || "";
+        const fullName = form.querySelector('[name="fullName"]')?.value.trim() || "";
+        const signingUp = form.dataset.mode === "signup";
+        if (message) message.textContent = "";
+        if (submit) { submit.disabled = true; submit.textContent = "Please wait…"; }
+        try {
+          const db = getClient();
+          if (!db?.auth) throw new Error("Sign-in service is not available. Please check your internet connection and Supabase configuration.");
+          const result = signingUp
+            ? await db.auth.signUp({ email, password, options: { data: { full_name: fullName } } })
+            : await db.auth.signInWithPassword({ email, password });
+          if (result.error) throw result.error;
+          if (signingUp && !result.data?.session) {
+            if (message) {
+              message.style.color = "#047857";
+              message.textContent = "Account created. Please verify your email, then sign in.";
+            }
+            renderHeaderAuthModal("login");
+            const notice = overlay.querySelector(".rkb-auth-message");
+            if (notice) { notice.style.color = "#047857"; notice.textContent = "Account created. Please verify your email, then sign in."; }
+            return;
+          }
+          if (message) { message.style.color = "#047857"; message.textContent = "Signed in successfully. Refreshing…"; }
+          window.location.reload();
+        } catch (error) {
+          console.error("RK BlogSphere header authentication:", error);
+          if (message) { message.style.color = "#b91c1c"; message.textContent = error?.message || "Authentication failed. Please try again."; }
+        } finally {
+          if (submit && document.contains(submit)) { submit.disabled = false; submit.textContent = signingUp ? "Create Account" : "Sign In"; }
+        }
+      });
+    }
+    renderHeaderAuthModal(mode);
+  }
+
+  function renderHeaderAuthModal(mode) {
+    const overlay = document.getElementById("rkbHeaderAuthOverlay");
+    if (!overlay) return;
+    const signup = mode === "signup";
+    overlay.innerHTML = `
+      <section class="rkb-auth-card" role="dialog" aria-modal="true" aria-labelledby="rkbHeaderAuthTitle">
+        <button class="rkb-auth-close" type="button" data-rkb-auth-close aria-label="Close">×</button>
+        <h2 id="rkbHeaderAuthTitle">${signup ? "Create your account" : "Welcome back"}</h2>
+        <p class="rkb-auth-sub">${signup ? "Join RK BlogSphere and start reading and sharing." : "Sign in to continue to RK BlogSphere."}</p>
+        <form id="rkbHeaderAuthForm" data-mode="${signup ? "signup" : "login"}">
+          ${signup ? '<label for="rkbHeaderFullName">Full Name</label><input id="rkbHeaderFullName" name="fullName" type="text" autocomplete="name" minlength="2" maxlength="80" required placeholder="Enter your full name">' : ""}
+          <label for="rkbHeaderEmail">Email Address</label>
+          <input id="rkbHeaderEmail" name="email" type="email" autocomplete="email" required placeholder="Enter your email">
+          <label for="rkbHeaderPassword">Password</label>
+          <input id="rkbHeaderPassword" name="password" type="password" autocomplete="${signup ? "new-password" : "current-password"}" minlength="6" required placeholder="Enter your password">
+          <p class="rkb-auth-message" aria-live="polite"></p>
+          <button class="rkb-auth-submit" type="submit">${signup ? "Create Account" : "Sign In"}</button>
+        </form>
+        <p class="rkb-auth-switch">${signup ? "Already have an account?" : "New to RK BlogSphere?"}
+          <button type="button" data-rkb-auth-switch="${signup ? "login" : "signup"}">${signup ? "Sign In" : "Sign Up"}</button>
+        </p>
+      </section>`;
+    overlay.hidden = false;
+    overlay.querySelector(signup ? "#rkbHeaderFullName" : "#rkbHeaderEmail")?.focus();
+  }
+
   function setupAuthActions() {
     document.addEventListener("click", async event => {
-      const button = event.target instanceof Element
-        ? event.target.closest("#siteHeader [data-action]")
-        : null;
+      const rawTarget = event.target;
+      const origin = rawTarget instanceof Element ? rawTarget : rawTarget?.parentElement;
+      const button = origin?.closest("#siteHeader [data-action]");
       if (!button) return;
 
       const action = button.dataset.action;
@@ -209,16 +320,9 @@
       if (action === "login" || action === "signup") {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const openAuth = action === "signup" ? app?.openSignup : app?.openLogin;
-        if (typeof openAuth === "function") {
-          openAuth();
-        } else {
-          // Pages without app.js return to the Home page with an explicit
-          // auth request. app.js now consumes this even if Supabase is down.
-          const target = new URL("index.html", location.href);
-          target.searchParams.set("auth", action);
-          location.assign(target.href);
-        }
+        // Use one predictable header modal on every page. This avoids the old
+        // redirect-to-Home fallback and does not depend on app.js being present.
+        openHeaderAuthModal(action);
         return;
       }
 
@@ -234,19 +338,14 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         if (typeof app?.logout === "function") {
-          await app.logout();
+          try { await app.logout(); }
+          catch (error) { alert("Logout failed: " + (error?.message || error)); }
           return;
         }
         const db = getClient();
-        if (!db) {
-          location.assign("index.html");
-          return;
-        }
+        if (!db) { location.assign("index.html"); return; }
         const { error } = await db.auth.signOut();
-        if (error) {
-          alert("Logout failed: " + error.message);
-          return;
-        }
+        if (error) { alert("Logout failed: " + error.message); return; }
         location.assign("index.html");
       }
     });

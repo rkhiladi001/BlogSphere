@@ -1,25 +1,16 @@
-RK BLOGSPHERE – NOTIFICATION BELL + SIGN IN FIX
+RK BlogSphere – Header Sign In / Sign Up Fix
 
-Is ZIP mein sirf 2 updated JavaScript files hain:
-1. common-header.js – Notification Bell / Header / Sign In click handling
-2. app.js – Login / Sign Up modal and auth return handling
+यह अपडेट Notification Bell और shared header को बनाए रखता है। इसमें केवल common-header.js बदली गई है।
 
-INSTALL (Netlify):
-1. Pehle current website files ka backup rakh lein.
-2. ZIP ko extract karein.
-3. Extracted folder se common-header.js aur app.js dono ko apne Netlify site ke publish/root folder mein copy karein.
-4. Existing files ko replace/overwrite karein.
-5. Dhyan rahe: dono files usi folder mein hon jahan index.html hai.
-6. Netlify deploy/publish ke baad website ko mobile browser mein hard refresh karein. Android Chrome mein page kholkar menu (⋮) > Reload; zarurat pade to site data/cache clear karke dobara kholen.
+इंस्टॉल करने के चरण:
+1. ZIP Extract करें।
+2. ZIP के अंदर RK_BlogSphere_Header_Auth_Reliable_Fix/common-header.js खोलें।
+3. इस फाइल को अपनी वेबसाइट के Root Folder में मौजूद common-header.js की जगह रखें। Root Folder वही है जहाँ index.html है।
+4. Netlify पर पूरी साइट का नया deploy करें (पुरानी साइट की बाकी फाइलें हटाएँ/बदलें नहीं)।
+5. वेबसाइट खोलकर मोबाइल ब्राउज़र में Refresh करें।
 
-IMPORTANT:
-- Is fix ke liye Supabase SQL chalane ki zarurat nahi hai.
-- config.js ko change karne ki zarurat nahi hai.
-- Notification Bell ka code common-header.js mein bana rahega.
-- Supabase connection unavailable hone par bhi Sign In / Sign Up form open hoga; form submit karne par connection ka error dikhaya jayega.
-- Supabase service_role/secret key kabhi frontend files mein na daalein.
+Sign In / Sign Up अब Home पर redirect करने की जगह उसी पेज पर modal खोलेगा। Login सफल होने पर वही पेज reload होगा ताकि role/header refresh हो जाए। Sign Up में Full Name, Email और Password हैं; username existing Supabase signup trigger के अनुसार generate होगा।
 
-CHECK:
-- Sign In / Sign Up buttons ko modal open karna chahiye.
-- Modal form submit par actual Supabase login/signup ke liye network/config sahi hona zaruri hai.
-- Live Netlify account par deployment/runtime interaction is environment mein test nahi kiya gaya.
+SQL चलाने की जरूरत नहीं। config.js या service_role key में कोई बदलाव न करें।
+
+सीमा: यह ZIP JavaScript स्तर पर syntax-checked है; आपके live Netlify और Supabase खाते से end-to-end login test नहीं किया गया।
