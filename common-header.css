@@ -482,3 +482,31 @@ body > header.p5-topbar {
 .rk-footer-brand { min-height: 48px; }
 .rk-footer-brand img { max-width: 70px; }
 @media (max-width: 680px) { .rk-header-logo-img { max-width: 82px; } .rk-footer-brand img { width: 54px; height: 40px; } }
+
+
+/* White backing belongs only to the logo image, never to the header or footer bar. */
+.rk-header-logo-img,
+.rk-footer-brand img,
+img.rkb-logo-image,
+.home-article-brand img,
+.p2-reader-brand img,
+img[data-rk-site-logo],
+#siteLogo {
+  background: #fff !important;
+  box-sizing: border-box !important;
+  border-radius: 10px !important;
+  padding: 4px !important;
+  object-fit: contain !important;
+}
+.rk-header-logo-img { width: 104px; height: 62px; max-width: 104px; }
+.rk-footer-brand img { width: 66px; height: 48px; }
+img.rkb-logo-image { padding: 5px !important; }
+.home-article-brand img { padding: 2px !important; border-radius: 5px !important; }
+.p2-reader-brand img { padding: 3px !important; border-radius: 7px !important; }
+@media (max-width: 900px) {
+  .rk-header-logo-img { width: 94px; height: 58px; }
+}
+@media (max-width: 680px) {
+  .rk-header-logo-img { width: 82px; height: 50px; }
+  .rk-footer-brand img { width: 56px; height: 42px; }
+}

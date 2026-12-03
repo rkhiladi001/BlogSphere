@@ -12,8 +12,11 @@
 
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
-    ["Articles", "phase2-articles.html", ["*"]],
-    ["Write Article", "write.html", ["author", "editor", "admin", "super_admin"]],
+    // Public discovery links are visible only before sign-in. Keep them out of every role panel.
+    ["Content", "phase2-articles.html", ["guest"]],
+    ["About", "about.html", ["guest"]],
+    ["FAQ", "faq.html", ["guest"]],
+    ["Write Article", "phase2-write.html", ["author", "editor", "admin", "super_admin"]],
     ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
@@ -355,7 +358,7 @@
 
   function applyBrandLogo(rawURL) {
     const logoURL = settingValue(rawURL).trim() || DEFAULT_LOGO;
-    document.querySelectorAll("img.rkb-logo-image, .brand img, .home-article-brand img, .p2-reader-brand img, [data-rk-site-logo], #siteLogo, #rkHeaderLogo").forEach(img => {
+    document.querySelectorAll("img.rkb-logo-image, .brand img, .home-article-brand img, .p2-reader-brand img, .rk-header-logo-img, .rk-footer-brand img, [data-rk-site-logo], #siteLogo, #rkHeaderLogo").forEach(img => {
       img.onerror = () => {
         if (img.dataset.rkFallbackApplied !== "true") {
           img.dataset.rkFallbackApplied = "true";

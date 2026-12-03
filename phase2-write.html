@@ -14,7 +14,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<link rel="stylesheet" href="common-header.css?v=20261203-rkbs-fix3">
+<link rel="stylesheet" href="common-header.css?v=20261203-public-nav-white-logo1">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
 
@@ -137,46 +137,37 @@
           Article Content
         </label>
 
-        <div class="p2-toolbar">
-
-          <button type="button" data-cmd="bold">
-            <b>B</b>
-          </button>
-
-          <button type="button" data-cmd="italic">
-            <i>I</i>
-          </button>
-
-          <button type="button" data-cmd="underline">
-            <u>U</u>
-          </button>
-
-          <button type="button" data-cmd="formatBlock"
-                  data-value="h2">
-            H2
-          </button>
-
-          <button type="button" data-cmd="formatBlock"
-                  data-value="h3">
-            H3
-          </button>
-
-          <button type="button" data-cmd="insertUnorderedList">
-            List
-          </button>
-
-          <button type="button" data-cmd="insertOrderedList">
-            Numbered
-          </button>
-
-          <button type="button" id="p2-link-btn">
-            Link
-          </button>
-
-          <button type="button" id="p2-quote-btn">
-            Quote
-          </button>
-
+        <div class="p2-toolbar" role="toolbar" aria-label="Article formatting tools">
+          <button type="button" data-cmd="undo" title="Undo">↶ Undo</button>
+          <button type="button" data-cmd="redo" title="Redo">↷ Redo</button>
+          <span class="p2-tool-separator" aria-hidden="true"></span>
+          <button type="button" data-cmd="bold" title="Bold"><b>B</b></button>
+          <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
+          <button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
+          <button type="button" data-cmd="strikeThrough" title="Strike through"><s>S</s></button>
+          <button type="button" data-cmd="removeFormat" title="Clear formatting">Clear format</button>
+          <span class="p2-tool-separator" aria-hidden="true"></span>
+          <button type="button" data-cmd="formatBlock" data-value="p">Paragraph</button>
+          <button type="button" data-cmd="formatBlock" data-value="h2">H2</button>
+          <button type="button" data-cmd="formatBlock" data-value="h3">H3</button>
+          <button type="button" data-cmd="formatBlock" data-value="h4">H4</button>
+          <span class="p2-tool-separator" aria-hidden="true"></span>
+          <button type="button" data-cmd="justifyLeft" title="Align left">Left</button>
+          <button type="button" data-cmd="justifyCenter" title="Align center">Center</button>
+          <button type="button" data-cmd="justifyRight" title="Align right">Right</button>
+          <button type="button" data-cmd="justifyFull" title="Justify">Justify</button>
+          <span class="p2-tool-separator" aria-hidden="true"></span>
+          <button type="button" data-cmd="insertUnorderedList">• List</button>
+          <button type="button" data-cmd="insertOrderedList">1. List</button>
+          <button type="button" data-cmd="indent">Indent</button>
+          <button type="button" data-cmd="outdent">Outdent</button>
+          <button type="button" id="p2-link-btn">Insert link</button>
+          <button type="button" data-cmd="unlink">Remove link</button>
+          <button type="button" id="p2-quote-btn">Quote</button>
+          <button type="button" id="p2-image-btn">Insert image</button>
+          <button type="button" id="p2-table-btn">Insert table</button>
+          <button type="button" data-cmd="insertHorizontalRule">Divider</button>
+          <button type="button" id="p2-focus-btn" aria-pressed="false">Focus mode</button>
         </div>
 
         <div
@@ -195,6 +186,9 @@
 
           <span>
             Characters: <b id="p2-char-count">0</b>
+          </span>
+          <span>
+            Reading time: <b id="p2-reading-time">0 min</b>
           </span>
         </div>
 
@@ -265,8 +259,8 @@
 
   </main>
 
-  <script src="phase2.js"></script>
+  <script src="phase2.js?v=20261203-writing-tools1"></script>
 
-<script src="common-header.js?v=20261203-rkbs-fix3"></script>
+<script src="common-header.js?v=20261203-public-nav-white-logo1"></script>
 </body>
 </html>

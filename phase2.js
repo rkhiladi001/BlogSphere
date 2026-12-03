@@ -35,25 +35,13 @@
   let isSaving = false;
   let lastSavedSignature = "";
   let saveInProgress = false;
+  let savedEditorRange = null;
 
   function showMessage(text, type = "success") {
     message.textContent = text;
     message.className = type === "error"
       ? "p2-error"
       : "p2-success";
-  }
-
-  function applyEditorStyles() {
-    const color = $("p2-text-color");
-    const highlight = $("p2-highlight-color");
-    const size = $("p2-font-size");
-    const family = $("p2-font-family");
-    color?.addEventListener("input", () => { editor.focus(); document.execCommand("foreColor", false, color.value); updateCounts(); });
-    highlight?.addEventListener("input", () => { editor.focus(); document.execCommand("hiliteColor", false, highlight.value); updateCounts(); });
-    size?.addEventListener("change", () => { editor.focus(); document.execCommand("fontSize", false, size.value); updateCounts(); });
-    family?.addEventListener("change", () => { editor.focus(); document.execCommand("fontName", false, family.value); updateCounts(); });
-    $("p2-image-btn")?.addEventListener("click", () => {const url=prompt("Image URL (https://)");if(!url)return;try{const u=new URL(url);if(!["https:","http:"].includes(u.protocol))throw Error();const caption=prompt("Image caption (optional)")||"";editor.focus();document.execCommand("insertHTML",false,`<figure style="text-align:center"><img src="${u.href}" alt="${caption.replace(/[&<>"']/g,'')}" style="max-width:100%;height:auto"><figcaption>${caption.replace(/[&<>]/g,'')}</figcaption></figure>`);scheduleAutosave();}catch{alert("Enter a valid image URL.");}});
-    $("p2-table-btn")?.addEventListener("click", () => {const rows=Math.max(1,Math.min(10,Number(prompt("Number of rows?","2"))||2));const cols=Math.max(1,Math.min(8,Number(prompt("Number of columns?","2"))||2));let html='<table style="width:100%;border-collapse:collapse" border="1"><tbody>';for(let r=0;r<rows;r++){html+='<tr>';for(let c=0;c<cols;c++)html+=`<td style="padding:8px">Cell ${r+1}.${c+1}</td>`;html+='</tr>';}html+='</tbody></table><p><br></p>';editor.focus();document.execCommand("insertHTML",false,html);scheduleAutosave();});
   }
 
   function getContent() {
@@ -81,6 +69,8 @@
 
     $("p2-word-count").textContent = words;
     $("p2-char-count").textContent = text.length;
+    const readingTime = $("p2-reading-time");
+    if (readingTime) readingTime.textContent = `${words ? Math.max(1, Math.ceil(words / 200)) : 0} min`;
 
     $("p2-seo-title-count").textContent =
       seoTitle.value.length;
@@ -94,10 +84,10 @@
     const doc = parser.parseFromString(html, "text/html");
 
     const allowed = new Set([
-      "P", "BR", "B", "STRONG", "I", "EM", "U",
-      "H1", "H2", "H3", "H4", "UL", "OL", "LI",
-      "BLOCKQUOTE", "A", "IMG", "DIV", "SPAN", "FONT", "HR",
-      "FIGURE", "FIGCAPTION", "TABLE", "THEAD", "TBODY", "TR", "TH", "TD"
+      "P", "BR", "B", "STRONG", "I", "EM", "S", "STRIKE", "SUP", "SUB",
+      "U", "H2", "H3", "H4", "UL", "OL",
+      "LI", "BLOCKQUOTE", "A", "IMG", "DIV", "SPAN", "HR",
+      "CODE", "PRE", "TABLE", "THEAD", "TBODY", "TFOOT", "TR", "TH", "TD", "CAPTION"
     ]);
 
     function clean(node) {
@@ -125,36 +115,19 @@
           const name = attr.name.toLowerCase();
           const value = attr.value;
 
-          if (tag === "A" && name === "href") {
-            if (
-              !value.startsWith("https://") &&
-              !value.startsWith("http://") &&
-              !value.startsWith("mailto:")
-            ) {
-              child.removeAttribute(attr.name);
-            }
-          } else if (
-            tag === "IMG" &&
-            name === "src"
-          ) {
-            if (
-              !value.startsWith("https://") &&
-              !value.startsWith("http://")
-            ) {
-              child.removeAttribute(attr.name);
-            }
-          } else if (name === "style") {
-            const safe = value.split(";").map(x=>x.trim()).filter(x=>/^(color|background-color|font-size|font-family|text-align|width|max-width|height|display|margin|border|padding)\s*:/i.test(x) && !/url\s*\(|expression|javascript/i.test(x));
-            if (safe.length) child.setAttribute("style", safe.join("; ")); else child.removeAttribute("style");
-          } else if (tag === "FONT" && ["color", "face", "size"].includes(name)) {
-            if (name === "color" && !/^#[0-9a-f]{3,8}$/i.test(value)) child.removeAttribute(attr.name);
-            if (name === "face" && !/^[a-z0-9 ,_-]{1,40}$/i.test(value)) child.removeAttribute(attr.name);
-            if (name === "size" && !/^[1-7]$/.test(value)) child.removeAttribute(attr.name);
-          } else if (
-            tag === "IMG" &&
-            name === "alt"
-          ) {
-            // Keep image alt text.
+          if (tag === "A" && (name === "href" || name === "title")) {
+            if (name === "href" && !/^(https?:|mailto:)/i.test(value)) child.removeAttribute(attr.name);
+          } else if (tag === "IMG" && name === "src") {
+            if (!/^https?:/i.test(value)) child.removeAttribute(attr.name);
+          } else if (tag === "IMG" && name === "alt") {
+            // Keep safe alternative text.
+          } else if ((tag === "TD" || tag === "TH") && (name === "colspan" || name === "rowspan")) {
+            const number = Number(value);
+            if (!Number.isInteger(number) || number < 1 || number > 12) child.removeAttribute(attr.name);
+          } else if (["P", "DIV", "H2", "H3", "H4", "TD", "TH"].includes(tag) && name === "style") {
+            const alignment = value.match(/(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)\s*(?:;|$)/i);
+            if (alignment) child.setAttribute("style", `text-align: ${alignment[1].toLowerCase()};`);
+            else child.removeAttribute(attr.name);
           } else {
             child.removeAttribute(attr.name);
           }
@@ -424,66 +397,119 @@
     }, 20000);
   }
 
+  function rememberEditorSelection() {
+    const selection = window.getSelection();
+    if (!selection || !selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    if (editor.contains(range.commonAncestorContainer)) {
+      savedEditorRange = range.cloneRange();
+    }
+  }
+
+  function restoreEditorSelection() {
+    editor.focus();
+    if (!savedEditorRange) return;
+    const selection = window.getSelection();
+    if (!selection) return;
+    try {
+      selection.removeAllRanges();
+      selection.addRange(savedEditorRange);
+    } catch (error) {
+      savedEditorRange = null;
+    }
+  }
+
+  function runEditorCommand(command, value = null) {
+    restoreEditorSelection();
+    document.execCommand(command, false, value);
+    rememberEditorSelection();
+    updateCounts();
+    scheduleAutosave();
+  }
+
   function setupToolbar() {
-    document.querySelectorAll(".p2-toolbar button")
-      .forEach(button => {
-        button.addEventListener("click", () => {
-          const cmd = button.dataset.cmd;
-          const value = button.dataset.value || null;
+    document.addEventListener("selectionchange", rememberEditorSelection);
+    editor.addEventListener("keyup", rememberEditorSelection);
+    editor.addEventListener("mouseup", rememberEditorSelection);
+    editor.addEventListener("focus", rememberEditorSelection);
 
-          editor.focus();
-
-          if (cmd) {
-            document.execCommand(
-              cmd,
-              false,
-              value
-            );
-
-            updateCounts();
-            scheduleAutosave();
-          }
-        });
+    document.querySelectorAll(".p2-toolbar button[data-cmd]").forEach(button => {
+      // Keep the caret/selection inside the editor when tapping the toolbar on mobile.
+      button.addEventListener("mousedown", event => event.preventDefault());
+      button.addEventListener("touchstart", () => rememberEditorSelection(), { passive: true });
+      button.addEventListener("click", () => {
+        runEditorCommand(button.dataset.cmd, button.dataset.value || null);
       });
+    });
 
+    $("p2-link-btn").addEventListener("mousedown", event => event.preventDefault());
     $("p2-link-btn").addEventListener("click", () => {
-      const url = prompt("Enter link URL:");
-
+      const url = prompt("Enter link URL (https:// or mailto:):");
       if (!url) return;
-
       try {
         const parsed = new URL(url);
-
-        if (
-          parsed.protocol !== "https:" &&
-          parsed.protocol !== "http:"
-        ) {
-          throw new Error("Invalid URL");
-        }
-
-        editor.focus();
-        document.execCommand(
-          "createLink",
-          false,
-          parsed.href
-        );
-
-        scheduleAutosave();
+        if (!/^(https?:|mailto:)$/.test(parsed.protocol)) throw new Error("Invalid URL");
+        runEditorCommand("createLink", parsed.href);
       } catch {
-        alert("Please enter a valid HTTP or HTTPS URL.");
+        alert("Please enter a valid HTTP, HTTPS or mailto URL.");
       }
     });
 
-    $("p2-quote-btn").addEventListener("click", () => {
-      editor.focus();
+    $("p2-quote-btn").addEventListener("mousedown", event => event.preventDefault());
+    $("p2-quote-btn").addEventListener("click", () => runEditorCommand("formatBlock", "blockquote"));
 
-      document.execCommand(
-        "formatBlock",
-        false,
-        "blockquote"
-      );
+    const imageButton = $("p2-image-btn");
+    imageButton?.addEventListener("mousedown", event => event.preventDefault());
+    imageButton?.addEventListener("click", () => {
+      const url = prompt("Image URL (https://):");
+      if (!url) return;
+      const alt = prompt("Image description (alt text):") || "Article image";
+      try {
+        const parsed = new URL(url);
+        if (!/^https?:$/.test(parsed.protocol)) throw new Error("Invalid image URL");
+        restoreEditorSelection();
+        document.execCommand("insertImage", false, parsed.href);
+        const images = editor.querySelectorAll("img");
+        if (images.length) images[images.length - 1].alt = alt.slice(0, 180);
+        rememberEditorSelection();
+        updateCounts();
+        scheduleAutosave();
+      } catch {
+        alert("Please enter a valid HTTP or HTTPS image URL.");
+      }
+    });
 
-      scheduleAutosave();
+    const tableButton = $("p2-table-btn");
+    tableButton?.addEventListener("mousedown", event => event.preventDefault());
+    tableButton?.addEventListener("click", () => {
+      const rowsInput = prompt("Number of table rows (1–12):", "3");
+      if (rowsInput === null) return;
+      const columnsInput = prompt("Number of table columns (1–8):", "3");
+      if (columnsInput === null) return;
+      const rows = Number(rowsInput);
+      const columns = Number(columnsInput);
+      if (!Number.isInteger(rows) || rows < 1 || rows > 12 || !Number.isInteger(columns) || columns < 1 || columns > 8) {
+        alert("Use 1–12 rows and 1–8 columns.");
+        return;
+      }
+      const tableRows = Array.from({ length: rows }, () =>
+        `<tr>${Array.from({ length: columns }, () => "<td>Cell</td>").join("")}</tr>`
+      ).join("");
+      runEditorCommand("insertHTML", `<table><tbody>${tableRows}</tbody></table><p></p>`);
+    });
+
+    const focusButton = $("p2-focus-btn");
+    focusButton?.addEventListener("click", () => {
+      const enabled = document.body.classList.toggle("p2-focus-mode");
+      focusButton.setAttribute("aria-pressed", String(enabled));
+      focusButton.textContent = enabled ? "Exit focus mode" : "Focus mode";
+    });
+
+    document.addEventListener("keydown", event => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+        event.preventDefault();
+        saveArticle("draft");
+      }
     });
   }
 
@@ -522,7 +548,6 @@
       });
 
     editor.addEventListener("input", scheduleAutosave);
-    applyEditorStyles();
 
     setupToolbar();
   }

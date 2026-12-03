@@ -5,6 +5,8 @@
   const $ = id => document.getElementById(id);
   const cfg = window.BLOGSPHERE_CONFIG || {};
   const BUCKET = "gallery-images";
+  // Scan only Gallery buckets; never pull article media from blog-images.
+  const GALLERY_BUCKETS = ["gallery-images", "gallery"];
   const MAX_FILE_BYTES = 50 * 1024 * 1024;
   const ALLOWED_TYPES = new Set([
     "image/jpeg", "image/png", "image/webp", "image/gif",
@@ -18,7 +20,8 @@
     refresh: $("rkg-refresh"), panel: $("rkg-upload-panel"), files: $("rkg-files"),
     upload: $("rkg-upload"), viewer: $("rkg-viewer"), stage: $("rkg-viewer-stage"),
     viewerTitle: $("rkg-viewer-title"), closeViewer: $("rkg-close-viewer"),
-    previous: $("rkg-previous"), next: $("rkg-next"), viewerDownload: $("rkg-viewer-download")
+    previous: $("rkg-previous"), next: $("rkg-next"), viewerDownload: $("rkg-viewer-download"),
+    tools: $("rkg-media-tools"), fullscreen: $("rkg-fullscreen"), viewerPanel: document.querySelector(".rkg-viewer-panel")
   };
   let db = null;
   let currentUser = null;
@@ -73,16 +76,11 @@
     const path = pathFrom(row);
     if (!path) return null;
     const firstBucket = row.bucket_id || row.bucket || BUCKET;
-    const buckets = [...new Set([firstBucket, BUCKET, "gallery", "blog-images"])];
+    const buckets = [...new Set([firstBucket, ...GALLERY_BUCKETS])].filter(name => GALLERY_BUCKETS.includes(name));
     for (const bucket of buckets) {
       try {
         const result = await db.storage.from(bucket).createSignedUrl(path, 3600);
         if (!result.error && result.data?.signedUrl) return { url: result.data.signedUrl, bucket };
-        // Some earlier Gallery uploads may have used a public legacy bucket.
-        if (bucket === "blog-images") {
-          const legacyPublic = db.storage.from(bucket).getPublicUrl(path)?.data?.publicUrl;
-          if (legacyPublic) return { url: legacyPublic, bucket };
-        }
       } catch (error) { console.warn("Gallery signed URL fallback:", bucket, error); }
     }
     return null;
@@ -104,11 +102,11 @@
   }
 
 
-  async function listBucketObjects(prefix = "", depth = 0, found = []) {
+  async function listBucketObjects(bucket = BUCKET, prefix = "", depth = 0, found = []) {
     if (depth > 5) return found;
     let offset = 0;
     while (offset < 2000) {
-      const result = await db.storage.from(BUCKET).list(prefix, {
+      const result = await db.storage.from(bucket).list(prefix, {
         limit: 100, offset, sortBy: { column: "name", order: "asc" }
       });
       if (result.error) throw result.error;
@@ -117,13 +115,13 @@
         const path = prefix ? `${prefix}/${entry.name}` : entry.name;
         const isFolder = entry.id == null && entry.metadata == null;
         if (isFolder) {
-          await listBucketObjects(path, depth + 1, found);
+          await listBucketObjects(bucket, path, depth + 1, found);
         } else {
           found.push({
             id: `storage-only-${path}`,
             file_name: entry.name,
             storage_path: path,
-            bucket_id: BUCKET,
+            bucket_id: bucket,
             image_url: `private://${path}`,
             mime_type: entry.metadata?.mimetype || entry.metadata?.contentType || "",
             file_size: entry.metadata?.size || entry.metadata?.contentLength || 0,
@@ -139,9 +137,19 @@
 
   async function includeUnindexedStorageFiles(rows) {
     try {
-      const objects = await listBucketObjects();
+      const objects = [];
+      for (const bucket of GALLERY_BUCKETS) {
+        try { await listBucketObjects(bucket, "", 0, objects); }
+        catch (bucketError) { console.warn("Gallery storage scan skipped:", bucket, bucketError); }
+      }
       const knownPaths = new Set(rows.map(pathFrom).filter(Boolean));
-      const extras = objects.filter(item => !knownPaths.has(item.storage_path));
+      const seenObjects = new Set();
+      const extras = objects.filter(item => {
+        const key = `${item.bucket_id}:${item.storage_path}`;
+        if (knownPaths.has(item.storage_path) || seenObjects.has(key)) return false;
+        seenObjects.add(key);
+        return true;
+      });
       return rows.concat(extras);
     } catch (error) {
       // Metadata-backed items still remain viewable if bucket listing is restricted.
@@ -227,15 +235,16 @@
         message("Please sign in with the Super Admin account."); return;
       }
       const result = await db.from("gallery_images").select("*").order("created_at", { ascending: false });
-      if (result.error) throw result.error;
-      const tableRows = result.data || [];
+      const tableRows = result.error ? [] : (result.data || []);
+      if (result.error) console.warn("Gallery metadata table could not be read; checking Gallery storage buckets:", result.error);
       // Include older files that reached Storage but did not get a metadata row.
       const rows = await includeUnindexedStorageFiles(tableRows);
       const resolved = await Promise.all(rows.map(resolveMedia));
       mediaItems = resolved.filter(Boolean);
       render();
       const unavailable = rows.length - mediaItems.length;
-      message(`${mediaItems.length} media file(s) loaded.${unavailable ? ` ${unavailable} record(s) have no usable file URL; their database rows were kept.` : ""}`);
+      const tableNote = result.error ? " Metadata rows could not be read; showing files discovered in Gallery Storage." : "";
+      message(`${mediaItems.length} media file(s) loaded.${unavailable ? ` ${unavailable} record(s) have no usable file URL; their database rows were kept.` : ""}${tableNote}`);
     } catch (error) {
       console.error("Gallery load failed:", error);
       mediaItems = []; ui.total.textContent = "0";
@@ -244,34 +253,128 @@
     } finally { if (ui.refresh) ui.refresh.disabled = false; }
   }
 
+  function addTool(label, action, title = label) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "rkg-media-tool";
+    button.textContent = label;
+    button.title = title;
+    button.addEventListener("click", action);
+    ui.tools.appendChild(button);
+    return button;
+  }
+
+  function addSpeedControl(media) {
+    const label = document.createElement("label");
+    label.className = "rkg-speed-control";
+    label.textContent = "Speed";
+    const select = document.createElement("select");
+    select.setAttribute("aria-label", "Playback speed");
+    [0.5, 0.75, 1, 1.25, 1.5, 2].forEach(speed => {
+      const option = document.createElement("option");
+      option.value = String(speed);
+      option.textContent = `${speed}×`;
+      if (speed === 1) option.selected = true;
+      select.appendChild(option);
+    });
+    select.addEventListener("change", () => { media.playbackRate = Number(select.value); });
+    label.appendChild(select);
+    ui.tools.appendChild(label);
+  }
+
+  function buildMediaTools(item, media) {
+    ui.tools.replaceChildren();
+    if (item.media_type === "image") {
+      let zoom = 1;
+      let rotation = 0;
+      const apply = () => { media.style.transform = `scale(${zoom}) rotate(${rotation}deg)`; };
+      addTool("−", () => { zoom = Math.max(.25, zoom - .2); apply(); }, "Zoom out");
+      addTool("+", () => { zoom = Math.min(5, zoom + .2); apply(); }, "Zoom in");
+      addTool("Reset", () => { zoom = 1; rotation = 0; apply(); }, "Reset image view");
+      addTool("Rotate ↶", () => { rotation -= 90; apply(); }, "Rotate left");
+      addTool("Rotate ↷", () => { rotation += 90; apply(); }, "Rotate right");
+    } else if (item.media_type === "video") {
+      addTool("Play / Pause", () => media.paused ? media.play().catch(() => {}) : media.pause());
+      addTool("Mute / Unmute", () => { media.muted = !media.muted; });
+      addTool("−10 sec", () => { media.currentTime = Math.max(0, media.currentTime - 10); });
+      addTool("+10 sec", () => { media.currentTime = Math.min(media.duration || Infinity, media.currentTime + 10); });
+      addSpeedControl(media);
+    } else if (item.media_type === "audio") {
+      addTool("Play / Pause", () => media.paused ? media.play().catch(() => {}) : media.pause());
+      addTool("−10 sec", () => { media.currentTime = Math.max(0, media.currentTime - 10); });
+      addTool("+10 sec", () => { media.currentTime = Math.min(media.duration || Infinity, media.currentTime + 10); });
+      addTool("Mute / Unmute", () => { media.muted = !media.muted; });
+      addSpeedControl(media);
+    } else if (item.media_type === "pdf") {
+      let zoom = 1;
+      const apply = () => {
+        media.style.transform = `scale(${zoom})`;
+        media.style.transformOrigin = "top center";
+        media.style.width = `${100 / zoom}%`;
+      };
+      addTool("−", () => { zoom = Math.max(.6, zoom - .1); apply(); }, "Zoom out PDF");
+      addTool("+", () => { zoom = Math.min(2, zoom + .1); apply(); }, "Zoom in PDF");
+      addTool("Fit", () => { zoom = 1; apply(); }, "Fit PDF to viewer");
+      addTool("Open PDF", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+    } else {
+      addTool("Open file", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+    }
+  }
+
   function openViewer(index) {
     if (index < 0 || index >= mediaItems.length) return;
     viewerIndex = index;
     const item = mediaItems[index];
     ui.viewerTitle.textContent = item.file_name;
     ui.stage.replaceChildren();
+    ui.tools.replaceChildren();
     let media;
     if (item.media_type === "image") {
-      media = document.createElement("img"); media.src = item.media_url; media.alt = item.file_name;
+      media = document.createElement("img");
+      media.src = item.media_url;
+      media.alt = item.file_name;
+      media.draggable = false;
     } else if (item.media_type === "video") {
-      media = document.createElement("video"); media.src = item.media_url; media.controls = true; media.autoplay = true; media.playsInline = true;
+      media = document.createElement("video");
+      media.src = item.media_url;
+      media.controls = true;
+      media.playsInline = true;
+      media.preload = "metadata";
     } else if (item.media_type === "audio") {
-      media = document.createElement("audio"); media.src = item.media_url; media.controls = true; media.autoplay = true;
+      media = document.createElement("audio");
+      media.src = item.media_url;
+      media.controls = true;
+      media.preload = "metadata";
     } else if (item.media_type === "pdf") {
-      media = document.createElement("iframe"); media.src = `${item.media_url}#toolbar=1&navpanes=0`; media.title = item.file_name;
+      media = document.createElement("iframe");
+      media.src = `${item.media_url}#toolbar=1&navpanes=0&view=FitH`;
+      media.title = item.file_name;
+      media.setAttribute("allowfullscreen", "true");
     } else {
-      media = document.createElement("p"); media.textContent = "This file type cannot be previewed here. Use Download to open it.";
+      media = document.createElement("div");
+      media.className = "rkg-unsupported-file";
+      media.textContent = "This file type cannot be previewed in the browser. Use Download to open it.";
     }
-    media.classList.add("rkg-viewer-media"); ui.stage.appendChild(media);
+    media.classList.add("rkg-viewer-media");
+    ui.stage.appendChild(media);
+    buildMediaTools(item, media);
     ui.previous.disabled = index === 0;
     ui.next.disabled = index === mediaItems.length - 1;
     ui.viewer.hidden = false;
     document.body.classList.add("rkg-viewer-open");
   }
+
   function closeViewer() {
-    ui.viewer.hidden = true; ui.stage.replaceChildren(); viewerIndex = -1;
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+    ui.viewer.hidden = true;
+    ui.stage.replaceChildren();
+    ui.tools.replaceChildren();
+    viewerIndex = -1;
     document.body.classList.remove("rkg-viewer-open");
   }
+
   async function downloadMedia(item) {
     message("Preparing download...");
     try {
@@ -370,6 +473,12 @@
   ui.previous.addEventListener("click", () => openViewer(viewerIndex - 1));
   ui.next.addEventListener("click", () => openViewer(viewerIndex + 1));
   ui.viewerDownload.addEventListener("click", () => { if (mediaItems[viewerIndex]) downloadMedia(mediaItems[viewerIndex]); });
+  ui.fullscreen?.addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (ui.viewerPanel?.requestFullscreen) await ui.viewerPanel.requestFullscreen();
+    } catch (error) { message("Full-screen mode is not available in this browser."); }
+  });
   ui.viewer.addEventListener("click", event => { if (event.target === ui.viewer) closeViewer(); });
   document.addEventListener("keydown", event => {
     if (ui.viewer.hidden) return;
