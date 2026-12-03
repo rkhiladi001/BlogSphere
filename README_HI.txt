@@ -1,77 +1,57 @@
-RK BLOGSPHERE - PREMIUM GALLERY VIEWER REPLACEMENT
-=================================================
+RK BLOGSPHERE – DASHBOARD SESSION + QR EDGE FUNCTION FIX
+========================================================
 
-Is package mein Gallery ka purana basic popup viewer replace karke alag-alag
-Photo, Video, Audio aur PDF full-screen player interfaces diye gaye hain.
-Aapke folder-management aur existing Gallery upload / storage-load code ko
-barqarar rakha gaya hai.
+IS UPDATE MEIN
+--------------
+1. Dashboard ke liye ek independent session bridge add kiya gaya hai. Ye
+   shared Supabase browser session ko dobara read karke Sign In welcome card
+   ko hide aur role-based workspace ko show karta hai.
+2. Role ke hisaab se Reader, Contributor, Author, Editor, Admin aur Super
+   Admin ke dashboard shortcut cards render hote hain.
+3. QR Login ke browser error ko zyada useful banaya gaya hai.
+4. qr-auth Edge Function mein strict allow-list CORS add kiya gaya hai.
+   Production URL ke saath screenshot mein dikhne wala legacy alias bhi allow
+   hai: https://rkblogspher.netlify.app
 
-INSTALLATION
-------------
-1. ZIP extract karein.
-2. Is folder ki 3 files ko website ke ROOT folder mein upload karke purani
-   same-name files replace karein:
-      - gallery.html
-      - gallery.css
-      - gallery.js
-3. config.js, style.css, common-header.js, common-header.css aur baaki website
-   files ko replace/delete na karein.
-4. Puri website Netlify par deploy karein.
-5. Browser mein Gallery kholkar hard refresh karein.
-
-FEATURES
---------
-PHOTO VIEWER:
-- Full-screen dark/neon viewer, photo strip, previous/next
-- Zoom, pan (zoom ke baad drag), rotate, fit/reset, slideshow
-- Browser-local favorite, share, download, image dimensions/info
-- Preview-only filters; original file change nahi hoti
-
-VIDEO PLAYER:
-- Native browser playback, seek bar, volume aur fullscreen controls
-- Play/pause, +/- 10 seconds, mute, repeat, playback speed
-- Picture-in-Picture (supported browser mein), playlist/next video
-- Captions sirf tab jab video file mein caption track ho
-
-AUDIO PLAYER:
-- Custom audio player, progress, volume, play/pause, previous/next
-- Repeat, shuffle, playback speed, track details
-- Minimize karke tab ke andar background playback jaari rakh sakte hain
-  (browser/tab ko band karne ya system dwara suspend karne par guarantee nahi)
-
-PDF VIEWER:
-- PDF.js based page rendering, page thumbnails, page navigation
-- Zoom, fit page, fit width, rotate, text search
-- Browser-local bookmarks aur private notes
-- Open to Print / open original / download
-- Agar PDF.js CDN available na ho to browser PDF viewer fallback
-
-IMPORTANT LIMITATIONS
+WEBSITE FILES REPLACE
 ---------------------
-- PDF notes aur bookmarks sirf current browser ke local storage mein save hote
-  hain. Ye original PDF file mein embed ya Supabase par sync nahi hote.
-- PDF text markup (highlight/underline/strikethrough), PDF signing, format
-  conversion, page insert/delete/reorder, password changes aur PDF export/edit
-  is update mein implement nahi kiye gaye.
-- Photo filters sirf viewer preview ko badalte hain; original uploaded image
-  modify nahi hoti. True 4K upscaling nahi hota; source file ki original
-  resolution hi display hoti hai.
-- Video quality selector/casting unavailable hain jab tak multiple renditions
-  ya compatible media service na ho. Browser support ke hisaab se controls
-  alag dikh sakte hain.
-- PDF.js ek CDN se load hota hai. Internet ya CDN unavailable ho to native
-  browser PDF viewer fallback use hoga.
+1. dashboard.html
+2. auth.js
+3. dashboard-session.js (nayi file)
 
-DATABASE
---------
-Is viewer replacement ke liye naya SQL nahi chahiye. Aapke pehle se run kiye
-Gallery folder migration aur folder_id column ko dobara run karne ki zaroorat
-nahi hai. Purane Gallery records/storage paths ko delete nahi kiya jayega.
+In files ko Netlify website ke root folder mein upload/replace karein.
+app.js, config.js, common-header.js, CSS aur Gallery files ko is update ke
+liye replace karna zaroori nahi hai.
 
-CHECKS
-------
-- JavaScript syntax check: passed
-- HTML parsing and duplicate-ID check: passed
-- Gallery element references check: passed
-- ZIP archive integrity: checked before delivery
-- Live Netlify/Supabase integration test: not performed in this environment
+QR EDGE FUNCTION UPDATE (ZAROORI)
+---------------------------------
+QR Login tabhi chalega jab Supabase mein qr-auth function deployed ho.
+1. Is ZIP se supabase/functions/qr-auth/index.ts ko apne project mein isi
+   folder structure ke saath rakhein.
+2. Supabase CLI se deploy karein:
+   supabase functions deploy qr-auth --no-verify-jwt
+3. Supabase Dashboard > Edge Functions > qr-auth > Secrets mein ye values
+   confirm karein:
+   SITE_URL = https://rkblogsphere.netlify.app
+   ALLOWED_ORIGINS = https://rkblogsphere.netlify.app,https://rkblogspher.netlify.app
+   SUPABASE_SERVICE_ROLE_KEY = project ka service role secret (sirf server-side)
+4. SUPABASE_URL bhi function environment mein available hona chahiye.
+5. QR login table pehle banayi ja chuki hai to SQL dobara chalane ki zaroorat nahi.
+   Agar table missing ho, pichhle package ka RK_BlogSphere_QR_Login_Setup.sql
+   ek baar run karein.
+6. Browser mein auth page hard refresh karein aur QR dubara generate karein.
+
+IMPORTANT SECURITY
+------------------
+- Service role key ko config.js, Netlify frontend variables, HTML ya chat mein
+  kabhi na daalein.
+- --no-verify-jwt sirf is function ke liye hai; function khud phone session ko
+  approve action par validate karta hai.
+- ALLOWED_ORIGINS mein sirf apne actual website origins rakhein.
+
+TEST
+----
+- JavaScript syntax check aur ZIP integrity check ki gayi.
+- Live Netlify/Supabase deployment is package se automatically nahi hota.
+- Agar QR error rahe, Supabase Edge Functions > qr-auth > Logs ka latest error
+  text share karein; secrets ya keys share na karein.
