@@ -510,3 +510,33 @@ img.rkb-logo-image { padding: 5px !important; }
   .rk-header-logo-img { width: 82px; height: 50px; }
   .rk-footer-brand img { width: 56px; height: 42px; }
 }
+
+/* Single account entry button for guests. */
+#siteHeader #authArea{gap:8px;}
+#siteHeader #authArea>a.rk-auth-btn.rk-signup-btn{
+  min-width:150px;padding:11px 17px;border:1px solid #fde68a;
+  color:#2b174e;background:linear-gradient(105deg,#fbbf24,#fb7185 54%,#a78bfa);
+  box-shadow:0 6px 18px rgba(0,0,0,.2);font-weight:900;text-decoration:none;
+}
+#siteHeader #authArea>a.rk-auth-btn.rk-signup-btn:hover{filter:brightness(1.08);transform:translateY(-1px);}
+
+/* Colourful page surfaces used by standalone dashboard and internal panels. */
+body:not(.rk-auth-page){background:linear-gradient(135deg,#f1f5ff 0%,#fff5fa 50%,#ecfeff 100%);background-attachment:fixed;}
+body:not(.rk-auth-page) main article,body:not(.rk-auth-page) main .card,body:not(.rk-auth-page) main .panel,body:not(.rk-auth-page) main .settings-card,body:not(.rk-auth-page) main .p4-card,body:not(.rk-auth-page) main .p5-card,body:not(.rk-auth-page) main .p6-card{border-color:#ddd6fe;box-shadow:0 10px 28px rgba(70,55,150,.10);}
+body:not(.rk-auth-page) main .phase1-card,
+body:not(.rk-auth-page) main .about-card,
+body:not(.rk-auth-page) main .p2-card,
+body:not(.rk-auth-page) main .p4-card,
+body:not(.rk-auth-page) main .p5-section,
+body:not(.rk-auth-page) main .p6-card,
+body:not(.rk-auth-page) main .p3-comments-section,
+body:not(.rk-auth-page) main .p3-related-section{
+  background:linear-gradient(145deg,#ffffff 0%,#f0f4ff 60%,#fff1f7 100%);
+  border:1px solid #ddd6fe;border-radius:18px;box-shadow:0 10px 26px rgba(75,55,150,.10);
+}
+body:not(.rk-auth-page) main .p5-stat,
+body:not(.rk-auth-page) main .p6-status-card,
+body:not(.rk-auth-page) main .p2-stats>*{
+  background:linear-gradient(125deg,#e0e7ff,#fce7f3 58%,#cffafe);
+  border:1px solid #c4b5fd;border-radius:15px;
+}

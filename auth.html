@@ -3,77 +3,92 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#172554">
+  <meta name="theme-color" content="#312e81">
   <title>Sign In / Sign Up | RK BlogSphere</title>
-  <style>
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(135deg,#081a3a,#183e78 55%,#673ab7);display:block;padding:0;color:#172033}.auth-shell{width:min(calc(100% - 28px),490px);margin:38px auto;background:#fff;border-radius:24px;padding:30px;box-shadow:0 24px 70px #0005}.brand{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:22px;text-align:left}.brand img{width:82px;height:65px;object-fit:contain}.brand strong{display:block;font-size:22px;color:#102b59}.brand small{color:#64748b}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:5px;border-radius:13px;background:#edf2fb;margin:20px 0}.tabs a{text-align:center;text-decoration:none;padding:11px;border-radius:10px;color:#334155;font-weight:750}.tabs a.active{background:#174a91;color:#fff;box-shadow:0 3px 10px #174a912a}h1{margin:8px 0 5px;font-size:27px;color:#102b59}.intro{margin:0 0 20px;color:#64748b}form{display:grid;gap:11px}label{font-weight:700;font-size:14px;color:#26364d}input{width:100%;padding:13px 14px;border:1px solid #cbd5e1;border-radius:11px;font:inherit;color:#172033;outline:none}input:focus{border-color:#2563eb;box-shadow:0 0 0 3px #2563eb20}.submit{border:0;border-radius:11px;padding:14px;background:linear-gradient(110deg,#174a91,#6d28d9);color:white;font:inherit;font-weight:800;cursor:pointer;margin-top:6px}.submit:disabled{opacity:.65;cursor:wait}.message{min-height:22px;margin:5px 0 0;font-size:14px;line-height:1.5}.message.error{color:#b91c1c}.message.success{color:#166534}.back{text-align:center;margin:18px 0 0}.back a{color:#174a91;font-weight:700;text-decoration:none}.auth-recovery-links{display:flex;justify-content:center;gap:18px;flex-wrap:wrap;margin:15px 0 0;font-size:13px}.auth-recovery-links a{color:#174a91;font-weight:750;text-decoration:none}.recovery-panel{margin-top:15px;padding:15px;border:1px solid #d7e1f0;border-radius:13px;background:#f7faff}.recovery-panel[hidden]{display:none!important}.recovery-panel h2{font-size:17px;margin:0 0 8px;color:#102b59}.recovery-panel p{font-size:13px;line-height:1.6;color:#475569;margin:0 0 10px}.recovery-panel form{display:grid;gap:10px}.recovery-panel button{border:0;border-radius:10px;padding:11px 13px;background:#174a91;color:white;font:inherit;font-weight:750;cursor:pointer}.recovery-panel button:disabled{opacity:.6}.fine{font-size:12px;color:#64748b;text-align:center;margin:18px 0 0;line-height:1.5}@media(max-width:420px){.auth-shell{margin:24px auto;padding:22px}.brand img{width:66px}.brand strong{font-size:19px}}
-  </style>
-  <link rel="stylesheet" href="common-header.css?v=20261203-public-nav-white-logo1">
-  <link rel="stylesheet" href="ios-origin.css">
+  <link rel="stylesheet" href="auth.css">
 </head>
-<body>
-  <main class="auth-shell">
-    <div class="brand">
-      <img data-rk-site-logo src="rk-blogspheere-logo.png" alt="RK BlogSphere logo" onerror="this.style.display='none'">
-      <div><strong>RK BlogSphere</strong><small>Read • Learn • Grow</small></div>
-    </div>
-    <nav class="tabs" aria-label="Authentication options">
-      <a id="loginTab" href="#login">Sign In</a>
-      <a id="signupTab" href="#signup">Sign Up</a>
-    </nav>
-    <h1 id="authTitle">Welcome Back</h1>
-    <p class="intro" id="authIntro">Sign in to continue to RK BlogSphere.</p>
-    <form id="authForm" novalidate>
-      <div id="nameField" hidden>
-        <label for="fullName">Full Name</label>
-        <input id="fullName" name="fullName" type="text" minlength="2" autocomplete="name" placeholder="Enter your full name">
+<body class="rk-auth-page">
+  <main class="auth-layout">
+    <section class="auth-card" aria-labelledby="authTitle">
+      <div class="auth-brand">
+        <div class="auth-logo-wrap"><img data-rk-site-logo src="rk-blogspheere-logo.png" alt="RK BlogSphere logo"></div>
+        <div><span class="brand-kicker">READ • LEARN • GROW</span><strong>RK BlogSphere</strong><small>Your knowledge community</small></div>
       </div>
-      <div id="emailField">
-        <label for="email">Email Address</label>
-        <input id="email" name="email" type="email" autocomplete="email" required placeholder="Enter your email">
+
+      <div class="auth-tabs" role="tablist" aria-label="Account access">
+        <button id="loginTab" class="active" type="button" role="tab" aria-selected="true">Sign In</button>
+        <button id="signupTab" type="button" role="tab" aria-selected="false">Sign Up</button>
       </div>
-      <div>
-        <label for="password">Password</label>
-        <input id="password" name="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Enter your password">
+
+      <div id="passwordAuthPanel">
+        <h1 id="authTitle">Welcome Back!</h1>
+        <p class="auth-intro" id="authIntro">Sign in to continue to your RK BlogSphere account.</p>
+        <form id="authForm" novalidate>
+          <div id="nameField" hidden>
+            <label for="fullName">Full Name</label>
+            <input id="fullName" name="fullName" type="text" minlength="2" autocomplete="name" placeholder="Enter your full name">
+          </div>
+          <div>
+            <label for="email">Email Address</label>
+            <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+          </div>
+          <div>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" minlength="6" autocomplete="current-password" required placeholder="Enter your password">
+          </div>
+          <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+          <button id="submitButton" class="primary-action" type="submit">Sign In</button>
+        </form>
+        <div class="auth-links" id="authRecoveryLinks">
+          <button id="forgotPasswordLink" type="button">Forgot Password?</button>
+          <button id="forgotUserIdLink" type="button">Forgot User ID?</button>
+        </div>
       </div>
-      <p id="authMessage" class="message" role="status" aria-live="polite"></p>
-      <button id="submitButton" class="submit" type="submit">Sign In</button>
-    </form>
-    <div class="auth-recovery-links" id="authRecoveryLinks">
-      <a href="#forgot-password" id="forgotPasswordLink">Forgot Password?</a>
-      <a href="#forgot-user-id" id="forgotUserIdLink">Forgot User ID?</a>
-    </div>
-    <section class="recovery-panel" id="forgotPasswordPanel" hidden>
-      <h2>Reset your password</h2>
-      <p>Enter the email address used when you created your account. Supabase will send a secure password reset link.</p>
-      <form id="forgotPasswordForm">
-        <input id="recoveryEmail" type="email" autocomplete="email" required placeholder="Registered email address">
-        <button id="sendResetLink" type="submit">Send Reset Link</button>
-      </form>
-      <p class="message" id="forgotPasswordMessage" role="status" aria-live="polite"></p>
+
+      <section id="qrLoginPanel" class="qr-panel" hidden>
+        <div class="qr-title-row"><div><h2>QR Code Login</h2><p>Scan with your phone camera and approve using your signed-in RK BlogSphere account.</p></div><span class="qr-icon">▦</span></div>
+        <button id="startQrButton" class="qr-start" type="button">Generate Login QR</button>
+        <div id="qrCode" class="qr-code-box" aria-label="Login QR code"></div>
+        <p id="qrStatus" class="qr-status" role="status" aria-live="polite">A fresh, one-time QR code will be created when you tap Generate Login QR.</p>
+        <p class="qr-safety">QR codes expire quickly and can be used only once. Approve only a login you started yourself.</p>
+      </section>
+
+      <div class="auth-mode-switch">
+        <button id="passwordLoginMode" class="selected" type="button">Email & Password</button>
+        <button id="qrLoginMode" type="button">QR Login</button>
+      </div>
+
+      <section id="forgotPasswordPanel" class="aux-panel" hidden>
+        <h2>Reset Password</h2><p>Enter your registered email address. We will send a secure reset link.</p>
+        <form id="forgotPasswordForm"><input id="recoveryEmail" type="email" autocomplete="email" required placeholder="Registered email"><button class="primary-action" type="submit">Send Reset Link</button></form>
+        <p id="forgotPasswordMessage" class="auth-message" role="status"></p><button type="button" class="aux-back" data-auth-back>Back to Sign In</button>
+      </section>
+
+      <section id="forgotUserIdPanel" class="aux-panel" hidden>
+        <h2>Forgot User ID?</h2><p>Your sign-in ID is the email address you used during registration. Your username is only your profile display name.</p><p>Search your inbox for RK BlogSphere verification emails. For further help, contact the website administrator.</p><a href="contact.html">Open Contact Page</a>
+      </section>
+
+      <section id="resetPasswordPanel" class="aux-panel" hidden>
+        <h2>Create a New Password</h2><p>Choose a new password for your account.</p>
+        <form id="resetPasswordForm"><input id="newPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="New password"><input id="confirmNewPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="Confirm new password"><button class="primary-action" type="submit">Update Password</button></form>
+        <p id="resetPasswordMessage" class="auth-message" role="status"></p><button type="button" class="aux-back" data-auth-back>Back to Sign In</button>
+      </section>
+
+      <p class="auth-back"><a href="index.html">← Back to RK BlogSphere</a></p>
+      <p class="auth-security">Protected account access powered by Supabase. Never share your password or login QR code.</p>
     </section>
-    <section class="recovery-panel" id="forgotUserIdPanel" hidden>
-      <h2>Recover your User ID</h2>
-      <p>Your RK BlogSphere sign-in ID is the <strong>email address you used during sign-up</strong>. Your profile username is only a display name and is not used to sign in.</p>
-      <p>Search your email inbox for the RK BlogSphere verification or account messages. If you no longer have access to that email address, contact the website administrator from the Contact page so your identity can be checked safely.</p>
-      <p><a href="contact.html">Open Contact page</a></p>
-    </section>
-    <section class="recovery-panel" id="resetPasswordPanel" hidden>
-      <h2>Create a new password</h2>
-      <p>Choose a new password for your RK BlogSphere account.</p>
-      <form id="resetPasswordForm">
-        <input id="newPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="New password">
-        <input id="confirmNewPassword" type="password" minlength="6" autocomplete="new-password" required placeholder="Confirm new password">
-        <button id="saveNewPassword" type="submit">Update Password</button>
-      </form>
-      <p class="message" id="resetPasswordMessage" role="status" aria-live="polite"></p>
-    </section>
-    <p class="back"><a id="homeLink" href="index.html">← Back to website</a></p>
-    <p class="fine">Your account is secured by Supabase authentication. Never share your password with anyone.</p>
+
+    <aside class="auth-side-panel">
+      <span class="side-orbit orbit-one"></span><span class="side-orbit orbit-two"></span>
+      <div class="side-content"><span class="side-label">YOUR SPACE TO GROW</span><h2>Read. Create.<br><em>Connect.</em></h2><p>Discover ideas, publish your work and manage your personal reading space—all in one community.</p>
+        <div class="side-features"><span>📚 Explore articles</span><span>✍️ Share your knowledge</span><span>🔖 Save what matters</span><span>🛡️ Secure account access</span></div>
+      </div>
+    </aside>
   </main>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
   <script src="config.js"></script>
-  <script src="auth.js?v=20261203-recovery2"></script>
-  <script src="common-header.js?v=20261203-public-nav-white-logo1"></script>
+  <script src="auth.js"></script>
 </body>
 </html>

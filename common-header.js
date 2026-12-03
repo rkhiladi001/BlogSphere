@@ -4,6 +4,7 @@
 
   const ROLE_NAMES = {
     user: "Reader",
+    contributor: "Contributor",
     author: "Author",
     editor: "Editor",
     admin: "Admin",
@@ -16,22 +17,22 @@
     ["Content", "phase2-articles.html", ["guest"]],
     ["About", "about.html", ["guest"]],
     ["FAQ", "faq.html", ["guest"]],
-    ["Write Article", "phase2-write.html", ["author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
+    ["Write Article", "phase2-write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Gallery", "gallery.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
-    ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]]
+    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]]
   ];
 
   const PAGE_ACCESS = {
-    "write.html": ["author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["author", "editor", "admin", "super_admin"],
-    "phase2-write.html": ["author", "editor", "admin", "super_admin"],
-    "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
-    "my-account.html": ["user", "author", "editor", "admin", "super_admin"],
+    "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "gallery.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
@@ -56,7 +57,7 @@
   }
 
   function normalizeRole(role) {
-    if (role === "reader" || role === "contributor") return "user";
+    if (role === "reader") return "user";
     return Object.prototype.hasOwnProperty.call(ROLE_NAMES, role) ? role : "user";
   }
 
@@ -110,8 +111,7 @@
           </a>
           <div class="rk-account-tools">
             <div id="authArea" class="rk-auth-area" aria-label="Account controls">
-              <a class="rk-auth-btn" href="${authURL("login")}">Sign In</a>
-              <a class="rk-auth-btn rk-signup-btn" href="${authURL("signup")}">Sign Up</a>
+              <a class="rk-auth-btn rk-signup-btn" href="${authURL("login")}">Sign In / Sign Up</a>
             </div>
           </div>
         </div>
@@ -143,8 +143,7 @@
 
     if (!context.session?.user) {
       area.innerHTML = `
-        <a class="rk-auth-btn" href="${authURL("login")}">Sign In</a>
-        <a class="rk-auth-btn rk-signup-btn" href="${authURL("signup")}">Sign Up</a>`;
+        <a class="rk-auth-btn rk-signup-btn" href="${authURL("login")}">Sign In / Sign Up</a>`;
       return;
     }
 

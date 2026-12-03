@@ -85,7 +85,7 @@
 
 body > header,
 .site-header,
-#rkLegacyHeader,
+#siteHeader,
 .main-header {
   background: linear-gradient(
     110deg,
@@ -102,7 +102,7 @@ body > header,
 /* Header navigation links */
 body > header a,
 .site-header a,
-#rkLegacyHeader a,
+#siteHeader a,
 .main-header a {
   color: #ffffff !important;
   transition: 0.25s ease;
@@ -110,7 +110,7 @@ body > header a,
 
 body > header a:hover,
 .site-header a:hover,
-#rkLegacyHeader a:hover,
+#siteHeader a:hover,
 .main-header a:hover {
   color: #ffd34d !important;
 }
@@ -118,7 +118,7 @@ body > header a:hover,
 /* Header buttons */
 body > header button,
 .site-header button,
-#rkLegacyHeader button,
+#siteHeader button,
 .main-header button {
   border: 1px solid #ffffff !important;
   border-radius: 10px !important;
@@ -127,7 +127,7 @@ body > header button,
 
 body > header button:hover,
 .site-header button:hover,
-#rkLegacyHeader button:hover,
+#siteHeader button:hover,
 .main-header button:hover {
   background: #ffbd35 !important;
   color: #17105c !important;
@@ -137,7 +137,7 @@ body > header button:hover,
 @media (max-width: 600px) {
   body > header,
   .site-header,
-  #rkLegacyHeader,
+  #siteHeader,
   .main-header {
     padding: 12px !important;
   }
@@ -146,7 +146,7 @@ body > header button:hover,
 /* RK BlogSphere - Clear Header Logo */
 
 .site-header img,
-#rkLegacyHeader img,
+#siteHeader img,
 .main-header img,
 body > header img {
   width: 170px !important;
@@ -168,7 +168,7 @@ body > header img {
 
 @media (max-width: 600px) {
   .site-header img,
-  #rkLegacyHeader img,
+  #siteHeader img,
   .main-header img,
   body > header img {
     width: 135px !important;
@@ -1605,3 +1605,71 @@ footer a {
     padding: 20px;
   }
 }
+
+/* RK BlogSphere colourful site theme refresh (shared across pages) */
+:root{
+  --rkb-violet:#6d28d9;--rkb-blue:#2563eb;--rkb-pink:#db2777;--rkb-cyan:#0891b2;
+  --rkb-gold:#f59e0b;--rkb-green:#059669;--rkb-ink:#18234a;
+}
+html,body{min-height:100%;}
+body{
+  background:linear-gradient(135deg,#f1f5ff 0%,#fff4fa 46%,#effcff 100%);
+  background-attachment:fixed;
+  color:var(--rkb-ink);
+}
+main{color:var(--rkb-ink);}
+.hero{
+  color:#fff;
+  background:linear-gradient(120deg,#172554 0%,#4338ca 38%,#7e22ce 69%,#be185d 100%);
+  box-shadow:inset 0 -5px 0 rgba(255,255,255,.12);
+}
+.hero h1,.hero h2,.hero p{color:#fff;}
+.hero h1 span{color:#fde68a;}
+.hero .eyebrow{color:#a5f3fc;}
+.artcard{background:linear-gradient(145deg,#0f766e,#2563eb 48%,#9333ea);border:1px solid #ffffff45;}
+.postcard,.single-post,.writebox,.dashbox,.dashboard-panel,.dashboard-section{
+  border:1px solid #d9d5ff;
+  box-shadow:0 12px 32px rgba(58,48,130,.11);
+}
+.postcard{background:linear-gradient(155deg,#fff 0%,#f7f8ff 70%,#fff4fa 100%);transition:transform .2s,box-shadow .2s;}
+.postcard:hover{transform:translateY(-4px);box-shadow:0 18px 36px rgba(78,55,150,.16);}
+.writebox,.dashbox,.dashboard-panel{background:linear-gradient(145deg,#fff 0%,#f3f4ff 58%,#fff2f7 100%);}
+.dashboard-section{background:linear-gradient(145deg,#fff,#eef6ff 68%,#fdf2f8);}
+.btn,.dashboard-page button,.writebox button,.dashbox button,.postactions button,.smallbtn{
+  border:0;background:linear-gradient(105deg,#4338ca,#7c3aed 55%,#db2777);color:#fff;
+  border-radius:11px;font-weight:800;box-shadow:0 5px 14px rgba(93,65,185,.17);
+}
+.btn.secondary{background:linear-gradient(110deg,#dbeafe,#ede9fe);color:#332a70;}
+.dashboard-page input:focus,.dashboard-page textarea:focus,.dashboard-page select:focus,
+.writebox input:focus,.writebox textarea:focus,.writebox select:focus{
+  outline:none;border-color:#8b5cf6;box-shadow:0 0 0 4px rgba(139,92,246,.13);
+}
+.dashboard-page{max-width:1180px;margin:28px auto;padding:20px;}
+.dashboard-heading h1{font-size:clamp(30px,5vw,42px);font-weight:950;letter-spacing:-1px;color:#33217b;}
+.dashboard-heading span{color:#7c3aed;font-weight:800;}
+.dashboard-panel{padding:clamp(15px,3vw,28px);border-radius:25px;}
+.dashboard-welcome{padding:26px;border-radius:20px;text-align:center;color:white;background:linear-gradient(120deg,#1e3a8a,#6d28d9 56%,#be185d);box-shadow:0 13px 26px #4338ca2b;}
+.dashboard-welcome h2,.dashboard-welcome p{color:white;}
+.dashboard-welcome-icon{width:58px;height:58px;margin:0 auto 12px;display:grid;place-items:center;border-radius:18px;background:#ffffff24;font-size:28px;}
+.dashboard-welcome button{background:linear-gradient(100deg,#f59e0b,#fde047)!important;color:#30204f!important;padding:12px 24px;}
+.rk-role-panel{display:block;margin:0 0 20px;padding:clamp(18px,3vw,30px);border-radius:23px;color:#fff;background:linear-gradient(130deg,#1e3a8a 0%,#5b21b6 48%,#be185d 100%);box-shadow:0 16px 36px rgba(57,37,135,.23);}
+.rk-role-panel[hidden],.dashboard-page [hidden]{display:none!important;}
+.rk-role-panel-head{display:flex;justify-content:space-between;align-items:flex-start;gap:15px;flex-wrap:wrap;}
+.rk-role-eyebrow{font-size:11px;font-weight:900;letter-spacing:2px;color:#bae6fd;}
+.rk-role-panel-head h2{font-size:clamp(24px,4vw,33px);margin:7px 0;color:#fff;}
+.rk-role-panel-head p{margin:0;color:#e0e7ff;line-height:1.6;}
+.rk-role-badge{padding:9px 13px;border-radius:999px;color:#312e81;background:linear-gradient(110deg,#fde68a,#fbcfe8);font-size:12px;font-weight:950;}
+.rk-role-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0;}
+.rk-role-stat{padding:16px;border:1px solid #ffffff38;border-radius:16px;background:linear-gradient(145deg,#ffffff22,#ffffff0c);backdrop-filter:blur(6px);}
+.rk-role-stat span{display:block;color:#e0e7ff;font-size:12px;font-weight:750;}
+.rk-role-stat strong{display:block;color:#fff;font-size:27px;margin-top:4px;}
+.rk-role-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;}
+.rk-role-card{min-height:155px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:17px;border:1px solid #ffffff6b;border-radius:17px;background:linear-gradient(150deg,#fff 0%,#f0f4ff 65%,#fff0f7 100%);color:#29305f;text-decoration:none;box-shadow:0 7px 20px #160d4728;transition:transform .18s,box-shadow .18s;}
+.rk-role-card:hover{transform:translateY(-3px);box-shadow:0 13px 25px #160d4738;}
+.rk-role-card-icon{font-size:25px;width:43px;height:43px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(130deg,#dbeafe,#f5d0fe);}
+.rk-role-card-title{font-weight:950;color:#30256f;}
+.rk-role-card-text{font-size:12px;line-height:1.55;color:#65708d;}
+.rk-role-card-open{margin-top:auto;color:#6d28d9;font-size:12px;font-weight:950;}
+.dashboard-section h2{color:#49309a;}
+@media(max-width:760px){.rk-role-stats{grid-template-columns:repeat(2,minmax(0,1fr));}.rk-role-card-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+@media(max-width:460px){.rk-role-card-grid{grid-template-columns:1fr;}.rk-role-stat strong{font-size:23px;}.dashboard-page{padding:10px;}.dashboard-panel{padding:12px;}}

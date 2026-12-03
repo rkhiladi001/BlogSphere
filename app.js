@@ -31,14 +31,6 @@
     })[char]);
   }
 
-  // One site-wide logo source for static and dynamically rendered brand marks.
-  function activeSiteLogo() {
-    const configured = state.settings?.site_logo_url ?? state.settings?.logo_url;
-    if (typeof configured === 'string' && configured.trim()) return configured.trim();
-    if (configured && typeof configured === 'object' && typeof configured.url === 'string') return configured.url;
-    return 'rk-blogspheere-logo.png';
-  }
-
   // USER PERMISSIONS
   function isLoggedIn() {
     return !!state.session?.user;
@@ -221,7 +213,7 @@
     area.innerHTML = isLoggedIn()
       ? `<span class="auth-user-name">${esc(getUserName())}</span>
          <button class="btn auth-btn" type="button" data-action="logout">Log Out</button>`
-      : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
+      : `<button class="btn auth-btn" type="button" data-action="auth">Sign In / Sign Up</button>`;
   }
 
   // AUTH MODAL
@@ -669,15 +661,12 @@
       heroDescription.textContent = settings.hero_description;
     }
 
-    const logoURL = activeSiteLogo();
-    document.querySelectorAll('img.rkb-logo-image, img[data-rk-site-logo], .home-article-brand img, #siteLogo').forEach(image => {
-      image.src = logoURL;
-      image.hidden = false;
-    });
-    const socialImage = document.querySelector('meta[property="og:image"]');
-    const twitterImage = document.querySelector('meta[name="twitter:image"]');
-    if (socialImage) socialImage.setAttribute('content', new URL(logoURL, location.href).href);
-    if (twitterImage) twitterImage.setAttribute('content', new URL(logoURL, location.href).href);
+    const logo = $('siteLogo');
+
+    if (logo && settings.logo_url) {
+      logo.src = settings.logo_url;
+      logo.hidden = false;
+    }
   }
 
   // LOAD CATEGORIES
@@ -827,7 +816,7 @@
             <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
             <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
             <div class="home-article-meta">
-              <span class="home-article-brand"><img src="${esc(activeSiteLogo())}" alt="" loading="lazy"> RK BlogSphere</span>
+              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
               <span>${esc(post.author_name || 'Author')}</span>
               <span>${formatDate(post.created_at)}</span>
             </div>
@@ -1616,7 +1605,7 @@
     const cards = {
       user: [
         { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
-        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
+        { title: 'Reader Hub', text: 'Open your reading workspace and reader tools.', href: 'phase3-reader.html', icon: '📖' },
         { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
         { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
         { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
@@ -1651,12 +1640,13 @@
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
         { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
-        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
+        { title: 'Reader Hub', text: 'Open reader activity and published content tools.', href: 'phase3-reader.html', icon: '📖' },
         commonAccount
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
+        { title: 'Gallery Management', text: 'Organize private media and manage Gallery folders.', href: 'gallery.html', icon: '🗂️' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
@@ -1780,7 +1770,7 @@
     const dashboardLoginButton = $('dashboardWelcome')?.querySelector('button');
     if (dashboardLoginButton) {
       dashboardLoginButton.removeAttribute('onclick');
-      dashboardLoginButton.dataset.action = 'login';
+      dashboardLoginButton.dataset.action = 'auth';
     }
 
     document.addEventListener('click', async event => {
@@ -1794,7 +1784,8 @@
       if (!target) return;
 
       if (target.closest('#dashboardWelcome')) {
-        openAuthModal('login');
+        const next = location.pathname.split('/').pop() + location.hash;
+        location.assign(`auth.html?next=${encodeURIComponent(next)}`);
         return;
       }
 
@@ -1803,13 +1794,10 @@
         return;
       }
 
-      if (target.dataset.action === 'login') {
-        openAuthModal('login');
-        return;
-      }
-
-      if (target.dataset.action === 'signup') {
-        openAuthModal('signup');
+      if (target.dataset.action === 'auth' || target.dataset.action === 'login' || target.dataset.action === 'signup') {
+        const next = location.pathname.split('/').pop() + location.hash;
+        const mode = target.dataset.action === 'signup' ? '&mode=signup' : '';
+        location.assign(`auth.html?next=${encodeURIComponent(next)}${mode}`);
         return;
       }
 
@@ -2029,8 +2017,8 @@
 
   // GLOBAL FUNCTIONS FOR HTML BUTTONS
   window.BLOGSPHERE = {
-    openLogin: () => openAuthModal('login'),
-    openSignup: () => openAuthModal('signup'),
+    openLogin: () => location.assign(`auth.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.hash)}`),
+    openSignup: () => location.assign(`auth.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.hash)}&mode=signup`),
     openProfile,
     logout,
     closeModal,
