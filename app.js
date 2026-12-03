@@ -213,7 +213,7 @@
     area.innerHTML = isLoggedIn()
       ? `<span class="auth-user-name">${esc(getUserName())}</span>
          <button class="btn auth-btn" type="button" data-action="logout">Log Out</button>`
-      : `<button class="btn auth-btn" type="button" data-action="auth">Sign In / Sign Up</button>`;
+      : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
   // AUTH MODAL
@@ -732,11 +732,11 @@
     setStatus('Loading articles...');
 
     try {
+      // RLS is the security boundary. Fetch rows visible to this visitor,
+      // then normalize legacy Published / whitespace variants in the UI.
       let query = state.db
         .from('posts')
-        .select('*')
-        // Case-insensitive exact match: keeps drafts/private posts excluded.
-        .ilike('status', 'published');
+        .select('*');
 
       const sort = $('articleSort')?.value || 'newest';
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
@@ -758,7 +758,9 @@
 
       if (error) throw error;
 
-      state.posts = data || [];
+      state.posts = (data || []).filter(post =>
+        ['published', 'approved', 'live'].includes(String(post.status || '').trim().toLowerCase())
+      );
 
       renderPosts();
 
@@ -1605,14 +1607,14 @@
     const cards = {
       user: [
         { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
-        { title: 'Reader Hub', text: 'Open your reading workspace and reader tools.', href: 'phase3-reader.html', icon: '📖' },
+        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
         { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
         { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
         { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
         commonAccount
       ],
       contributor: [
-        { title: 'Write Article', text: 'Open the complete article editor and save your work as a draft.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Write Article', text: 'Create an article and save it as a draft.', href: 'dashboard.html#write-section', icon: '✍️' },
         { title: 'My Drafts', text: 'Continue editing your saved drafts.', href: 'dashboard.html#my-posts-section', icon: '📝' },
         { title: 'Submitted Articles', text: 'Check articles sent to the editorial team.', href: 'dashboard.html#my-posts-section', icon: '📤' },
         { title: 'Review Feedback', text: 'Check editorial feedback and notifications.', href: 'phase4-account.html#p4-notifications', icon: '🗨️' },
@@ -1620,7 +1622,7 @@
         commonAccount
       ],
       author: [
-        { title: 'Write Article', text: 'Open the complete article editor and submit a new article.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Write Article', text: 'Create and submit a new article.', href: 'dashboard.html#write-section', icon: '✍️' },
         { title: 'Advanced Editor', text: 'Use the full writing and SEO editor.', href: 'phase2-write.html', icon: '🧰' },
         { title: 'My Articles', text: 'Edit your own articles and check their status.', href: 'dashboard.html#my-posts-section', icon: '📚' },
         { title: 'Article Performance', text: 'See your article status summary on this dashboard.', href: 'dashboard.html#rolePanel', icon: '📈' },
@@ -1639,14 +1641,13 @@
         { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
-        { title: 'Article Editor', text: 'Open the advanced editor to create or update permitted articles.', href: 'phase2-write.html', icon: '✍️' },
-        { title: 'Reader Hub', text: 'Open reader activity and published content tools.', href: 'phase3-reader.html', icon: '📖' },
+        { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
         commonAccount
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
-        { title: 'Gallery Management', text: 'Organize private media and manage Gallery folders.', href: 'gallery.html', icon: '🗂️' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
@@ -1684,7 +1685,7 @@
       </div>
       <div class="rk-role-stats">${stats.map(item => `<div class="rk-role-stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('')}</div>
       <div class="rk-role-card-grid">${rolePanelCards(role).map(card => `
-        <a class="rk-role-card" href="${esc(card.href)}" data-role-feature="${esc(card.title)}" aria-label="${esc(card.title)}: ${esc(card.text)}"><span class="rk-role-card-icon">${card.icon}</span><span class="rk-role-card-title">${esc(card.title)}</span><span class="rk-role-card-text">${esc(card.text)}</span><span class="rk-role-card-open">Open →</span></a>
+        <a class="rk-role-card" href="${esc(card.href)}"><span class="rk-role-card-icon">${card.icon}</span><span class="rk-role-card-title">${esc(card.title)}</span><span class="rk-role-card-text">${esc(card.text)}</span><span class="rk-role-card-open">Open →</span></a>
       `).join('')}</div>
     `;
   }
@@ -1770,7 +1771,7 @@
     const dashboardLoginButton = $('dashboardWelcome')?.querySelector('button');
     if (dashboardLoginButton) {
       dashboardLoginButton.removeAttribute('onclick');
-      dashboardLoginButton.dataset.action = 'auth';
+      dashboardLoginButton.dataset.action = 'login';
     }
 
     document.addEventListener('click', async event => {
@@ -1784,8 +1785,7 @@
       if (!target) return;
 
       if (target.closest('#dashboardWelcome')) {
-        const next = location.pathname.split('/').pop() + location.hash;
-        location.assign(`auth.html?next=${encodeURIComponent(next)}`);
+        openAuthModal('login');
         return;
       }
 
@@ -1794,10 +1794,13 @@
         return;
       }
 
-      if (target.dataset.action === 'auth' || target.dataset.action === 'login' || target.dataset.action === 'signup') {
-        const next = location.pathname.split('/').pop() + location.hash;
-        const mode = target.dataset.action === 'signup' ? '&mode=signup' : '';
-        location.assign(`auth.html?next=${encodeURIComponent(next)}${mode}`);
+      if (target.dataset.action === 'login') {
+        openAuthModal('login');
+        return;
+      }
+
+      if (target.dataset.action === 'signup') {
+        openAuthModal('signup');
         return;
       }
 
@@ -1912,11 +1915,6 @@
 
     if (session?.user) {
       await loadProfile();
-      // If the full profile query fails but the shared header has already
-      // verified the role with its narrower profile query, keep that role.
-      if (!state.profile && window.RK_HEADER?.session?.user?.id === session.user.id) {
-        state.profile = window.RK_HEADER.profile || null;
-      }
     } else {
       state.profile = null;
       state.userPosts = [];
@@ -1978,7 +1976,7 @@
 
       if (error) throw error;
 
-      await handleAuthState(data.session || window.RK_HEADER?.session || null);
+      await handleAuthState(data.session);
 
       // Support Sign In / Sign Up buttons clicked from pages without app.js.
       const requestedAuth = new URLSearchParams(location.search).get('auth');
@@ -2022,8 +2020,8 @@
 
   // GLOBAL FUNCTIONS FOR HTML BUTTONS
   window.BLOGSPHERE = {
-    openLogin: () => location.assign(`auth.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.hash)}`),
-    openSignup: () => location.assign(`auth.html?next=${encodeURIComponent(location.pathname.split('/').pop() + location.hash)}&mode=signup`),
+    openLogin: () => openAuthModal('login'),
+    openSignup: () => openAuthModal('signup'),
     openProfile,
     logout,
     closeModal,
@@ -2034,15 +2032,7 @@
     deleteCategory,
     submitPost,
     loadModerationQueue,
-    moderatePost,
-    refreshDashboard: async () => {
-      if (!state.db && !initializeSupabase()) throw new Error('Supabase connection is not available.');
-      const { data, error } = await state.db.auth.getSession();
-      if (error) throw error;
-      const session = data?.session || window.RK_HEADER?.session || null;
-      await handleAuthState(session);
-      return { loggedIn: !!session?.user, role: state.profile?.role || 'user' };
-    }
+    moderatePost
   };
 
   // START APPLICATION

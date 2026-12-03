@@ -15,10 +15,9 @@ if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
   return;
 }
 
-const db = window.supabase.createClient(
-  cfg.SUPABASE_URL,
-  cfg.SUPABASE_ANON_KEY
-);
+const db = typeof window.getRKSupabaseClient === "function"
+  ? window.getRKSupabaseClient()
+  : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
 const $ = (id) => document.getElementById(id);
 
@@ -29,11 +28,6 @@ let users = [];
 let logs = [];
 let overview = {};
 let settings = {};
-let publicLinksState = [];
-let vaultRecordsCache = [];
-const WEBSITE_ARCHIVE_BUCKET = "rk-super-admin-website-archives";
-const WEBSITE_ARCHIVE_PREFIX = "archives";
-const MAX_WEBSITE_ZIP_BYTES = 100 * 1024 * 1024;
 
 const roles = [
   "user",
@@ -53,19 +47,10 @@ function escapeHTML(value) {
     .replaceAll("'", "&#039;");
 }
 
-function setText(id, value) {
-  const element = $(id);
-  if (element) element.textContent = String(value ?? "");
-  else console.warn(`[Phase 5] Missing element: #${id}`);
-}
-
 function message(text) {
-  if (!statusBox) {
-    console.error("[Phase 5] #p5Status is missing:", text);
-    return;
-  }
+  if (!statusBox) { console.info("RK BlogSphere Admin:", text); return; }
   statusBox.hidden = false;
-  statusBox.textContent = String(text ?? "");
+  statusBox.textContent = text;
 }
 
 function hideMessage() {
@@ -106,7 +91,7 @@ async function initialize() {
     if (sessionError) throw sessionError;
 
     if (!sessionData.session) {
-      if (appBox) appBox.hidden = true;
+      appBox.hidden = true;
       message("Please log in first. Return to the homepage and sign in.");
       return;
     }
@@ -121,15 +106,15 @@ async function initialize() {
     const isSuperAdmin = currentProfile?.role === "super_admin";
 
     if (!isSuperAdmin) {
-      if (appBox) appBox.hidden = true;
+      appBox.hidden = true;
       message("Access denied. Super Admin permission is required.");
       return;
     }
 
-    if (appBox) appBox.hidden = false;
+    appBox.hidden = false;
     hideMessage();
 
-    setText("p5Year", new Date().getFullYear());
+    if ($("p5Year")) $("p5Year").textContent = new Date().getFullYear();
 
     setupNavigation();
     setupEvents();
@@ -139,9 +124,11 @@ async function initialize() {
     await loadUsers();
     await loadLogs();
     await loadSettings();
+    $("p5UploadSourceZip")?.addEventListener("click", uploadSourceBackup);
+    await loadSourceBackups();
 
   } catch (error) {
-    if (appBox) appBox.hidden = true;
+    appBox.hidden = true;
     message("Phase 5 error: " + error.message);
     console.error(error);
   }
@@ -171,10 +158,6 @@ function setupNavigation() {
       if (section === "admins") {
         renderAdmins();
       }
-      if (section === "vault") {
-        loadVaultRecords();
-        loadWebsiteArchives();
-      }
     });
   });
 }
@@ -192,13 +175,12 @@ function setupEvents() {
   $("p5LoadSettings").addEventListener("click", loadSettings);
   $("p5UploadLogo").addEventListener("click", uploadLogo);
   $("p5SaveTheme").addEventListener("click", saveTheme);
-  $("p5SaveColors").addEventListener("click", saveColors);
-  $("p5AddPublicLink").addEventListener("click", addPublicLink);
-  $("p5SavePublicLinks").addEventListener("click", savePublicLinks);
-  $("p5VaultAdd").addEventListener("click", addVaultRecord);
-  $("p5VaultRefresh").addEventListener("click", loadVaultRecords);
-  $("p5BackupUpload").addEventListener("click", uploadWebsiteZip);
-  $("p5BackupRefresh").addEventListener("click", loadWebsiteArchives);
+  $("p5SaveColors")?.addEventListener("click", saveColors);
+  $("p5SavePublicLinks")?.addEventListener("click", savePublicLinks);
+  $("p5VaultAdd")?.addEventListener("click", addVaultRecord);
+  $("p5SaveSiteUpdates")?.addEventListener("click", saveSiteUpdates);
+  $("p5SaveRunningMessage")?.addEventListener("click", saveRunningMessage);
+  $("p5SavePopupAd")?.addEventListener("click", savePopupAd);
 
   $("p5OpenUsers").addEventListener("click", () => {
     document.querySelector('[data-section="users"]').click();
@@ -221,13 +203,13 @@ async function loadOverview() {
 
     overview = data || {};
 
-    setText("p5UsersCount", overview.users ?? 0);
-    setText("p5PostsCount", overview.posts ?? 0);
-    setText("p5PublishedCount", overview.published_posts ?? 0);
-    setText("p5PendingCount", overview.pending_posts ?? 0);
-    setText("p5CategoriesCount", overview.categories ?? 0);
-    setText("p5CommentsCount", overview.comments ?? 0);
-    setText("p5AdminsCount", overview.admins ?? 0);
+    $("p5UsersCount").textContent = overview.users ?? 0;
+    $("p5PostsCount").textContent = overview.posts ?? 0;
+    $("p5PublishedCount").textContent = overview.published_posts ?? 0;
+    $("p5PendingCount").textContent = overview.pending_posts ?? 0;
+    $("p5CategoriesCount").textContent = overview.categories ?? 0;
+    $("p5CommentsCount").textContent = overview.comments ?? 0;
+    $("p5AdminsCount").textContent = overview.admins ?? 0;
 
   } catch (error) {
     message("Overview error: " + error.message);
@@ -421,6 +403,9 @@ const uiThemes = [
 async function saveSiteSetting(key,value){
   const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
   if(error)throw error;
+  if (window.RK_HEADER?.refresh) {
+    try { await window.RK_HEADER.refresh(); } catch (refreshError) { console.warn("Header settings refresh failed:", refreshError); }
+  }
 }
 
 async function saveColors(){
@@ -432,277 +417,77 @@ async function saveColors(){
   }catch(e){message("Color save error: "+e.message);}
 }
 
-function normalizePublicLinks(value) {
-  let links = value;
-  if (typeof links === "string") {
-    try { links = JSON.parse(links); }
-    catch {
-      const text = links.trim();
-      if (/^https?:\/\//i.test(text)) {
-        try { links = [{ title: new URL(text).hostname, url: text }]; }
-        catch { links = []; }
-      } else links = [];
+async function savePublicLinks(){
+  try{
+    const raw=$("p5PublicLinks").value;
+    const links=JSON.parse(raw);
+    if(!Array.isArray(links))throw Error("Links must be a JSON array");
+    for(const x of links){
+      if(!x.title||!x.url||!/^https?:\/\//i.test(x.url))throw Error("Each link needs title and valid HTTP(S) URL");
     }
-  }
-  if (links && !Array.isArray(links) && typeof links === "object") {
-    links = [links];
-  }
-  if (!Array.isArray(links)) return [];
-  return links.filter(item => item && typeof item.title === "string" && typeof item.url === "string")
-    .map(item => ({ title: item.title.trim(), url: item.url.trim() }))
-    .filter(item => item.title && /^https?:\/\//i.test(item.url));
+    await saveSiteSetting("public_links",links);
+    message("Public links saved.");
+  }catch(e){message("Public links error: "+e.message);}
 }
-
-function renderPublicLinkEditor() {
-  const host = $("p5PublicLinkList");
-  if (!host) return;
-  if (!publicLinksState.length) {
-    host.innerHTML = '<p class="p5-empty-note">No public links added yet.</p>';
-    return;
-  }
-  host.innerHTML = publicLinksState.map((link, index) => `
-    <div class="p5-public-link-row">
-      <div><strong>${escapeHTML(link.title)}</strong><br><a href="${escapeHTML(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(link.url)}</a></div>
-      <button type="button" class="btn danger" data-public-link-remove="${index}">Remove</button>
-    </div>
-  `).join("");
-  host.querySelectorAll("[data-public-link-remove]").forEach(button => {
-    button.addEventListener("click", () => {
-      publicLinksState.splice(Number(button.dataset.publicLinkRemove), 1);
-      renderPublicLinkEditor();
-    });
-  });
+function parseUpdatesText(raw) {
+  return String(raw || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
+    const divider = line.indexOf("|");
+    if (divider < 1) throw new Error('Har update ka format "Title | Message" rakhein.');
+    return { title: line.slice(0, divider).trim(), message: line.slice(divider + 1).trim(), created_at: new Date().toISOString() };
+  }).filter(item => item.title && item.message);
 }
-
-function addPublicLink() {
-  const titleInput = $("p5PublicLinkTitle");
-  const urlInput = $("p5PublicLinkUrl");
-  const title = titleInput.value.trim();
-  const url = urlInput.value.trim();
-  if (!title) { message("Enter a title for the public link."); titleInput.focus(); return; }
-  let parsed;
-  try { parsed = new URL(url); }
-  catch { message("Enter a valid complete URL, including https://"); urlInput.focus(); return; }
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    message("Only HTTP or HTTPS website links are allowed."); return;
-  }
-  if (publicLinksState.some(link => link.url.toLowerCase() === parsed.href.toLowerCase())) {
-    message("This public link is already in the list."); return;
-  }
-  publicLinksState.push({ title, url: parsed.href });
-  titleInput.value = "";
-  urlInput.value = "";
-  renderPublicLinkEditor();
-  message("Link added to the list. Press Save Public Links to publish it.");
-}
-
-async function savePublicLinks() {
+async function saveSiteUpdates() {
   try {
-    if (publicLinksState.some(link => !link.title || !/^https?:\/\//i.test(link.url))) {
-      throw new Error("A link has an invalid title or URL.");
-    }
-    await saveSiteSetting("public_links", publicLinksState);
-    settings.public_links = publicLinksState;
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    message("Public links saved and published to the website footer.");
-  } catch (error) {
-    message("Public links save failed: " + error.message);
-    console.error("Public links save error:", error);
-  }
+    const updates = parseUpdatesText($("p5SiteUpdates")?.value);
+    await saveSiteSetting("site_updates", updates);
+    message("Website notifications saved.");
+  } catch (error) { message("Notifications save failed: " + error.message); }
 }
-
-async function loadVaultRecords() {
-  const host = $("p5VaultRecords");
-  if (!host) return;
-  host.textContent = "Loading private vault...";
+async function saveRunningMessage() {
   try {
-    const { data, error } = await db.from("super_admin_vault")
-      .select("id,title,url,login_id,password_value,notes,created_at")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    vaultRecordsCache = data || [];
-    if (!vaultRecordsCache.length) {
-      host.innerHTML = '<p class="p5-empty-note">Private vault is ready. No records saved yet.</p>';
-      return;
-    }
-    host.innerHTML = vaultRecordsCache.map(record => `
-      <article class="p5-vault-record">
-        <div class="p5-vault-record-head">
-          <strong>${escapeHTML(record.title)}</strong>
-          <small>${escapeHTML(formatDate(record.created_at))}</small>
-        </div>
-        <p><a href="${escapeHTML(record.url || "#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(record.url || "No URL")}</a></p>
-        <p><b>Login:</b> <span>${escapeHTML(record.login_id || "Not set")}</span>
-          <button type="button" class="btn small secondary" data-vault-copy-login="${escapeHTML(record.id)}">Copy ID</button></p>
-        <p><b>Password:</b> <code data-vault-password="${escapeHTML(record.id)}">••••••••</code>
-          <button type="button" class="btn small secondary" data-vault-toggle="${escapeHTML(record.id)}">Show</button>
-          <button type="button" class="btn small secondary" data-vault-copy-password="${escapeHTML(record.id)}">Copy</button></p>
-        ${record.notes ? `<p>${escapeHTML(record.notes)}</p>` : ""}
-        <button type="button" class="btn danger" data-vault-delete="${escapeHTML(record.id)}">Delete Record</button>
-      </article>
-    `).join("");
-
-    host.querySelectorAll("[data-vault-toggle]").forEach(button => {
-      button.addEventListener("click", () => {
-        const record = vaultRecordsCache.find(item => item.id === button.dataset.vaultToggle);
-        const target = host.querySelector(`[data-vault-password="${CSS.escape(button.dataset.vaultToggle)}"]`);
-        if (!record || !target) return;
-        const visible = button.dataset.visible === "true";
-        target.textContent = visible ? "••••••••" : (record.password_value || "Not set");
-        button.dataset.visible = visible ? "false" : "true";
-        button.textContent = visible ? "Show" : "Hide";
-      });
-    });
-    host.querySelectorAll("[data-vault-copy-login]").forEach(button => {
-      button.addEventListener("click", async () => {
-        const record = vaultRecordsCache.find(item => item.id === button.dataset.vaultCopyLogin);
-        try { await navigator.clipboard.writeText(record?.login_id || ""); message("Login ID copied."); }
-        catch { message("Clipboard unavailable on this device."); }
-      });
-    });
-    host.querySelectorAll("[data-vault-copy-password]").forEach(button => {
-      button.addEventListener("click", async () => {
-        const record = vaultRecordsCache.find(item => item.id === button.dataset.vaultCopyPassword);
-        try { await navigator.clipboard.writeText(record?.password_value || ""); message("Password copied."); }
-        catch { message("Clipboard unavailable on this device."); }
-      });
-    });
-    host.querySelectorAll("[data-vault-delete]").forEach(button => {
-      button.addEventListener("click", async () => {
-        if (!confirm("Permanently delete this private vault record?")) return;
-        const { error } = await db.from("super_admin_vault").delete().eq("id", button.dataset.vaultDelete);
-        if (error) { message("Vault delete failed: " + error.message); return; }
-        message("Private vault record deleted.");
-        await loadVaultRecords();
-      });
-    });
-  } catch (error) {
-    host.innerHTML = `<p class="p5-error-note">Vault unavailable: ${escapeHTML(error.message)}. Run the supplied SQL setup and check the Super Admin RLS policy.</p>`;
-    console.error("Private vault loading error:", error);
-  }
+    const value = $("p5RunningMessage")?.value.trim() || "";
+    await saveSiteSetting("running_message", value);
+    message("Running message saved.");
+  } catch (error) { message("Running message save failed: " + error.message); }
 }
-
-async function addVaultRecord() {
+async function savePopupAd() {
   try {
-    const title = $("p5VaultTitle").value.trim();
-    const url = $("p5VaultUrl").value.trim();
-    const login = $("p5VaultLogin").value.trim();
-    const password = $("p5VaultPassword").value;
-    const notes = $("p5VaultNotes").value.trim();
-    if (!title) throw new Error("Website / Account name is required.");
-    let parsedUrl;
-    try { parsedUrl = new URL(url); } catch { throw new Error("Enter a valid URL starting with https://"); }
-    if (!["https:", "http:"].includes(parsedUrl.protocol)) throw new Error("Only HTTP or HTTPS URLs are allowed.");
-    const { error } = await db.from("super_admin_vault").insert({
-      title, url: parsedUrl.href, login_id: login || null,
-      password_value: password || null, notes: notes || null
-    });
-    if (error) throw error;
-    ["p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes"].forEach(id => { $(id).value = ""; });
-    message("Private vault record saved.");
-    await loadVaultRecords();
-  } catch (error) {
-    message("Vault save failed: " + error.message + ". Run the private vault SQL migration if the table/policies are missing.");
-    console.error("Private vault save error:", error);
-  }
+    const enabled = !!$("p5PopupEnabled")?.checked;
+    const title = $("p5PopupTitle")?.value.trim() || "";
+    const messageText = $("p5PopupMessage")?.value.trim() || "";
+    const buttonText = $("p5PopupButtonText")?.value.trim() || "Learn more";
+    const buttonURL = $("p5PopupButtonURL")?.value.trim() || "";
+    const frequency = Math.max(1, Math.min(168, Number($("p5PopupFrequency")?.value) || 24));
+    if (enabled && (!title || !messageText)) throw new Error("Enabled popup needs a title and message.");
+    if (buttonURL && !/^https?:\/\//i.test(buttonURL)) throw new Error("Popup link must start with http:// or https://.");
+    await saveSiteSetting("popup_ad", { enabled, title, message: messageText, button_text: buttonText, button_url: buttonURL, frequency_hours: frequency });
+    message("Popup message ad settings saved.");
+  } catch (error) { message("Popup ad save failed: " + error.message); }
 }
 
-function formatFileSize(bytes) {
-  if (!Number.isFinite(Number(bytes))) return "—";
-  const units = ["B", "KB", "MB", "GB"];
-  let size = Number(bytes), index = 0;
-  while (size >= 1024 && index < units.length - 1) { size /= 1024; index++; }
-  return `${size.toFixed(index ? 1 : 0)} ${units[index]}`;
-}
+async function loadVaultRecords(){try{const {data,error}=await db.from("super_admin_vault").select("id,title,url,login_id,password_value,notes,created_at").order("created_at",{ascending:false});if(error)throw error;$("p5VaultRecords").innerHTML=(data||[]).map(r=>`<div class="p5-setting"><b>${escapeHTML(r.title)}</b><p><a href="${escapeHTML(r.url||"#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(r.url||"")}</a></p><p>Login: ${escapeHTML(r.login_id||"")}</p><p>Password: <code>${escapeHTML(r.password_value||"")}</code></p><p>${escapeHTML(r.notes||"")}</p><button type="button" data-vault-delete="${r.id}">Delete</button></div>`).join("");$("p5VaultRecords").querySelectorAll("[data-vault-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this record?"))return;const {error}=await db.from("super_admin_vault").delete().eq("id",b.dataset.vaultDelete);if(error)message(error.message);else loadVaultRecords();});}catch(e){$("p5VaultRecords").textContent="Vault setup not completed: "+e.message;}}
+async function addVaultRecord(){try{const title=$("p5VaultTitle").value.trim(),url=$("p5VaultUrl").value.trim(),login=$("p5VaultLogin").value.trim(),password=$("p5VaultPassword").value,notes=$("p5VaultNotes").value.trim();if(!title||!url)throw Error("Title and URL required");const {error}=await db.from("super_admin_vault").insert({title,url,login_id:login,password_value:password,notes});if(error)throw error;$("p5VaultTitle").value=$("p5VaultUrl").value=$("p5VaultLogin").value=$("p5VaultPassword").value=$("p5VaultNotes").value="";message("Private record saved.");loadVaultRecords();}catch(e){message("Vault save failed: "+e.message+" (SQL migration/RLS required)");}}
 
-async function loadWebsiteArchives() {
-  const host = $("p5BackupList");
-  if (!host) return;
-  const status = $("p5BackupStatus");
-  if (status) status.textContent = "Loading private ZIP backups...";
-  try {
-    const { data, error } = await db.storage.from(WEBSITE_ARCHIVE_BUCKET)
-      .list(WEBSITE_ARCHIVE_PREFIX, {
-        limit: 100,
-        sortBy: { column: "created_at", order: "desc" }
-      });
-    if (error) throw error;
-    const files = (data || []).filter(item => item.name && item.id !== null);
-    if (!files.length) {
-      host.innerHTML = '<p class="p5-empty-note">No website ZIP backups uploaded yet.</p>';
-      if (status) status.textContent = "Private ZIP storage connected.";
-      return;
-    }
-    host.innerHTML = files.map(file => `
-      <div class="p5-backup-row">
-        <div><strong>${escapeHTML(file.name)}</strong><small>${escapeHTML(formatFileSize(file.metadata?.size))} · ${escapeHTML(formatDate(file.created_at))}</small></div>
-        <div class="p5-backup-actions">
-          <button type="button" class="btn secondary" data-backup-download="${escapeHTML(file.name)}">Download</button>
-          <button type="button" class="btn danger" data-backup-delete="${escapeHTML(file.name)}">Delete</button>
-        </div>
-      </div>
-    `).join("");
-    host.querySelectorAll("[data-backup-download]").forEach(button => {
-      button.addEventListener("click", async () => {
-        try {
-          const path = `${WEBSITE_ARCHIVE_PREFIX}/${button.dataset.backupDownload}`;
-          const { data: signed, error: signedError } = await db.storage.from(WEBSITE_ARCHIVE_BUCKET).createSignedUrl(path, 60, { download: true });
-          if (signedError) throw signedError;
-          const anchor = document.createElement("a");
-          anchor.href = signed.signedUrl;
-          anchor.target = "_blank";
-          anchor.rel = "noopener noreferrer";
-          document.body.appendChild(anchor); anchor.click(); anchor.remove();
-        } catch (error) { message("ZIP download failed: " + error.message); }
-      });
-    });
-    host.querySelectorAll("[data-backup-delete]").forEach(button => {
-      button.addEventListener("click", async () => {
-        if (!confirm(`Permanently delete ${button.dataset.backupDelete}?`)) return;
-        try {
-          const path = `${WEBSITE_ARCHIVE_PREFIX}/${button.dataset.backupDelete}`;
-          const { error: removeError } = await db.storage.from(WEBSITE_ARCHIVE_BUCKET).remove([path]);
-          if (removeError) throw removeError;
-          if (status) status.textContent = "ZIP backup deleted.";
-          await loadWebsiteArchives();
-        } catch (error) { message("ZIP delete failed: " + error.message); }
-      });
-    });
-    if (status) status.textContent = `${files.length} private ZIP backup(s) found.`;
-  } catch (error) {
-    host.innerHTML = `<p class="p5-error-note">ZIP storage unavailable: ${escapeHTML(error.message)}. Run the supplied ZIP Vault SQL migration and check Storage policies.</p>`;
-    if (status) status.textContent = "Private ZIP storage is not ready.";
-    console.error("Website ZIP listing error:", error);
-  }
+const SOURCE_BUCKET = "rk-source-backups";
+async function verifySuperAdmin(){
+  const {data:{user},error}=await db.auth.getUser(); if(error||!user) throw Error("Please sign in as Super Admin.");
+  const {data,error:profileError}=await db.from("profiles").select("role").eq("id",user.id).single();
+  if(profileError||data?.role!=="super_admin") throw Error("Only Super Admin can manage source backups.");
+  return user;
 }
-
-async function uploadWebsiteZip() {
-  const input = $("p5BackupZip");
-  const file = input.files?.[0];
-  const status = $("p5BackupStatus");
-  try {
-    if (!file) throw new Error("Choose a .zip file first.");
-    if (!/\.zip$/i.test(file.name)) throw new Error("Only .zip files are allowed.");
-    if (file.size > MAX_WEBSITE_ZIP_BYTES) throw new Error("ZIP file must be 100 MB or smaller.");
-    if (file.size === 0) throw new Error("Selected ZIP file is empty.");
-    if (status) status.textContent = "Uploading ZIP to private storage...";
-    const safeName = file.name.normalize("NFKC").replace(/[^a-zA-Z0-9._-]+/g, "_").replace(/^\.+/, "").slice(-120);
-    const path = `${WEBSITE_ARCHIVE_PREFIX}/${Date.now()}_${safeName || "website-backup.zip"}`;
-    const { error } = await db.storage.from(WEBSITE_ARCHIVE_BUCKET).upload(path, file, {
-      upsert: false,
-      contentType: "application/zip",
-      cacheControl: "0"
-    });
-    if (error) throw error;
-    input.value = "";
-    if (status) status.textContent = "Website ZIP uploaded privately.";
-    message("Website ZIP backup uploaded. Only Super Admin can access it.");
-    await loadWebsiteArchives();
-  } catch (error) {
-    if (status) status.textContent = "ZIP upload failed: " + error.message;
-    message("ZIP upload failed: " + error.message);
-    console.error("Website ZIP upload error:", error);
-  }
+async function loadSourceBackups(){
+  const list=$("p5SourceBackupList"); if(!list)return;
+  try{await verifySuperAdmin(); const {data,error}=await db.storage.from(SOURCE_BUCKET).list("",{limit:100,sortBy:{column:"created_at",order:"desc"}}); if(error)throw error;
+    const files=(data||[]).filter(f=>f.name&&f.name.toLowerCase().endsWith(".zip"));
+    list.innerHTML=files.length?files.map(f=>`<div class="p5-setting"><b>${escapeHTML(f.name)}</b><button type="button" data-source-download="${escapeHTML(f.name)}">Download ZIP</button></div>`).join(""):"No source ZIP backups uploaded yet.";
+    list.querySelectorAll("[data-source-download]").forEach(btn=>btn.addEventListener("click",async()=>{try{await verifySuperAdmin();const {data,error}=await db.storage.from(SOURCE_BUCKET).createSignedUrl(btn.dataset.sourceDownload,60);if(error)throw error;const a=document.createElement("a");a.href=data.signedUrl;a.download=btn.dataset.sourceDownload;a.click();}catch(e){$("p5SourceBackupStatus").textContent=e.message;}}));
+  }catch(e){$("p5SourceBackupStatus").textContent="Backup list unavailable: "+e.message+" (run the supplied SQL setup first).";}
+}
+async function uploadSourceBackup(){
+  const status=$("p5SourceBackupStatus"),file=$("p5SourceZip")?.files?.[0];
+  try{await verifySuperAdmin();if(!file)throw Error("Choose a ZIP file first.");if(!file.name.toLowerCase().endsWith(".zip")||file.type&&file.type!=="application/zip"&&file.type!=="application/x-zip-compressed")throw Error("Only ZIP files are allowed.");if(file.size>50*1024*1024)throw Error("ZIP must be 50 MB or smaller.");
+    status.textContent="Uploading source backup...";const safe=file.name.replace(/[^a-z0-9._-]/gi,"_");const path=`${Date.now()}-${safe}`;const {error}=await db.storage.from(SOURCE_BUCKET).upload(path,file,{contentType:"application/zip",upsert:false});if(error)throw error;status.textContent="Source ZIP uploaded successfully.";$("p5SourceZip").value="";await loadSourceBackups();
+  }catch(e){status.textContent="Upload failed: "+e.message;}
 }
 
 function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}
@@ -739,9 +524,23 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    publicLinksState = normalizePublicLinks(settings.public_links || []);
-    renderPublicLinkEditor();
+    let links=settings.public_links||[];
+    if(typeof links==="string"){try{links=JSON.parse(links||"[]");}catch{links=[];}}
+    $("p5PublicLinks").value=JSON.stringify(links,null,2);
+    let updates = settings.site_updates || [];
+    if (typeof updates === "string") { try { updates = JSON.parse(updates || "[]"); } catch { updates = []; } }
+    $("p5SiteUpdates").value = Array.isArray(updates) ? updates.map(item => `${item.title || ""} | ${item.message || item.body || ""}`).join("\n") : "";
+    $("p5RunningMessage").value = typeof settings.running_message === "string" ? settings.running_message : String(settings.running_message || "");
+    let popup = settings.popup_ad || {};
+    if (typeof popup === "string") { try { popup = JSON.parse(popup || "{}"); } catch { popup = {}; } }
+    $("p5PopupEnabled").checked = popup.enabled === true;
+    $("p5PopupTitle").value = popup.title || "";
+    $("p5PopupMessage").value = popup.message || "";
+    $("p5PopupButtonText").value = popup.button_text || "Learn more";
+    $("p5PopupButtonURL").value = popup.button_url || "";
+    $("p5PopupFrequency").value = popup.frequency_hours || 24;
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+    loadVaultRecords();
 
   } catch (error) {
     message("Settings error: " + error.message);
@@ -833,7 +632,7 @@ async function checkSystem() {
 db.auth.onAuthStateChange((event, session) => {
 
   if (event === "SIGNED_OUT" || !session) {
-    if (appBox) appBox.hidden = true;
+    appBox.hidden = true;
     message("You are signed out. Please log in again.");
   }
 

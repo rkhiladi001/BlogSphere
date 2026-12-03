@@ -6,15 +6,18 @@ window.BLOGSPHERE_CONFIG = {
 };
 
 
-// One Supabase client per page: keeps auth/session state consistent across
-// the shared header, article pages, account pages, and dashboard modules.
-window.getRKSupabaseClient = function getRKSupabaseClient() {
-  const config = window.BLOGSPHERE_CONFIG || {};
-  if (!window.supabase || typeof window.supabase.createClient !== 'function' ||
-      !config.SUPABASE_URL || !config.SUPABASE_ANON_KEY) return null;
+// Shared Supabase client: one auth session across header, dashboard and feature pages.
+// Uses the public anon/publishable key only; never put a service-role key here.
+window.getRKSupabaseClient = function () {
+  const cfg = window.BLOGSPHERE_CONFIG || {};
+  if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+    throw new Error('Supabase URL or public anon key is missing.');
+  }
   if (!window.RK_SUPABASE_CLIENT) {
     window.RK_SUPABASE_CLIENT = window.supabase.createClient(
-      config.SUPABASE_URL, config.SUPABASE_ANON_KEY
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY,
+      { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
     );
   }
   return window.RK_SUPABASE_CLIENT;

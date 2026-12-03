@@ -30,7 +30,7 @@ body > header.p5-topbar {
 
 .rk-top-inner {
   width: min(100% - 36px, 1320px);
-  min-height: 92px;
+  min-height: 118px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -52,8 +52,8 @@ body > header.p5-topbar {
 .rk-header-logo-img {
   display: block;
   flex: 0 0 auto;
-  width: 104px;
-  height: 58px;
+  width: 112px;
+  height: 64px;
   object-fit: contain;
   object-position: center;
 }
@@ -314,8 +314,8 @@ body > header.p5-topbar {
     gap: 12px;
   }
   .rk-header-logo-img {
-    width: 96px;
-    height: 54px;
+    width: 104px;
+    height: 60px;
   }
   .rk-brand {
     gap: 10px;
@@ -345,8 +345,8 @@ body > header.p5-topbar {
     justify-content: center;
   }
   .rk-header-logo-img {
-    width: 82px;
-    height: 48px;
+    width: 88px;
+    height: 52px;
   }
   .rk-brand-copy {
     gap: 3px;
@@ -403,159 +403,39 @@ body > header.p5-topbar {
   }
 }
 
-/* Shared footer injected on every content page by common-header.js */
-.rk-shared-footer{width:100%;margin-top:48px;padding:28px 18px 20px;background:linear-gradient(115deg,#04132f,#08295a 60%,#063e88);color:#fff;border-top:3px solid #ff8a00;box-sizing:border-box}
-.rk-footer-inner{width:min(100%,1320px);margin:0 auto;text-align:center}
-.rk-footer-brand{display:inline-block;color:#fff;text-decoration:none;font-size:23px;font-weight:900;margin-bottom:14px}
-.rk-footer-brand span{color:#ffb52a}
-.rk-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin:4px 0 16px}
-.rk-footer-links a{color:#e5efff;text-decoration:none;font-size:14px;font-weight:650}
-.rk-footer-links a:hover{text-decoration:underline;color:#ffd166}
-.rk-footer-inner p{margin:0;color:#cbdcf5;font-size:12px}
-.p5-gallery-link{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:left}
-@media(max-width:600px){.rk-shared-footer{margin-top:30px;padding:23px 14px 17px}.rk-footer-links{gap:10px 15px}.rk-footer-links a{font-size:13px}}
+/* Compact, normally proportioned site logo across desktop and mobile. */
+.rk-header-logo-img { width: 104px; height: 62px; object-fit: contain; }
+@media (max-width: 900px) { .rk-header-logo-img { width: 96px; height: 58px; } }
+@media (max-width: 680px) { .rk-header-logo-img { width: 82px; height: 50px; } }
 
-
-/* Shared footer: one consistent footer across every website page. */
-.rk-site-footer {
-  width: 100%;
-  margin: 44px 0 0;
-  padding: 25px 18px 22px;
-  color: #eaf1ff !important;
-  background: linear-gradient(115deg, #04132f 0%, #08295a 58%, #063e88 100%) !important;
-  border-top: 3px solid #ff9b16;
-  box-sizing: border-box;
-}
-.rk-footer-inner {
-  width: min(100%, 1320px);
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 13px;
-  text-align: center;
-}
-.rk-footer-brand {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: #fff !important;
-  text-decoration: none;
-}
-.rk-footer-brand img {
-  display: block;
-  flex: 0 0 auto;
-  width: 62px;
-  height: 44px;
-  object-fit: contain;
-  object-position: center;
-}
-.rk-footer-brand-copy { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.rk-footer-brand span { display: flex; flex-direction: column; gap: 2px; text-align: left; }
-.rk-footer-brand strong { color: #fff; font-size: 18px; font-weight: 900; }
-.rk-footer-brand small { color: #c8dcff; font-size: 11px; letter-spacing: 1px; }
-.rk-footer-copy { margin: 0; color: #dbeafe !important; font-size: 12px; line-height: 1.6; }
-.rk-footer-links {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 7px 15px;
-}
-.rk-footer-links a {
-  color: #fff !important;
-  font-size: 12px;
-  font-weight: 700;
-  text-decoration: none;
-}
-.rk-footer-links a:hover { color: #ffd04d !important; text-decoration: underline; }
-@media (max-width: 680px) {
-  .rk-site-footer { margin-top: 30px; padding: 22px 14px; }
-  .rk-footer-links { gap: 9px 12px; }
-  .rk-footer-links a { font-size: 11px; }
-}
-
-/* Keep one compact, correctly proportioned brand mark across the site. */
-.rk-brand { gap: 12px; }
-.rk-header-logo-img { max-width: 104px; object-fit: contain; }
-.rk-footer-brand { min-height: 48px; }
-.rk-footer-brand img { max-width: 70px; }
-@media (max-width: 680px) { .rk-header-logo-img { max-width: 82px; } .rk-footer-brand img { width: 54px; height: 40px; } }
-
-
-/* White backing belongs only to the logo image, never to the header or footer bar. */
-.rk-header-logo-img,
-.rk-footer-brand img,
-img.rkb-logo-image,
-.home-article-brand img,
-.p2-reader-brand img,
-img[data-rk-site-logo],
-#siteLogo {
-  background: #fff !important;
-  box-sizing: border-box !important;
-  border-radius: 10px !important;
-  padding: 4px !important;
-  object-fit: contain !important;
-}
-.rk-header-logo-img { width: 104px; height: 62px; max-width: 104px; }
-.rk-footer-brand img { width: 66px; height: 48px; }
-img.rkb-logo-image { padding: 5px !important; }
-.home-article-brand img { padding: 2px !important; border-radius: 5px !important; }
-.p2-reader-brand img { padding: 3px !important; border-radius: 7px !important; }
-@media (max-width: 900px) {
-  .rk-header-logo-img { width: 94px; height: 58px; }
-}
-@media (max-width: 680px) {
-  .rk-header-logo-img { width: 82px; height: 50px; }
-  .rk-footer-brand img { width: 56px; height: 42px; }
-}
-
-/* Single account entry button for guests. */
-#siteHeader #authArea{gap:8px;}
-#siteHeader #authArea>a.rk-auth-btn.rk-signup-btn{
-  min-width:150px;padding:11px 17px;border:1px solid #fde68a;
-  color:#2b174e;background:linear-gradient(105deg,#fbbf24,#fb7185 54%,#a78bfa);
-  box-shadow:0 6px 18px rgba(0,0,0,.2);font-weight:900;text-decoration:none;
-}
-#siteHeader #authArea>a.rk-auth-btn.rk-signup-btn:hover{filter:brightness(1.08);transform:translateY(-1px);}
-
-/* Colourful page surfaces used by standalone dashboard and internal panels. */
-body:not(.rk-auth-page){background:linear-gradient(135deg,#f1f5ff 0%,#fff5fa 50%,#ecfeff 100%);background-attachment:fixed;}
-body:not(.rk-auth-page) main article,body:not(.rk-auth-page) main .card,body:not(.rk-auth-page) main .panel,body:not(.rk-auth-page) main .settings-card,body:not(.rk-auth-page) main .p4-card,body:not(.rk-auth-page) main .p5-card,body:not(.rk-auth-page) main .p6-card{border-color:#ddd6fe;box-shadow:0 10px 28px rgba(70,55,150,.10);}
-body:not(.rk-auth-page) main .phase1-card,
-body:not(.rk-auth-page) main .about-card,
-body:not(.rk-auth-page) main .p2-card,
-body:not(.rk-auth-page) main .p4-card,
-body:not(.rk-auth-page) main .p5-section,
-body:not(.rk-auth-page) main .p6-card,
-body:not(.rk-auth-page) main .p3-comments-section,
-body:not(.rk-auth-page) main .p3-related-section{
-  background:linear-gradient(145deg,#ffffff 0%,#f0f4ff 60%,#fff1f7 100%);
-  border:1px solid #ddd6fe;border-radius:18px;box-shadow:0 10px 26px rgba(75,55,150,.10);
-}
-body:not(.rk-auth-page) main .p5-stat,
-body:not(.rk-auth-page) main .p6-status-card,
-body:not(.rk-auth-page) main .p2-stats>*{
-  background:linear-gradient(125deg,#e0e7ff,#fce7f3 58%,#cffafe);
-  border:1px solid #c4b5fd;border-radius:15px;
-}
-
-/* Site-wide share-by-QR dialog */
-.rk-share-website-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin:10px auto 4px;padding:11px 18px;border:1px solid #fcd34d;border-radius:999px;color:#fff;font-weight:900;background:linear-gradient(110deg,#7c3aed,#db2777 55%,#0e7490);box-shadow:0 7px 20px #080b2c35;cursor:pointer;}
-.rk-share-website-btn:hover{filter:brightness(1.1);transform:translateY(-1px);}
-.rk-share-overlay{position:fixed;inset:0;z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(9,12,35,.76);backdrop-filter:blur(7px);}
-.rk-share-overlay[hidden]{display:none!important;}
-.rk-share-dialog{position:relative;width:min(100%,430px);max-height:min(90vh,760px);overflow:auto;padding:26px 22px 22px;border:1px solid #d8b4fe;border-radius:25px;text-align:center;color:#29265e;background:linear-gradient(145deg,#fff 0%,#f5f3ff 60%,#ecfeff 100%);box-shadow:0 24px 70px #03051b88;}
-.rk-share-close{position:absolute;right:13px;top:10px;width:36px;height:36px;border:0;border-radius:50%;font-size:25px;color:#fff;background:linear-gradient(135deg,#7c3aed,#db2777);cursor:pointer;}
-.rk-share-kicker{font-size:10px;font-weight:950;letter-spacing:2px;color:#7c3aed;}
-.rk-share-dialog h2{margin:9px 0 6px;color:#312e81;font-size:25px;}
-.rk-share-dialog p{color:#5b617c;line-height:1.55;}
-.rk-share-qr-code{display:grid;place-items:center;width:244px;min-height:244px;margin:18px auto;padding:10px;border-radius:18px;background:#fff;border:1px solid #ddd6fe;box-shadow:0 8px 25px #312e811a;}
-.rk-share-qr-code img,.rk-share-qr-code canvas{max-width:100%;height:auto!important;}
-#rkShareWebsiteUrl{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #c4b5fd;background:#fff;color:#312e81;text-align:center;font-size:13px;}
-.rk-share-actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px;}
-.rk-share-actions button{flex:1 1 95px;padding:11px 12px;border:0;border-radius:10px;color:#fff;font-weight:850;background:linear-gradient(110deg,#6d28d9,#db2777);cursor:pointer;}
-.rk-share-feedback{min-height:20px;font-size:12px;}
-body.rk-share-open{overflow:hidden;}
-@media(max-width:480px){.rk-share-dialog{padding:22px 14px 16px}.rk-share-qr-code{width:220px;min-height:220px}}
+/* Website notifications, running announcement and popup message ad */
+.rk-account-tools{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.rk-notification-wrap{position:relative}
+.rk-notification-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.32);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:19px;cursor:pointer}
+.rk-notification-toggle:hover{background:rgba(255,255,255,.24)}
+.rk-notification-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#ffcf4a;color:#24164d;font:700 11px/18px system-ui;text-align:center;border:1px solid #fff}
+.rk-notification-panel{position:absolute;z-index:10050;right:0;top:calc(100% + 10px);width:min(340px,calc(100vw - 28px));max-height:390px;overflow:auto;padding:14px;border:1px solid rgba(111,75,195,.25);border-radius:16px;background:#fff;color:#25213b;box-shadow:0 18px 50px rgba(20,10,60,.24)}
+.rk-notification-panel[hidden]{display:none!important}
+.rk-notification-panel h3{margin:0 0 10px;font-size:17px;color:#4c2b91}
+.rk-notification-item{padding:10px 0;border-top:1px solid #eee8fb}
+.rk-notification-item p{margin:4px 0;font-size:13px;line-height:1.5;color:#514b65}
+.rk-notification-item small,.rk-notification-empty{color:#7a728d;font-size:12px}
+.rk-running-message{overflow:hidden;position:relative;z-index:5;padding:8px 0;background:linear-gradient(90deg,#ffb340,#ef4f9a,#6349ca,#13a6a0);color:#fff;font-weight:700;font-size:13px;letter-spacing:.2px}
+.rk-running-message[hidden]{display:none!important}
+.rk-ticker-track{display:flex;width:max-content;gap:64px;white-space:nowrap;animation:rkTickerMove 26s linear infinite}
+.rk-ticker-track span{padding-left:32px}
+.rk-running-message:hover .rk-ticker-track{animation-play-state:paused}
+@keyframes rkTickerMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.rk-popup-ad-overlay{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(14,9,34,.65);backdrop-filter:blur(6px)}
+.rk-popup-ad{position:relative;width:min(520px,100%);padding:30px 26px 24px;border:1px solid rgba(255,255,255,.7);border-radius:24px;background:linear-gradient(135deg,#fff 0%,#fff4fb 50%,#edf9ff 100%);color:#211d3a;box-shadow:0 24px 80px rgba(0,0,0,.32)}
+.rk-popup-ad:before{content:"";position:absolute;left:0;right:0;top:0;height:7px;border-radius:24px 24px 0 0;background:linear-gradient(90deg,#ffb02e,#e43f99,#6246d2,#0aa69a)}
+.rk-popup-ad-close{position:absolute;right:14px;top:14px;width:34px;height:34px;border:0;border-radius:50%;background:#eee8fb;color:#3e2676;font-size:24px;cursor:pointer}
+.rk-popup-ad-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#6c48c5}
+.rk-popup-ad h2{margin:16px 36px 10px 0;font-size:clamp(22px,5vw,30px);color:#30205f}
+.rk-popup-ad p{line-height:1.65;color:#514a66}
+.rk-popup-ad-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px}
+.rk-popup-ad-actions a,.rk-popup-ad-dismiss{display:inline-flex;align-items:center;justify-content:center;padding:11px 17px;border:0;border-radius:12px;background:linear-gradient(120deg,#5a39bd,#d12a8a);color:#fff;text-decoration:none;font-weight:700;cursor:pointer}
+.rk-popup-ad-dismiss{background:#e9e5f4;color:#44376b}
+.rk-combined-auth-btn{white-space:nowrap}
+@media(prefers-reduced-motion:reduce){.rk-ticker-track{animation:none;white-space:normal;width:auto;display:block}.rk-ticker-track span+span{display:none}}
+@media(max-width:640px){.rk-notification-panel{right:-4px}.rk-account-tools{gap:6px}.rk-notification-toggle{width:36px;height:36px}.rk-popup-ad{padding:26px 19px 20px}}

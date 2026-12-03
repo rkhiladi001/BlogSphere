@@ -2,65 +2,48 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-
-  <meta name="viewport"
-        content="width=device-width, initial-scale=1">
-
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Explore articles on RK BlogSphere.">
   <title>Articles | RK BlogSphere</title>
-
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="phase2.css?v=20261203-articles-visibility">
-
+  <link rel="stylesheet" href="phase2.css">
+  <link rel="stylesheet" href="common-header.css">
+  <link rel="stylesheet" href="ios-origin.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-<link rel="stylesheet" href="common-header.css">
-  <link rel="stylesheet" href="ios-origin.css">
 </head>
-
 <body>
+  <main class="p2-container p2-library-page">
+    <header class="p2-library-heading">
+      <span class="p2-eyebrow">READ · LEARN · GROW</span>
+      <h1>Explore Articles</h1>
+      <p>Discover stories, guides and ideas from the RK BlogSphere community.</p>
+    </header>
 
-  <header class="p2-header">
-    <a class="p2-brand" href="index.html">
-      RK BlogSphere
-    </a>
-
-    <div>
-      <a href="index.html">Home</a>
-      <a href="phase2-write.html">Write</a>
-    </div>
-  </header>
-
-  <main class="p2-container">
-
-    <h1>Articles</h1>
-
-    <div id="p2-list-message"></div>
-
-    <section id="p2-article-list"></section>
-
-    <div id="p2-pagination"></div>
-
-    <hr>
-
-    <section id="p2-reader" hidden>
-
-      <button id="p2-back">
-        Back to Articles
-      </button>
-
-      <article id="p2-reader-content"></article>
-
-      <section>
-        <h2>Related Articles</h2>
-        <div id="p2-related"></div>
-      </section>
-
+    <section class="p2-filter-panel" aria-label="Find articles">
+      <label class="p2-search-wrap"><span>Search</span><input id="p2-search" type="search" placeholder="Search article title or summary..."></label>
+      <label><span>Category</span><select id="p2-category"><option value="">All categories</option></select></label>
+      <label><span>Sort by</span><select id="p2-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select></label>
+      <div class="p2-view-switch" aria-label="Article layout"><button type="button" id="p2-grid-view" class="is-active" aria-pressed="true">Grid</button><button type="button" id="p2-list-view" aria-pressed="false">List</button></div>
     </section>
 
+    <div id="p2-list-message" class="p2-list-message" role="status">Loading articles...</div>
+    <section id="p2-article-list" class="p2-article-grid"></section>
+    <div id="p2-pagination" class="p2-pagination"></div>
+
+    <section id="p2-reader" class="p2-reader-shell" hidden>
+      <div class="p2-reader-topline"><button id="p2-back" type="button" class="p2-back-button">← Back to Articles</button><span class="p2-reader-brand">RK BLOGSPHERE READER</span></div>
+      <div class="p2-reading-progress"><span id="p2-reading-progress-bar"></span></div>
+      <div class="p2-reader-toolbar" aria-label="Article reading tools">
+        <div class="p2-tool-group"><button type="button" id="p2-font-down" title="Decrease text size">A−</button><button type="button" id="p2-font-up" title="Increase text size">A+</button><button type="button" id="p2-width-toggle" title="Toggle reading width">↔ Width</button></div>
+        <div class="p2-tool-group"><button type="button" data-reader-theme="light" class="is-active">Light</button><button type="button" data-reader-theme="sepia">Sepia</button><button type="button" data-reader-theme="dark">Dark</button></div>
+        <div class="p2-tool-group"><button type="button" id="p2-copy-link">Copy Link</button><button type="button" id="p2-share">Share</button><button type="button" id="p2-print">Print</button></div>
+      </div>
+      <article id="p2-reader-content" class="p2-reader-content"></article>
+      <section class="p2-related-section"><h2>Related Articles</h2><div id="p2-related" class="p2-related-grid"></div></section>
+    </section>
   </main>
-
-  <script src="phase2-reader.js?v=20261203-articles-visibility"></script>
-
-<script src="common-header.js"></script>
+  <script src="phase2-reader.js"></script>
+  <script src="common-header.js"></script>
 </body>
 </html>
