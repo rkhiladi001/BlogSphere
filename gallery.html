@@ -8,8 +8,9 @@
   <title>Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css?v=20261203-public-nav-white-logo1">
-  <link rel="stylesheet" href="gallery.css?v=20261203-gallery-folders1">
+  <link rel="stylesheet" href="gallery.css?v=20261203-premium-media-viewer1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
 </head>
@@ -58,28 +59,47 @@
     <section id="rkg-grid" class="rkg-grid" aria-label="Gallery media files"></section>
 
   <div id="rkg-viewer" class="rkg-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-viewer-title">
-    <div class="rkg-viewer-panel">
-      <div class="rkg-viewer-head">
-        <strong id="rkg-viewer-title">Media Viewer</strong>
+    <section class="rkg-viewer-panel">
+      <header class="rkg-viewer-head">
+        <div class="rkg-viewer-ident">
+          <span class="rkg-viewer-brand">RK</span>
+          <div class="rkg-viewer-heading">
+            <strong id="rkg-viewer-title">Media Viewer</strong>
+            <small id="rkg-viewer-meta">RK BlogSphere Gallery</small>
+          </div>
+        </div>
         <div class="rkg-viewer-head-tools">
+          <button id="rkg-viewer-favorite" type="button" aria-label="Add to favorites" title="Favorite">♡</button>
+          <button id="rkg-minimize-audio" type="button" hidden title="Minimize audio player">▁</button>
           <button id="rkg-fullscreen" type="button" aria-label="Enter full screen" title="Full screen">⛶</button>
           <button id="rkg-close-viewer" type="button" aria-label="Close viewer" title="Close">×</button>
         </div>
+      </header>
+      <div class="rkg-player-layout">
+        <aside id="rkg-player-sidebar" class="rkg-player-sidebar" hidden aria-label="Media thumbnails and playlist"></aside>
+        <main id="rkg-viewer-stage" class="rkg-viewer-stage"></main>
       </div>
-      <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
-      <div class="rkg-viewer-footer">
+      <footer class="rkg-viewer-footer">
         <div id="rkg-media-tools" class="rkg-media-tools" aria-label="Media controls"></div>
         <div class="rkg-viewer-actions">
-          <button id="rkg-previous" type="button">Previous</button>
+          <button id="rkg-previous" type="button">‹ Previous</button>
+          <button id="rkg-viewer-share" type="button">Share</button>
           <button id="rkg-viewer-download" type="button">Download</button>
-          <button id="rkg-next" type="button">Next</button>
+          <button id="rkg-next" type="button">Next ›</button>
         </div>
-      </div>
-    </div>
+      </footer>
+    </section>
+  </div>
+  <div id="rkg-audio-dock" class="rkg-audio-dock" hidden>
+    <div class="rkg-audio-dock-mark">♫</div>
+    <div class="rkg-audio-dock-info"><strong id="rkg-audio-dock-title">Now Playing</strong><small>RK BlogSphere Audio</small></div>
+    <button id="rkg-audio-dock-toggle" type="button" aria-label="Play or pause">Ⅱ</button>
+    <button id="rkg-audio-dock-open" type="button" aria-label="Open player">↗</button>
+    <button id="rkg-audio-dock-close" type="button" aria-label="Stop audio">×</button>
   </div>
   </main>
 
-  <script src="gallery.js?v=20261203-gallery-folders1"></script>
+  <script src="gallery.js?v=20261203-premium-media-viewer1"></script>
   <script src="common-header.js?v=20261203-public-nav-white-logo1"></script>
 </body>
 </html>

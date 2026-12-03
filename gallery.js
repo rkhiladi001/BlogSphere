@@ -19,9 +19,13 @@
     total: $("rkg-total-count"), message: $("rkg-message"), grid: $("rkg-grid"),
     refresh: $("rkg-refresh"), panel: $("rkg-upload-panel"), files: $("rkg-files"),
     upload: $("rkg-upload"), viewer: $("rkg-viewer"), stage: $("rkg-viewer-stage"),
-    viewerTitle: $("rkg-viewer-title"), closeViewer: $("rkg-close-viewer"),
+    viewerTitle: $("rkg-viewer-title"), viewerMeta: $("rkg-viewer-meta"), closeViewer: $("rkg-close-viewer"),
     previous: $("rkg-previous"), next: $("rkg-next"), viewerDownload: $("rkg-viewer-download"),
-    tools: $("rkg-media-tools"), fullscreen: $("rkg-fullscreen"), viewerPanel: document.querySelector(".rkg-viewer-panel"),
+    viewerShare: $("rkg-viewer-share"), favorite: $("rkg-viewer-favorite"), minimizeAudio: $("rkg-minimize-audio"),
+    audioDock: $("rkg-audio-dock"), audioDockTitle: $("rkg-audio-dock-title"), audioDockToggle: $("rkg-audio-dock-toggle"),
+    audioDockOpen: $("rkg-audio-dock-open"), audioDockClose: $("rkg-audio-dock-close"),
+    playerSidebar: $("rkg-player-sidebar"), tools: $("rkg-media-tools"), fullscreen: $("rkg-fullscreen"),
+    viewerPanel: document.querySelector(".rkg-viewer-panel"),
     folderPanel: $("rkg-folder-panel"), folderName: $("rkg-folder-name"), createFolder: $("rkg-create-folder"),
     folderNav: $("rkg-folder-nav"), folderTarget: $("rkg-folder-target")
   };
@@ -35,6 +39,16 @@
   // __all__ shows every file; null selects the root/unfiled area; a UUID selects one folder.
   let activeFolderId = "__all__";
   let viewerIndex = -1;
+  let activeMedia = null;
+  let slideshowTimer = null;
+  let pdfDocument = null;
+  let pdfPageNumber = 1;
+  let pdfZoom = 1;
+  let pdfRotation = 0;
+  let pdfRenderToken = 0;
+  let pdfCurrentItem = null;
+  let audioRepeat = false;
+  let audioShuffle = false;
 
   function message(text) { if (ui.message) ui.message.textContent = text; }
   function normalizeRole(value) { return String(value || "guest").toLowerCase().replace(/[\s-]+/g, "_"); }
@@ -342,10 +356,10 @@
     } finally { if (ui.refresh) ui.refresh.disabled = false; }
   }
 
-  function addTool(label, action, title = label) {
+  function addTool(label, action, title = label, className = "") {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "rkg-media-tool";
+    button.className = `rkg-media-tool ${className}`.trim();
     button.textContent = label;
     button.title = title;
     button.addEventListener("click", action);
@@ -356,112 +370,370 @@
   function addSpeedControl(media) {
     const label = document.createElement("label");
     label.className = "rkg-speed-control";
-    label.textContent = "Speed";
+    label.append(document.createTextNode("Speed"));
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Playback speed");
     [0.5, 0.75, 1, 1.25, 1.5, 2].forEach(speed => {
       const option = document.createElement("option");
-      option.value = String(speed);
-      option.textContent = `${speed}×`;
+      option.value = String(speed); option.textContent = `${speed}×`;
       if (speed === 1) option.selected = true;
       select.appendChild(option);
     });
     select.addEventListener("change", () => { media.playbackRate = Number(select.value); });
-    label.appendChild(select);
-    ui.tools.appendChild(label);
+    label.appendChild(select); ui.tools.appendChild(label);
   }
 
-  function buildMediaTools(item, media) {
-    ui.tools.replaceChildren();
-    if (item.media_type === "image") {
-      let zoom = 1;
-      let rotation = 0;
-      const apply = () => { media.style.transform = `scale(${zoom}) rotate(${rotation}deg)`; };
-      addTool("−", () => { zoom = Math.max(.25, zoom - .2); apply(); }, "Zoom out");
-      addTool("+", () => { zoom = Math.min(5, zoom + .2); apply(); }, "Zoom in");
-      addTool("Reset", () => { zoom = 1; rotation = 0; apply(); }, "Reset image view");
-      addTool("Rotate ↶", () => { rotation -= 90; apply(); }, "Rotate left");
-      addTool("Rotate ↷", () => { rotation += 90; apply(); }, "Rotate right");
-    } else if (item.media_type === "video") {
-      addTool("Play / Pause", () => media.paused ? media.play().catch(() => {}) : media.pause());
-      addTool("Mute / Unmute", () => { media.muted = !media.muted; });
-      addTool("−10 sec", () => { media.currentTime = Math.max(0, media.currentTime - 10); });
-      addTool("+10 sec", () => { media.currentTime = Math.min(media.duration || Infinity, media.currentTime + 10); });
-      addSpeedControl(media);
-    } else if (item.media_type === "audio") {
-      addTool("Play / Pause", () => media.paused ? media.play().catch(() => {}) : media.pause());
-      addTool("−10 sec", () => { media.currentTime = Math.max(0, media.currentTime - 10); });
-      addTool("+10 sec", () => { media.currentTime = Math.min(media.duration || Infinity, media.currentTime + 10); });
-      addTool("Mute / Unmute", () => { media.muted = !media.muted; });
-      addSpeedControl(media);
-    } else if (item.media_type === "pdf") {
-      let zoom = 1;
-      const apply = () => {
-        media.style.transform = `scale(${zoom})`;
-        media.style.transformOrigin = "top center";
-        media.style.width = `${100 / zoom}%`;
-      };
-      addTool("−", () => { zoom = Math.max(.6, zoom - .1); apply(); }, "Zoom out PDF");
-      addTool("+", () => { zoom = Math.min(2, zoom + .1); apply(); }, "Zoom in PDF");
-      addTool("Fit", () => { zoom = 1; apply(); }, "Fit PDF to viewer");
-      addTool("Open PDF", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
-    } else {
-      addTool("Open file", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+  function currentItem() { return visibleItems[viewerIndex] || null; }
+  function stopSlideshow() { if (slideshowTimer) window.clearInterval(slideshowTimer); slideshowTimer = null; }
+  function setSidebar(visible) {
+    ui.playerSidebar.hidden = !visible;
+    ui.playerSidebar.classList.remove("rkg-pdf-sidebar");
+    ui.playerSidebar.replaceChildren();
+  }
+  function makeButton(label, action, title = label, className = "") {
+    const button = document.createElement("button");
+    button.type = "button"; button.className = className; button.textContent = label;
+    button.title = title; button.addEventListener("click", action); return button;
+  }
+  function formatTime(seconds) {
+    if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
+    const s = Math.floor(seconds), h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), r = s % 60;
+    return h ? `${h}:${String(m).padStart(2,"0")}:${String(r).padStart(2,"0")}` : `${m}:${String(r).padStart(2,"0")}`;
+  }
+  function favoriteKey(item) { return `rkbs-gallery-favorite:${item.id || item.media_url}`; }
+  function isFavorite(item) { try { return localStorage.getItem(favoriteKey(item)) === "1"; } catch (_) { return false; } }
+  function updateFavoriteButton() {
+    const item = currentItem(); if (!item) return;
+    const active = isFavorite(item);
+    ui.favorite.textContent = active ? "♥" : "♡";
+    ui.favorite.classList.toggle("is-favorite", active);
+    ui.favorite.title = active ? "Remove from favorites" : "Add to favorites";
+    ui.favorite.setAttribute("aria-label", ui.favorite.title);
+  }
+  function toggleFavorite() {
+    const item = currentItem(); if (!item) return;
+    try { if (isFavorite(item)) localStorage.removeItem(favoriteKey(item)); else localStorage.setItem(favoriteKey(item), "1"); }
+    catch (error) { message("Favorites are unavailable in this browser."); }
+    updateFavoriteButton();
+  }
+  async function shareCurrent() {
+    const item = currentItem(); if (!item) return;
+    try {
+      if (navigator.share) await navigator.share({ title: item.file_name, text: "RK BlogSphere Gallery media", url: item.media_url });
+      else if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(item.media_url); message("Media link copied."); }
+      else { window.open(item.media_url, "_blank", "noopener,noreferrer"); }
+    } catch (error) { if (error?.name !== "AbortError") message("Sharing is not available on this device."); }
+  }
+  function updateNavButtons() {
+    ui.previous.disabled = viewerIndex <= 0;
+    ui.next.disabled = viewerIndex < 0 || viewerIndex >= visibleItems.length - 1;
+  }
+  function renderTypeSidebar(type) {
+    const matches = visibleItems.map((item, index) => ({ item, index })).filter(x => x.item.media_type === type);
+    if (!matches.length) { setSidebar(false); return; }
+    setSidebar(true);
+    const heading = document.createElement("div"); heading.className = "rkg-sidebar-title";
+    heading.textContent = type === "image" ? "PHOTO STRIP" : type === "video" ? "PLAYLIST" : "UP NEXT";
+    ui.playerSidebar.appendChild(heading);
+    matches.forEach(({ item, index }) => {
+      const button = document.createElement("button"); button.type = "button";
+      button.className = "rkg-sidebar-item" + (index === viewerIndex ? " is-active" : "");
+      const preview = document.createElement("span"); preview.className = "rkg-sidebar-thumb";
+      if (type === "image") { const img = document.createElement("img"); img.src = item.media_url; img.alt = ""; preview.appendChild(img); }
+      else preview.textContent = type === "video" ? "▶" : "♫";
+      const name = document.createElement("span"); name.className = "rkg-sidebar-name"; name.textContent = item.file_name;
+      button.append(preview, name); button.addEventListener("click", () => openViewer(index));
+      ui.playerSidebar.appendChild(button);
+    });
+  }
+
+  function buildPhotoViewer(item) {
+    renderTypeSidebar("image");
+    const wrap = document.createElement("div"); wrap.className = "rkg-photo-wrap";
+    const image = document.createElement("img"); image.className = "rkg-photo-image";
+    image.src = item.media_url; image.alt = item.file_name; image.draggable = false;
+    wrap.appendChild(image); ui.stage.appendChild(wrap); activeMedia = image;
+    let zoom = 1, rotation = 0, panX = 0, panY = 0, dragging = false, startX = 0, startY = 0;
+    const apply = () => { image.style.transform = `translate(${panX}px,${panY}px) scale(${zoom}) rotate(${rotation}deg)`; };
+    const reset = () => { zoom = 1; rotation = 0; panX = 0; panY = 0; image.style.filter = ""; apply(); };
+    addTool("− Zoom", () => { zoom = Math.max(.25, zoom - .2); apply(); });
+    addTool("＋ Zoom", () => { zoom = Math.min(5, zoom + .2); apply(); });
+    addTool("Rotate", () => { rotation = (rotation + 90) % 360; apply(); });
+    addTool("Fit Screen", reset);
+    addTool("Slideshow", () => {
+      if (slideshowTimer) { stopSlideshow(); message("Slideshow paused."); return; }
+      message("Slideshow playing · 4 seconds per photo.");
+      slideshowTimer = window.setInterval(() => {
+        const indexes = visibleItems.map((x,i) => x.media_type === "image" ? i : -1).filter(i => i >= 0);
+        if (indexes.length < 2) { stopSlideshow(); return; }
+        const pos = indexes.indexOf(viewerIndex); openViewer(indexes[(pos + 1) % indexes.length], true);
+      }, 4000);
+    });
+    let filterMode = 0;
+    addTool("Image Filter", () => {
+      const filters = ["none", "brightness(1.12) contrast(1.08) saturate(1.12)", "grayscale(1)", "sepia(.55) contrast(1.05)"];
+      filterMode = (filterMode + 1) % filters.length; image.style.filter = filters[filterMode];
+      message(["Original image", "Enhanced preview", "Grayscale preview", "Sepia preview"][filterMode]);
+    });
+    addTool("Info", () => message(`${item.file_name} · ${formatSize(item.file_size)} · ${image.naturalWidth || "?"} × ${image.naturalHeight || "?"} px`));
+    image.addEventListener("pointerdown", event => { if (zoom <= 1) return; dragging = true; startX = event.clientX - panX; startY = event.clientY - panY; image.setPointerCapture(event.pointerId); });
+    image.addEventListener("pointermove", event => { if (!dragging) return; panX = event.clientX - startX; panY = event.clientY - startY; apply(); });
+    image.addEventListener("pointerup", () => { dragging = false; });
+    image.addEventListener("pointercancel", () => { dragging = false; });
+    image.addEventListener("dblclick", () => { zoom = zoom > 1 ? 1 : 2; apply(); });
+    image.addEventListener("load", () => { ui.viewerMeta.textContent = `${image.naturalWidth} × ${image.naturalHeight} px · ${formatSize(item.file_size)}`; });
+  }
+
+  function buildVideoViewer(item) {
+    renderTypeSidebar("video");
+    const shell = document.createElement("div"); shell.className = "rkg-video-shell";
+    const video = document.createElement("video"); video.className = "rkg-video-element";
+    video.src = item.media_url; video.controls = true; video.playsInline = true; video.preload = "metadata";
+    video.addEventListener("loadedmetadata", () => { ui.viewerMeta.textContent = `${formatTime(video.duration)} · ${formatSize(item.file_size)}`; });
+    shell.appendChild(video); ui.stage.appendChild(shell); activeMedia = video;
+    addTool("Play / Pause", () => video.paused ? video.play().catch(() => {}) : video.pause());
+    addTool("−10 sec", () => { video.currentTime = Math.max(0, video.currentTime - 10); });
+    addTool("+10 sec", () => { video.currentTime = Math.min(video.duration || Infinity, video.currentTime + 10); });
+    addTool("Mute", () => { video.muted = !video.muted; });
+    addTool("Loop", () => { video.loop = !video.loop; message(video.loop ? "Repeat enabled." : "Repeat disabled."); });
+    addTool("Picture-in-Picture", async () => {
+      try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else if (document.pictureInPictureEnabled && video.requestPictureInPicture) await video.requestPictureInPicture(); else message("Picture-in-Picture is not supported by this browser."); }
+      catch (_) { message("Picture-in-Picture could not be started."); }
+    });
+    addSpeedControl(video);
+    addTool("Captions", () => {
+      const tracks = Array.from(video.textTracks || []);
+      if (!tracks.length) { message("This video has no embedded caption tracks."); return; }
+      const current = tracks.findIndex(track => track.mode === "showing");
+      tracks.forEach(track => { track.mode = "disabled"; });
+      if (current < tracks.length - 1) tracks[current + 1].mode = "showing";
+      message("Caption track updated.");
+    });
+    video.addEventListener("ended", () => { if (video.loop) return; const list = visibleItems.map((x,i)=>x.media_type === "video" ? i : -1).filter(i=>i>=0); const pos=list.indexOf(viewerIndex); if (list.length>1) openViewer(list[(pos+1)%list.length]); });
+  }
+
+  function buildAudioViewer(item) {
+    renderTypeSidebar("audio");
+    const shell = document.createElement("div"); shell.className = "rkg-audio-shell";
+    const cover = document.createElement("div"); cover.className = "rkg-audio-cover"; cover.textContent = "♫";
+    const eyebrow = document.createElement("span"); eyebrow.className = "rkg-audio-eyebrow"; eyebrow.textContent = "NOW PLAYING";
+    const title = document.createElement("h2"); title.textContent = item.file_name;
+    const subtitle = document.createElement("p"); subtitle.textContent = "RK BlogSphere Audio";
+    const audio = document.createElement("audio"); audio.src = item.media_url; audio.preload = "metadata";
+    const progressRow = document.createElement("div"); progressRow.className = "rkg-audio-progress-row";
+    const elapsed = document.createElement("span"); elapsed.textContent = "0:00";
+    const seek = document.createElement("input"); seek.type = "range"; seek.min = "0"; seek.max = "1000"; seek.value = "0"; seek.setAttribute("aria-label", "Audio position");
+    const duration = document.createElement("span"); duration.textContent = "0:00";
+    progressRow.append(elapsed, seek, duration);
+    const controls = document.createElement("div"); controls.className = "rkg-audio-controls";
+    const prev = makeButton("|◀", () => moveAudioTrack(-1), "Previous track");
+    const play = makeButton("▶", () => audio.paused ? audio.play().catch(()=>{}) : audio.pause(), "Play or pause", "rkg-audio-play");
+    const next = makeButton("▶|", () => moveAudioTrack(1), "Next track");
+    const mute = makeButton("🔊", () => { audio.muted = !audio.muted; mute.textContent = audio.muted ? "🔇" : "🔊"; }, "Mute or unmute");
+    controls.append(prev, play, next, mute);
+    const volumeRow = document.createElement("div"); volumeRow.className = "rkg-audio-volume";
+    const volumeLabel = document.createElement("span"); volumeLabel.textContent = "VOLUME";
+    const volume = document.createElement("input"); volume.type = "range"; volume.min = "0"; volume.max = "1"; volume.step = "0.01"; volume.value = "0.85"; volume.setAttribute("aria-label", "Audio volume");
+    volumeRow.append(volumeLabel, volume);
+    shell.append(cover, eyebrow, title, subtitle, audio, progressRow, controls, volumeRow);
+    ui.stage.appendChild(shell); activeMedia = audio;
+    audio.volume = .85;
+    audio.addEventListener("loadedmetadata", () => { duration.textContent = formatTime(audio.duration); ui.viewerMeta.textContent = `${formatTime(audio.duration)} · ${formatSize(item.file_size)}`; });
+    audio.addEventListener("timeupdate", () => { elapsed.textContent = formatTime(audio.currentTime); if (Number.isFinite(audio.duration) && audio.duration) seek.value = String(Math.round(audio.currentTime / audio.duration * 1000)); });
+    audio.addEventListener("play", () => { play.textContent = "Ⅱ"; if (ui.audioDock) ui.audioDockToggle.textContent = "Ⅱ"; });
+    audio.addEventListener("pause", () => { play.textContent = "▶"; if (ui.audioDock) ui.audioDockToggle.textContent = "▶"; });
+    audio.addEventListener("ended", () => {
+      if (audioRepeat) { audio.currentTime = 0; audio.play().catch(()=>{}); return; }
+      moveAudioTrack(1);
+    });
+    seek.addEventListener("input", () => { if (Number.isFinite(audio.duration)) audio.currentTime = audio.duration * Number(seek.value) / 1000; });
+    volume.addEventListener("input", () => { audio.volume = Number(volume.value); });
+    addTool("Repeat", () => { audioRepeat = !audioRepeat; message(audioRepeat ? "Repeat one enabled." : "Repeat one disabled."); });
+    addTool("Shuffle", () => { audioShuffle = !audioShuffle; message(audioShuffle ? "Shuffle enabled." : "Shuffle disabled."); });
+    addSpeedControl(audio);
+    addTool("Track Info", () => message(`${item.file_name} · ${formatSize(item.file_size)}`));
+    ui.minimizeAudio.hidden = false;
+    ui.audioDockTitle.textContent = item.file_name;
+    // Native audio remains mounted while minimized so playback can continue.
+    play.addEventListener("keydown", event => { if (event.key === "Enter") audio.paused ? audio.play().catch(()=>{}) : audio.pause(); });
+  }
+
+  function moveAudioTrack(direction) {
+    const indexes = visibleItems.map((x,i)=>x.media_type === "audio" ? i : -1).filter(i=>i>=0);
+    if (indexes.length < 2) return;
+    const pos = indexes.indexOf(viewerIndex);
+    const nextIndex = audioShuffle ? indexes[Math.floor(Math.random()*indexes.length)] : indexes[(pos + direction + indexes.length) % indexes.length];
+    openViewer(nextIndex);
+    const media = ui.stage.querySelector("audio"); if (media) media.play().catch(()=>{});
+  }
+
+  async function buildPdfViewer(item) {
+    setSidebar(true);
+    ui.playerSidebar.classList.add("rkg-pdf-sidebar");
+    const label = document.createElement("div"); label.className = "rkg-sidebar-title"; label.textContent = "PAGES & BOOKMARKS";
+    ui.playerSidebar.appendChild(label);
+    const stage = document.createElement("div"); stage.className = "rkg-pdf-stage";
+    const loading = document.createElement("div"); loading.className = "rkg-pdf-loading"; loading.textContent = "Opening PDF document…";
+    stage.appendChild(loading); ui.stage.appendChild(stage);
+    const addNote = () => {
+      const note = prompt(`Add a private note for page ${pdfPageNumber}. Notes are stored in this browser, not written into the PDF.`);
+      if (!note || !note.trim()) return;
+      const key = `rkbs-pdf-notes:${item.id || item.media_url}`;
+      try { const notes = JSON.parse(localStorage.getItem(key) || "[]"); notes.push({ page: pdfPageNumber, note: note.trim(), createdAt: new Date().toISOString() }); localStorage.setItem(key, JSON.stringify(notes)); message(`Note saved for page ${pdfPageNumber} in this browser.`); }
+      catch (_) { message("Could not save this browser note."); }
+    };
+    const bookmarkKey = `rkbs-pdf-bookmarks:${item.id || item.media_url}`;
+    const savedBookmarks = () => { try { return JSON.parse(localStorage.getItem(bookmarkKey) || "[]"); } catch (_) { return []; } };
+    const renderBookmarks = () => {
+      ui.playerSidebar.querySelectorAll(".rkg-pdf-bookmark").forEach(node => node.remove());
+      savedBookmarks().forEach(pageNum => {
+        const b = makeButton(`★ Page ${pageNum}`, () => { pdfPageNumber = pageNum; renderPdfPage(); }, `Go to bookmarked page ${pageNum}`, "rkg-pdf-bookmark");
+        ui.playerSidebar.appendChild(b);
+      });
+    };
+    addTool("− Zoom", () => { pdfZoom = Math.max(.4, pdfZoom - .15); renderPdfPage(); });
+    addTool("＋ Zoom", () => { pdfZoom = Math.min(2.8, pdfZoom + .15); renderPdfPage(); });
+    addTool("Fit Page", () => { pdfZoom = 1; renderPdfPage(true); });
+    addTool("Fit Width", () => { pdfZoom = 1; renderPdfPage(true, true); });
+    addTool("Rotate", () => { pdfRotation = (pdfRotation + 90) % 360; renderPdfPage(); });
+    addTool("Bookmark", () => {
+      const pages = savedBookmarks(); if (!pages.includes(pdfPageNumber)) pages.push(pdfPageNumber);
+      localStorage.setItem(bookmarkKey, JSON.stringify(pages.sort((a,b)=>a-b))); renderBookmarks(); message(`Page ${pdfPageNumber} bookmarked.`);
+    });
+    addTool("Add Note", addNote);
+    addTool("Search", async () => {
+      const query = prompt("Find text in this PDF:"); if (!query) return;
+      const wanted = query.toLowerCase(); message("Searching PDF text…");
+      try {
+        for (let n = 1; n <= pdfDocument.numPages; n++) {
+          const page = await pdfDocument.getPage(n); const textContent = await page.getTextContent();
+          if (textContent.items.some(part => String(part.str || "").toLowerCase().includes(wanted))) { pdfPageNumber = n; await renderPdfPage(); message(`Found “${query}” on page ${n}.`); return; }
+        }
+        message(`No text match found for “${query}”.`);
+      } catch (error) { message("PDF text search unavailable for this file."); }
+    });
+    addTool("Open to Print", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+    addTool("Open Original", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+
+    if (!window.pdfjsLib) {
+      loading.remove(); const frame = document.createElement("iframe"); frame.className = "rkg-pdf-fallback"; frame.src = `${item.media_url}#toolbar=1&navpanes=1&view=FitH`; frame.title = item.file_name; stage.appendChild(frame);
+      ui.viewerMeta.textContent = `PDF · ${formatSize(item.file_size)} · browser viewer fallback`;
+      addTool("Browser PDF", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
+      return;
+    }
+    try {
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const task = window.pdfjsLib.getDocument({ url: item.media_url });
+      pdfDocument = await task.promise; pdfCurrentItem = item; pdfPageNumber = 1; pdfZoom = 1; pdfRotation = 0;
+      loading.remove();
+      const pageLabel = document.createElement("div"); pageLabel.className = "rkg-pdf-page-label";
+      const pagePrev = makeButton("‹", () => { pdfPageNumber = Math.max(1, pdfPageNumber - 1); renderPdfPage(); }, "Previous page");
+      const pageNext = makeButton("›", () => { pdfPageNumber = Math.min(pdfDocument.numPages, pdfPageNumber + 1); renderPdfPage(); }, "Next page");
+      const pageInput = document.createElement("input"); pageInput.type = "number"; pageInput.min = "1"; pageInput.max = String(pdfDocument.numPages); pageInput.value = "1"; pageInput.setAttribute("aria-label", "PDF page number");
+      const pageTotal = document.createElement("span"); pageTotal.textContent = `/ ${pdfDocument.numPages}`;
+      pageInput.addEventListener("change", () => { pdfPageNumber = Math.max(1, Math.min(pdfDocument.numPages, Number(pageInput.value) || 1)); renderPdfPage(); });
+      pageLabel.append(pagePrev, pageInput, pageTotal, pageNext); stage.appendChild(pageLabel);
+      const canvasWrap = document.createElement("div"); canvasWrap.className = "rkg-pdf-canvas-wrap";
+      const canvas = document.createElement("canvas"); canvas.className = "rkg-pdf-canvas"; canvasWrap.appendChild(canvas); stage.appendChild(canvasWrap);
+      ui.pdfCanvas = canvas; ui.pdfPageInput = pageInput;
+      ui.viewerMeta.textContent = `PDF · ${pdfDocument.numPages} pages · ${formatSize(item.file_size)}`;
+      // Compact page thumbnails; page buttons remain available for long documents too.
+      const thumbList = document.createElement("div"); thumbList.className = "rkg-pdf-thumbs"; ui.playerSidebar.appendChild(thumbList);
+      const loadedDocumentForThumbs = pdfDocument;
+      const thumbLimit = Math.min(pdfDocument.numPages, 80);
+      for (let n = 1; n <= thumbLimit; n++) {
+        const pageButton = makeButton(`Page ${n}`, () => { pdfPageNumber = n; renderPdfPage(); }, `Open PDF page ${n}`, "rkg-pdf-thumb");
+        thumbList.appendChild(pageButton);
+      }
+      renderBookmarks();
+      await renderPdfPage(true);
+      async function renderThumbs() {
+        const buttons = Array.from(thumbList.children);
+        for (let i = 0; i < buttons.length; i++) {
+          if (pdfDocument !== loadedDocumentForThumbs) return;
+          try {
+            const page = await loadedDocumentForThumbs.getPage(i + 1); const viewport = page.getViewport({ scale: .13 });
+            const c = document.createElement("canvas"); c.width = viewport.width; c.height = viewport.height;
+            await page.render({ canvasContext: c.getContext("2d"), viewport }).promise;
+            buttons[i].textContent = ""; buttons[i].appendChild(c);
+            const small = document.createElement("small"); small.textContent = String(i + 1); buttons[i].appendChild(small);
+          } catch (_) { /* keep page-number fallback */ }
+        }
+      }
+      renderThumbs();
+    } catch (error) {
+      console.error("PDF viewer error:", error); loading.textContent = "PDF preview could not be rendered. Use Open Original or Download.";
+      ui.viewerMeta.textContent = `PDF · ${formatSize(item.file_size)} · preview unavailable`;
+      const frame = document.createElement("iframe"); frame.className = "rkg-pdf-fallback"; frame.src = item.media_url; frame.title = item.file_name; stage.appendChild(frame);
     }
   }
 
-  function openViewer(index) {
+  async function renderPdfPage(fitPage = false, fitWidth = false) {
+    if (!pdfDocument || !ui.pdfCanvas) return;
+    const token = ++pdfRenderToken;
+    try {
+      const page = await pdfDocument.getPage(pdfPageNumber);
+      let scale = pdfZoom;
+      const base = page.getViewport({ scale: 1, rotation: pdfRotation });
+      if (fitPage || fitWidth) {
+        const width = Math.max(300, ui.stage.clientWidth - 50);
+        const height = Math.max(300, ui.stage.clientHeight - 90);
+        scale = fitWidth ? width / base.width : Math.min(width / base.width, height / base.height);
+        scale = Math.max(.35, Math.min(2.4, scale)); pdfZoom = scale;
+      }
+      const viewport = page.getViewport({ scale, rotation: pdfRotation });
+      const canvas = ui.pdfCanvas, context = canvas.getContext("2d");
+      const outputScale = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(viewport.width * outputScale); canvas.height = Math.floor(viewport.height * outputScale);
+      canvas.style.width = `${viewport.width}px`; canvas.style.height = `${viewport.height}px`;
+      const transform = outputScale !== 1 ? [outputScale,0,0,outputScale,0,0] : null;
+      await page.render({ canvasContext: context, viewport, transform }).promise;
+      if (token !== pdfRenderToken) return;
+      if (ui.pdfPageInput) ui.pdfPageInput.value = String(pdfPageNumber);
+      ui.viewerMeta.textContent = `Page ${pdfPageNumber} of ${pdfDocument.numPages} · ${Math.round(scale * 100)}%`;
+      ui.playerSidebar.querySelectorAll(".rkg-pdf-thumb").forEach((button, i) => button.classList.toggle("is-active", i + 1 === pdfPageNumber));
+    } catch (error) { if (token === pdfRenderToken) message("Could not render this PDF page."); }
+  }
+
+  async function openViewer(index, fromSlideshow = false) {
     if (index < 0 || index >= visibleItems.length) return;
-    viewerIndex = index;
+    if (!fromSlideshow) stopSlideshow();
+    if (activeMedia && typeof activeMedia.pause === "function") { try { activeMedia.pause(); } catch (_) {} }
+    viewerIndex = index; activeMedia = null; pdfDocument = null; pdfCurrentItem = null; pdfRenderToken++;
     const item = visibleItems[index];
     ui.viewerTitle.textContent = item.file_name;
-    ui.stage.replaceChildren();
-    ui.tools.replaceChildren();
-    let media;
-    if (item.media_type === "image") {
-      media = document.createElement("img");
-      media.src = item.media_url;
-      media.alt = item.file_name;
-      media.draggable = false;
-    } else if (item.media_type === "video") {
-      media = document.createElement("video");
-      media.src = item.media_url;
-      media.controls = true;
-      media.playsInline = true;
-      media.preload = "metadata";
-    } else if (item.media_type === "audio") {
-      media = document.createElement("audio");
-      media.src = item.media_url;
-      media.controls = true;
-      media.preload = "metadata";
-    } else if (item.media_type === "pdf") {
-      media = document.createElement("iframe");
-      media.src = `${item.media_url}#toolbar=1&navpanes=0&view=FitH`;
-      media.title = item.file_name;
-      media.setAttribute("allowfullscreen", "true");
-    } else {
-      media = document.createElement("div");
-      media.className = "rkg-unsupported-file";
-      media.textContent = "This file type cannot be previewed in the browser. Use Download to open it.";
+    ui.viewerMeta.textContent = `${item.media_type.toUpperCase()} · ${formatSize(item.file_size)}`;
+    ui.stage.replaceChildren(); ui.tools.replaceChildren(); setSidebar(false);
+    ui.minimizeAudio.hidden = true; ui.audioDock.hidden = true;
+    updateFavoriteButton(); updateNavButtons();
+    ui.viewer.hidden = false; document.body.classList.add("rkg-viewer-open");
+    if (item.media_type === "image") buildPhotoViewer(item);
+    else if (item.media_type === "video") buildVideoViewer(item);
+    else if (item.media_type === "audio") buildAudioViewer(item);
+    else if (item.media_type === "pdf") await buildPdfViewer(item);
+    else {
+      const empty = document.createElement("div"); empty.className = "rkg-unsupported-file";
+      empty.textContent = "This file type cannot be previewed in the browser. Use Download to open it."; ui.stage.appendChild(empty);
+      addTool("Open file", () => window.open(item.media_url, "_blank", "noopener,noreferrer"));
     }
-    media.classList.add("rkg-viewer-media");
-    ui.stage.appendChild(media);
-    buildMediaTools(item, media);
-    ui.previous.disabled = index === 0;
-    ui.next.disabled = index === visibleItems.length - 1;
-    ui.viewer.hidden = false;
-    document.body.classList.add("rkg-viewer-open");
+    updateNavButtons();
   }
 
-  function closeViewer() {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
-    ui.viewer.hidden = true;
-    ui.stage.replaceChildren();
-    ui.tools.replaceChildren();
-    viewerIndex = -1;
-    document.body.classList.remove("rkg-viewer-open");
+  function closeViewer(stopAudio = true) {
+    stopSlideshow();
+    if (stopAudio) { const audio = ui.stage.querySelector("audio"); if (audio) audio.pause(); ui.audioDock.hidden = true; }
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    ui.viewer.hidden = true; ui.stage.replaceChildren(); ui.tools.replaceChildren(); setSidebar(false);
+    viewerIndex = -1; activeMedia = null; pdfDocument = null; pdfCurrentItem = null; pdfRenderToken++;
+    ui.minimizeAudio.hidden = true; document.body.classList.remove("rkg-viewer-open");
+  }
+
+  function minimizeAudioViewer() {
+    const audio = ui.stage.querySelector("audio"); if (!audio) return;
+    ui.audioDockTitle.textContent = currentItem()?.file_name || "Now Playing";
+    ui.audioDockToggle.textContent = audio.paused ? "▶" : "Ⅱ";
+    ui.audioDock.hidden = false;
+    ui.viewer.hidden = true; document.body.classList.remove("rkg-viewer-open");
   }
 
   async function downloadMedia(item) {
@@ -567,6 +839,12 @@
   ui.previous.addEventListener("click", () => openViewer(viewerIndex - 1));
   ui.next.addEventListener("click", () => openViewer(viewerIndex + 1));
   ui.viewerDownload.addEventListener("click", () => { if (visibleItems[viewerIndex]) downloadMedia(visibleItems[viewerIndex]); });
+  ui.viewerShare?.addEventListener("click", shareCurrent);
+  ui.favorite?.addEventListener("click", toggleFavorite);
+  ui.minimizeAudio?.addEventListener("click", minimizeAudioViewer);
+  ui.audioDockToggle?.addEventListener("click", () => { const audio = ui.stage.querySelector("audio"); if (!audio) return; audio.paused ? audio.play().catch(()=>{}) : audio.pause(); ui.audioDockToggle.textContent = audio.paused ? "Ⅱ" : "▶"; });
+  ui.audioDockOpen?.addEventListener("click", () => { ui.viewer.hidden = false; ui.audioDock.hidden = true; document.body.classList.add("rkg-viewer-open"); });
+  ui.audioDockClose?.addEventListener("click", () => closeViewer(true));
   ui.fullscreen?.addEventListener("click", async () => {
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
