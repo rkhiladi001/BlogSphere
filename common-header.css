@@ -52,8 +52,8 @@ body > header.p5-topbar {
 .rk-header-logo-img {
   display: block;
   flex: 0 0 auto;
-  width: 112px;
-  height: 64px;
+  width: 188px;
+  height: 106px;
   object-fit: contain;
   object-position: center;
 }
@@ -314,8 +314,8 @@ body > header.p5-topbar {
     gap: 12px;
   }
   .rk-header-logo-img {
-    width: 104px;
-    height: 60px;
+    width: 154px;
+    height: 87px;
   }
   .rk-brand {
     gap: 10px;
@@ -345,8 +345,8 @@ body > header.p5-topbar {
     justify-content: center;
   }
   .rk-header-logo-img {
-    width: 88px;
-    height: 52px;
+    width: 138px;
+    height: 78px;
   }
   .rk-brand-copy {
     gap: 3px;
@@ -403,13 +403,14 @@ body > header.p5-topbar {
   }
 }
 
-/* Compact, normally proportioned site logo across desktop and mobile. */
-.rk-header-logo-img { width: 104px; height: 62px; object-fit: contain; }
-@media (max-width: 900px) { .rk-header-logo-img { width: 96px; height: 58px; } }
-@media (max-width: 680px) { .rk-header-logo-img { width: 82px; height: 50px; } }
-
-/* Final logo sizing: keep the complete logo visible without stretching or clipping. */
-.rk-brand{display:flex;align-items:center;min-width:0;flex-shrink:0}
-.rk-header-logo-img{display:block;width:100px!important;height:58px!important;max-width:30vw;max-height:58px;object-fit:contain;object-position:center;flex:0 0 auto}
-.rk-brand-copy{min-width:0}
-@media(max-width:680px){.rk-header-logo-img{width:78px!important;height:48px!important;max-height:48px}.rk-brand-name{font-size:clamp(17px,5vw,22px)}}
+/* Shared footer injected on every content page by common-header.js */
+.rk-shared-footer{width:100%;margin-top:48px;padding:28px 18px 20px;background:linear-gradient(115deg,#04132f,#08295a 60%,#063e88);color:#fff;border-top:3px solid #ff8a00;box-sizing:border-box}
+.rk-footer-inner{width:min(100%,1320px);margin:0 auto;text-align:center}
+.rk-footer-brand{display:inline-block;color:#fff;text-decoration:none;font-size:23px;font-weight:900;margin-bottom:14px}
+.rk-footer-brand span{color:#ffb52a}
+.rk-footer-links{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 22px;margin:4px 0 16px}
+.rk-footer-links a{color:#e5efff;text-decoration:none;font-size:14px;font-weight:650}
+.rk-footer-links a:hover{text-decoration:underline;color:#ffd166}
+.rk-footer-inner p{margin:0;color:#cbdcf5;font-size:12px}
+.p5-gallery-link{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:left}
+@media(max-width:600px){.rk-shared-footer{margin-top:30px;padding:23px 14px 17px}.rk-footer-links{gap:10px 15px}.rk-footer-links a{font-size:13px}}

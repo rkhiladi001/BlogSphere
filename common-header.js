@@ -17,6 +17,7 @@
     ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
+    ["Gallery", "gallery.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]],
@@ -32,6 +33,7 @@
     "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
+    "gallery.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
   };
 
@@ -293,8 +295,27 @@
     }
   }
 
+  function createSharedFooter() {
+    document.querySelectorAll("body > footer").forEach(node => node.remove());
+    const footer = document.createElement("footer");
+    footer.id = "rkSharedFooter";
+    footer.className = "rk-shared-footer";
+    footer.innerHTML = `
+      <div class="rk-footer-inner">
+        <a class="rk-footer-brand" href="index.html">RK <span>BlogSphere</span></a>
+        <nav class="rk-footer-links" aria-label="Footer links">
+          <a href="about.html">About</a><a href="contact.html">Contact</a>
+          <a href="privacy.html">Privacy</a><a href="terms.html">Terms</a>
+          <a href="disclaimer.html">Disclaimer</a><a href="faq.html">FAQ</a>
+        </nav>
+        <p>© ${new Date().getFullYear()} RK BlogSphere. All rights reserved.</p>
+      </div>`;
+    document.body.appendChild(footer);
+  }
+
   async function initializeHeader() {
     createHeader();
+    createSharedFooter();
     setupMenu();
     setupLogout();
 
