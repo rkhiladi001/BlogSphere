@@ -218,13 +218,9 @@
 
   // AUTH MODAL
   function openAuthModal(mode = 'login') {
-    // The Dashboard button can be clicked before init() finishes; initialize here too.
+    // Always show the dialog. A missing/late Supabase connection should not
+    // make the Header button silently do nothing or send the visitor Home.
     if (!state.db) initializeSupabase();
-
-    if (!state.db) {
-      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
-      return;
-    }
 
     const signup = mode === 'signup';
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
@@ -294,6 +290,11 @@
 
       if (signup && !fullName) {
         message('authMessage', 'Please enter your full name.', true);
+        return;
+      }
+
+      if (!state.db && !initializeSupabase()) {
+        message('authMessage', 'Connection to the sign-in service is unavailable. Please refresh the page and try again.', true);
         return;
       }
 
@@ -736,8 +737,7 @@
       // then normalize legacy Published / whitespace variants in the UI.
       let query = state.db
         .from('posts')
-        .select('*')
-        .limit(1000);
+        .select('*');
 
       const sort = $('articleSort')?.value || 'newest';
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
@@ -759,9 +759,8 @@
 
       if (error) throw error;
 
-      const publicStatuses = new Set(['published', 'approved', 'live']);
       state.posts = (data || []).filter(post =>
-        publicStatuses.has(String(post.status ?? '').trim().toLowerCase())
+        ['published', 'approved', 'live'].includes(String(post.status || '').trim().toLowerCase())
       );
 
       renderPosts();
@@ -769,7 +768,7 @@
       setStatus(
         state.posts.length
           ? `${state.posts.length} articles found.`
-          : 'No public articles found. Check the Supabase posts visibility SQL and the article status counts.'
+          : 'No articles found.'
       );
 
     } catch (error) {
@@ -1960,16 +1959,23 @@
 
     setupEvents();
 
-    // Show login/signup buttons immediately
+    // Show login/signup buttons immediately, and remember a return-to-login
+    // request before any asynchronous Supabase work begins.
     renderAuth();
+    const requestedAuth = new URLSearchParams(location.search).get('auth');
 
     const connected = await initializeSupabase();
 
     if (!connected || !state.db) {
-      // Keep Sign In / Sign Up visible even when the database connection fails.
+      // A cross-page auth link must still open the form even if the auth
+      // service is temporarily unavailable. Submission will show the error.
+      if (requestedAuth === 'login' || requestedAuth === 'signup') {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
       renderAuth();
-      setStatus('Supabase connection is not configured. Check config.js.');
-      console.error('Please verify SUPABASE_URL and SUPABASE_ANON_KEY.');
+      setStatus('Sign-in service is unavailable. Check config.js and the Supabase connection.');
+      console.error('Please verify SUPABASE_URL, SUPABASE_ANON_KEY and the Supabase JS script.');
       return;
     }
 
@@ -1980,8 +1986,7 @@
 
       await handleAuthState(data.session);
 
-      // Support Sign In / Sign Up buttons clicked from pages without app.js.
-      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      // Support Header auth buttons on pages that do not load app.js.
       if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
         openAuthModal(requestedAuth);
         history.replaceState({}, '', location.pathname);

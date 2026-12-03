@@ -198,29 +198,26 @@
 
   function setupAuthActions() {
     document.addEventListener("click", async event => {
-      const target = event.target instanceof Element
+      const button = event.target instanceof Element
         ? event.target.closest("#siteHeader [data-action]")
         : null;
-      if (!target) return;
+      if (!button) return;
 
-      const action = target.dataset.action;
+      const action = button.dataset.action;
       const app = window.BLOGSPHERE || null;
 
-      // Handle the shared header action here first. This does not depend on
-      // app.js having installed its document-level delegated click handler.
       if (action === "login" || action === "signup") {
         event.preventDefault();
         event.stopImmediatePropagation();
-        const open = action === "signup" ? app?.openSignup : app?.openLogin;
-        if (typeof open === "function") {
-          try {
-            open();
-          } catch (error) {
-            console.error("RK BlogSphere auth dialog could not open:", error);
-            alert("Sign in window could not open. Please refresh the page and try again.");
-          }
+        const openAuth = action === "signup" ? app?.openSignup : app?.openLogin;
+        if (typeof openAuth === "function") {
+          openAuth();
         } else {
-          location.href = `index.html?auth=${action}`;
+          // Pages without app.js return to the Home page with an explicit
+          // auth request. app.js now consumes this even if Supabase is down.
+          const target = new URL("index.html", location.href);
+          target.searchParams.set("auth", action);
+          location.assign(target.href);
         }
         return;
       }
@@ -229,7 +226,7 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         if (typeof app?.openProfile === "function") app.openProfile();
-        else location.href = "phase4-account.html";
+        else location.assign("phase4-account.html");
         return;
       }
 
@@ -237,13 +234,12 @@
         event.preventDefault();
         event.stopImmediatePropagation();
         if (typeof app?.logout === "function") {
-          try { await app.logout(); }
-          catch (error) { alert("Logout failed: " + (error?.message || error)); }
+          await app.logout();
           return;
         }
         const db = getClient();
         if (!db) {
-          location.href = "index.html";
+          location.assign("index.html");
           return;
         }
         const { error } = await db.auth.signOut();
@@ -251,7 +247,7 @@
           alert("Logout failed: " + error.message);
           return;
         }
-        location.href = "index.html";
+        location.assign("index.html");
       }
     });
   }
