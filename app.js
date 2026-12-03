@@ -736,7 +736,8 @@
       // then normalize legacy Published / whitespace variants in the UI.
       let query = state.db
         .from('posts')
-        .select('*');
+        .select('*')
+        .limit(1000);
 
       const sort = $('articleSort')?.value || 'newest';
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
@@ -758,8 +759,9 @@
 
       if (error) throw error;
 
+      const publicStatuses = new Set(['published', 'approved', 'live']);
       state.posts = (data || []).filter(post =>
-        ['published', 'approved', 'live'].includes(String(post.status || '').trim().toLowerCase())
+        publicStatuses.has(String(post.status ?? '').trim().toLowerCase())
       );
 
       renderPosts();
@@ -767,7 +769,7 @@
       setStatus(
         state.posts.length
           ? `${state.posts.length} articles found.`
-          : 'No articles found.'
+          : 'No public articles found. Check the Supabase posts visibility SQL and the article status counts.'
       );
 
     } catch (error) {

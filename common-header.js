@@ -198,22 +198,49 @@
 
   function setupAuthActions() {
     document.addEventListener("click", async event => {
-      const button = event.target.closest("#siteHeader [data-action]");
-      if (!button) return;
+      const target = event.target instanceof Element
+        ? event.target.closest("#siteHeader [data-action]")
+        : null;
+      if (!target) return;
 
-      // app.js owns these actions on pages where it is loaded.
-      if (window.BLOGSPHERE) return;
+      const action = target.dataset.action;
+      const app = window.BLOGSPHERE || null;
 
-      const action = button.dataset.action;
+      // Handle the shared header action here first. This does not depend on
+      // app.js having installed its document-level delegated click handler.
       if (action === "login" || action === "signup") {
-        location.href = `index.html?auth=${action}`;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const open = action === "signup" ? app?.openSignup : app?.openLogin;
+        if (typeof open === "function") {
+          try {
+            open();
+          } catch (error) {
+            console.error("RK BlogSphere auth dialog could not open:", error);
+            alert("Sign in window could not open. Please refresh the page and try again.");
+          }
+        } else {
+          location.href = `index.html?auth=${action}`;
+        }
         return;
       }
+
       if (action === "profile") {
-        location.href = "phase4-account.html";
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (typeof app?.openProfile === "function") app.openProfile();
+        else location.href = "phase4-account.html";
         return;
       }
+
       if (action === "logout") {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (typeof app?.logout === "function") {
+          try { await app.logout(); }
+          catch (error) { alert("Logout failed: " + (error?.message || error)); }
+          return;
+        }
         const db = getClient();
         if (!db) {
           location.href = "index.html";
