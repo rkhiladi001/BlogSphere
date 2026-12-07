@@ -266,14 +266,6 @@
 
     profile = resultProfile.data;
 
-    const role = String(profile?.role || "reader").trim().toLowerCase();
-    const writerRoles = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
-    if (!writerRoles.has(role)) {
-      showMessage("Your Reader role can browse and comment, but cannot open the article editor. Contact an Editor or Admin if you need writing access.", "error");
-      $("p2-form").hidden = true;
-      return false;
-    }
-
     return true;
   }
 

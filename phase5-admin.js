@@ -411,22 +411,13 @@ async function saveColors(){
 
 async function savePublicLinks(){
   try{
-    const raw=$("p5PublicLinks").value.trim();
-    let links;
-    if(!raw) links=[];
-    else {
-      try { links=JSON.parse(raw); }
-      catch(parseError) {
-        if(/^https?:\/\//i.test(raw)) links=[{title:raw.replace(/^https?:\/\//i,"").split(/[/?#]/)[0],url:raw}];
-        else throw Error("Paste links as a JSON array, or enter one complete HTTP(S) URL.");
-      }
-    }
+    const raw=$("p5PublicLinks").value;
+    const links=JSON.parse(raw);
     if(!Array.isArray(links))throw Error("Links must be a JSON array");
     for(const x of links){
       if(!x.title||!x.url||!/^https?:\/\//i.test(x.url))throw Error("Each link needs title and valid HTTP(S) URL");
     }
     await saveSiteSetting("public_links",links);
-    $("p5PublicLinks").value=JSON.stringify(links,null,2);
     message("Public links saved.");
   }catch(e){message("Public links error: "+e.message);}
 }
@@ -440,25 +431,18 @@ async function verifySuperAdmin(){
   if(profileError||data?.role!=="super_admin") throw Error("Only Super Admin can manage source backups.");
   return user;
 }
-function backupSize(bytes){bytes=Number(bytes)||0;return bytes<1024?bytes+" B":bytes<1048576?(bytes/1024).toFixed(1)+" KB":(bytes/1048576).toFixed(2)+" MB";}
 async function loadSourceBackups(){
   const list=$("p5SourceBackupList"); if(!list)return;
-  try{
-    await verifySuperAdmin();
-    const {data,error}=await db.storage.from(SOURCE_BUCKET).list("",{limit:100,sortBy:{column:"created_at",order:"desc"}});if(error)throw error;
+  try{await verifySuperAdmin(); const {data,error}=await db.storage.from(SOURCE_BUCKET).list("",{limit:100,sortBy:{column:"created_at",order:"desc"}}); if(error)throw error;
     const files=(data||[]).filter(f=>f.name&&f.name.toLowerCase().endsWith(".zip"));
-    list.innerHTML=files.length?files.map(f=>{const meta=f.metadata||{};return `<div class="p5-setting p5-backup-item"><strong>${escapeHTML(f.name)}</strong><p>Size: ${backupSize(meta.size)} · Uploaded: ${escapeHTML(formatDate(f.created_at))}</p><button type="button" data-source-download="${escapeHTML(f.name)}">Download ZIP</button> <button type="button" data-source-delete="${escapeHTML(f.name)}" class="btn danger">Delete</button></div>`;}).join(""):"No source ZIP backups uploaded yet.";
-    list.querySelectorAll("[data-source-download]").forEach(btn=>btn.addEventListener("click",async()=>{try{await verifySuperAdmin();const {data,error}=await db.storage.from(SOURCE_BUCKET).createSignedUrl(btn.dataset.sourceDownload,120);if(error)throw error;const a=document.createElement("a");a.href=data.signedUrl;a.download=btn.dataset.sourceDownload;document.body.appendChild(a);a.click();a.remove();$("p5SourceBackupStatus").textContent="Download started.";}catch(e){$("p5SourceBackupStatus").textContent=e.message;}}));
-    list.querySelectorAll("[data-source-delete]").forEach(btn=>btn.addEventListener("click",async()=>{if(!confirm("Permanently delete this source backup?"))return;try{await verifySuperAdmin();const {error}=await db.storage.from(SOURCE_BUCKET).remove([btn.dataset.sourceDelete]);if(error)throw error;$("p5SourceBackupStatus").textContent="Backup deleted.";await loadSourceBackups();}catch(e){$("p5SourceBackupStatus").textContent="Delete failed: "+e.message;}}));
-  }catch(e){$("p5SourceBackupStatus").textContent="Backup list unavailable: "+e.message+" (run PHASE6_SOURCE_BACKUP_SETUP.sql first).";}
+    list.innerHTML=files.length?files.map(f=>`<div class="p5-setting"><b>${escapeHTML(f.name)}</b><button type="button" data-source-download="${escapeHTML(f.name)}">Download ZIP</button></div>`).join(""):"No source ZIP backups uploaded yet.";
+    list.querySelectorAll("[data-source-download]").forEach(btn=>btn.addEventListener("click",async()=>{try{await verifySuperAdmin();const {data,error}=await db.storage.from(SOURCE_BUCKET).createSignedUrl(btn.dataset.sourceDownload,60);if(error)throw error;const a=document.createElement("a");a.href=data.signedUrl;a.download=btn.dataset.sourceDownload;a.click();}catch(e){$("p5SourceBackupStatus").textContent=e.message;}}));
+  }catch(e){$("p5SourceBackupStatus").textContent="Backup list unavailable: "+e.message+" (run the supplied SQL setup first).";}
 }
 async function uploadSourceBackup(){
   const status=$("p5SourceBackupStatus"),file=$("p5SourceZip")?.files?.[0];
-  try{
-    await verifySuperAdmin();if(!file)throw Error("Choose a ZIP file first.");if(!$("p5SourceSafeConfirm")?.checked)throw Error("Confirm that the ZIP contains no secrets or private data.");if(!file.name.toLowerCase().endsWith(".zip"))throw Error("Only .zip files are allowed.");if(file.size<22||file.size>50*1024*1024)throw Error("ZIP must be between 22 bytes and 50 MB.");
-    const signature=new Uint8Array(await file.slice(0,4).arrayBuffer());if(signature[0]!==0x50||signature[1]!==0x4b)throw Error("This file does not appear to be a valid ZIP archive.");
-    status.textContent="Uploading source backup…";const safe=file.name.replace(/[^a-z0-9._-]/gi,"_");const path=`${new Date().toISOString().replace(/[:.]/g,"-")}-${safe}`;const {error}=await db.storage.from(SOURCE_BUCKET).upload(path,file,{contentType:"application/zip",upsert:false,cacheControl:"3600"});if(error)throw error;
-    status.textContent="Source ZIP uploaded. Previous backups are kept as versions.";$("p5SourceZip").value="";$("p5SourceSafeConfirm").checked=false;await loadSourceBackups();
+  try{await verifySuperAdmin();if(!file)throw Error("Choose a ZIP file first.");if(!file.name.toLowerCase().endsWith(".zip")||file.type&&file.type!=="application/zip"&&file.type!=="application/x-zip-compressed")throw Error("Only ZIP files are allowed.");if(file.size>50*1024*1024)throw Error("ZIP must be 50 MB or smaller.");
+    status.textContent="Uploading source backup...";const safe=file.name.replace(/[^a-z0-9._-]/gi,"_");const path=`${Date.now()}-${safe}`;const {error}=await db.storage.from(SOURCE_BUCKET).upload(path,file,{contentType:"application/zip",upsert:false});if(error)throw error;status.textContent="Source ZIP uploaded successfully.";$("p5SourceZip").value="";await loadSourceBackups();
   }catch(e){status.textContent="Upload failed: "+e.message;}
 }
 
@@ -496,17 +480,8 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    let links=settings.public_links??[];
-    if(typeof links==="string"){
-      const trimmed=links.trim();
-      if(!trimmed) links=[];
-      else if(trimmed.startsWith("[")||trimmed.startsWith("{")){
-        try{links=JSON.parse(trimmed);}catch{links=[];}
-      }else if(/^https?:\/\//i.test(trimmed)){
-        links=[{title:trimmed.replace(/^https?:\/\//i,"").split(/[/?#]/)[0],url:trimmed}];
-      }else links=[];
-    }
-    if(!Array.isArray(links)) links=[];
+    let links=settings.public_links||[];
+    if(typeof links==="string"){try{links=JSON.parse(links||"[]");}catch{links=[];}}
     $("p5PublicLinks").value=JSON.stringify(links,null,2);
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
     loadVaultRecords();

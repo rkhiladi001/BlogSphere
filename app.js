@@ -36,27 +36,20 @@
     return !!state.session?.user;
   }
 
-  // Normalize the database role once so capitalization or surrounding spaces
-  // cannot make a valid Super Admin appear to be a guest/ordinary reader.
-  function currentRole() {
-    const role = String(state.profile?.role || 'user').trim().toLowerCase();
-    return role === 'reader' ? 'user' : role;
-  }
-
   function isSuperAdmin() {
-    return currentRole() === 'super_admin';
+    return state.profile?.role === 'super_admin';
   }
 
   function isAdmin() {
-    return ['admin', 'super_admin'].includes(currentRole());
+    return ['admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function isReader() {
-    return isLoggedIn() && currentRole() === 'user';
+    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
   }
 
   function isEditor() {
-    return ['editor', 'admin', 'super_admin'].includes(currentRole());
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function canModeratePosts() {
@@ -64,12 +57,12 @@
   }
 
   function canManageCategories() {
-    return ['editor', 'admin', 'super_admin'].includes(currentRole());
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function isWriter() {
     return ['contributor', 'author', 'editor', 'admin', 'super_admin']
-      .includes(currentRole());
+      .includes(state.profile?.role);
   }
 
   // MESSAGES
@@ -223,59 +216,71 @@
       : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
-  async function authenticateByIdentifier(action, identifier, password = '') {
-    const value = String(identifier || '').trim();
-    if (!value) throw new Error('Enter your User ID or email address.');
-    if (value.includes('@')) {
-      if (action === 'reset') {
-        const { error } = await state.db.auth.resetPasswordForEmail(value, { redirectTo: `${location.origin}/reset-password.html` });
-        if (error) throw error;
-        return { resetSent: true };
-      }
-      const result = await state.db.auth.signInWithPassword({ email: value, password });
-      if (result.error) throw result.error;
-      return result.data;
-    }
-    const response = await fetch(`${String(cfg.SUPABASE_URL || '').replace(/\/$/, '')}/functions/v1/rk-username-auth`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: cfg.SUPABASE_ANON_KEY, Authorization: `Bearer ${cfg.SUPABASE_ANON_KEY}` },
-      body: JSON.stringify({ action, identifier: value, password, redirectTo: `${location.origin}/reset-password.html` })
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || payload.error) throw new Error(payload.error || 'User ID authentication is unavailable. Deploy the rk-username-auth Supabase Function included in this update.');
-    if (action === 'reset') return { resetSent: true };
-    const sessionResult = await state.db.auth.setSession({ access_token: payload.session?.access_token, refresh_token: payload.session?.refresh_token });
-    if (sessionResult.error) throw sessionResult.error;
-    return sessionResult.data;
-  }
-
   // AUTH MODAL
   function openAuthModal(mode = 'login') {
-    // Always show the dialog. A missing/late Supabase connection should not
-    // make the Header button silently do nothing or send the visitor Home.
+    // The Dashboard button can be clicked before init() finishes; initialize here too.
     if (!state.db) initializeSupabase();
 
+    if (!state.db) {
+      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
+      return;
+    }
+
     const signup = mode === 'signup';
-    const resettingMode = mode === 'reset';
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
     if (existingAuth?.dataset.mode === mode && !$('modal')?.hidden) return;
 
     showModal(`
-      <div class="auth-modal" data-mode="${mode}">
-        <h2>${signup ? 'Create Account' : resettingMode ? 'Reset Password' : 'Welcome Back'}</h2>
-        ${resettingMode ? '<p>Enter your User ID or registered email. We will send a password reset link to the email saved on your account.</p>' : ''}
+      <div class="auth-modal" data-mode="${signup ? 'signup' : 'login'}">
+
+        <h2>${signup ? 'Create Account' : 'Welcome Back'}</h2>
+
         <form id="authForm">
-          ${signup ? `<label>Full Name</label><input type="text" id="authName" placeholder="Enter your full name" required minlength="2">` : ''}
-          <label>${signup ? 'Email Address' : 'User ID or Email'}</label>
-          <input type="${signup ? 'email' : 'text'}" id="authIdentifier" placeholder="${signup ? 'Enter your email' : 'Enter your User ID or email'}" required autocomplete="${signup ? 'email' : 'username'}">
-          ${resettingMode ? '' : `<label>Password</label><input type="password" id="authPassword" placeholder="Enter password" required minlength="6">`}
-          <p id="authMessage" aria-live="polite"></p>
-          <button type="submit" id="authSubmit">${signup ? 'Create Account' : resettingMode ? 'Send Reset Link' : 'Sign In'}</button>
-          ${!signup && !resettingMode ? '<p><button type="button" data-action="forgot-password">Forgot Password?</button></p>' : ''}
+
+          ${signup ? `
+            <label>Full Name</label>
+            <input
+              type="text"
+              id="authName"
+              placeholder="Enter your full name"
+              required
+              minlength="2"
+            >
+          ` : ''}
+
+          <label>Email Address</label>
+          <input
+            type="email"
+            id="authEmail"
+            placeholder="Enter your email"
+            required
+          >
+
+          <label>Password</label>
+          <input
+            type="password"
+            id="authPassword"
+            placeholder="Enter password"
+            required
+            minlength="6"
+          >
+
+          <p id="authMessage"></p>
+
+          <button type="submit" id="authSubmit">
+            ${signup ? 'Create Account' : 'Sign In'}
+          </button>
+
         </form>
-        <p>${signup ? 'Already have an account?' : resettingMode ? 'Remember your password?' : 'New user?'}
-          <button type="button" data-action="${signup || resettingMode ? 'login' : 'signup'}">${signup || resettingMode ? 'Sign In' : 'Sign Up'}</button>
+
+        <p>
+          ${signup ? 'Already have an account?' : 'New user?'}
+          <button type="button"
+            data-action="${signup ? 'login' : 'signup'}">
+            ${signup ? 'Sign In' : 'Sign Up'}
+          </button>
         </p>
+
       </div>
     `);
 
@@ -283,18 +288,12 @@
       event.preventDefault();
 
       const button = $('authSubmit');
-      const identifier = $('authIdentifier')?.value.trim();
+      const email = $('authEmail')?.value.trim();
       const password = $('authPassword')?.value;
       const fullName = $('authName')?.value.trim();
-      const resetting = resettingMode;
 
       if (signup && !fullName) {
         message('authMessage', 'Please enter your full name.', true);
-        return;
-      }
-
-      if (!state.db && !initializeSupabase()) {
-        message('authMessage', 'Connection to the sign-in service is unavailable. Please refresh the page and try again.', true);
         return;
       }
 
@@ -303,17 +302,25 @@
 
       try {
         let result;
+
         if (signup) {
-          result = await state.db.auth.signUp({ email: identifier, password, options: { data: { full_name: fullName } } });
-          if (result.error) throw result.error;
+          result = await state.db.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                full_name: fullName
+              }
+            }
+          });
         } else {
-          result = await authenticateByIdentifier(resettingMode ? 'reset' : 'login', identifier, password);
+          result = await state.db.auth.signInWithPassword({
+            email,
+            password
+          });
         }
-        if (resettingMode) {
-          message('authMessage', 'If the account details match, a password reset link has been sent to the registered email.');
-          if (button) { button.disabled = false; button.textContent = 'Send Reset Link'; }
-          return;
-        }
+
+        if (result.error) throw result.error;
 
         if (signup && !result.data.session) {
           closeModal();
@@ -345,7 +352,7 @@
         if ($('authSubmit')) {
           $('authSubmit').disabled = false;
           $('authSubmit').textContent =
-            signup ? 'Create Account' : resettingMode ? 'Send Reset Link' : 'Sign In';
+            signup ? 'Create Account' : 'Sign In';
         }
       }
     });
@@ -385,7 +392,7 @@
 
       if (error) throw error;
 
-      state.profile = data ? { ...data, role: String(data.role || 'user').trim().toLowerCase() } : null;
+      state.profile = data || null;
 
       if (!state.profile) {
         console.warn('User profile not found.');
@@ -675,7 +682,6 @@
       if (error) throw error;
 
       state.categories = data || [];
-      renderRolePanel();
 
       const filter = $('categoryFilter');
       const postCategory = $('postCategory');
@@ -726,11 +732,11 @@
     setStatus('Loading articles...');
 
     try {
-      // RLS is the security boundary. Fetch rows visible to this visitor,
-      // then normalize legacy Published / whitespace variants in the UI.
       let query = state.db
         .from('posts')
-        .select('*');
+        .select('*')
+        // Case-insensitive exact match: keeps drafts/private posts excluded.
+        .ilike('status', 'published');
 
       const sort = $('articleSort')?.value || 'newest';
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
@@ -752,12 +758,9 @@
 
       if (error) throw error;
 
-      state.posts = (data || []).filter(post =>
-        ['published', 'approved', 'live'].includes(String(post.status || '').trim().toLowerCase())
-      );
+      state.posts = data || [];
 
       renderPosts();
-      renderRolePanel();
 
       setStatus(
         state.posts.length
@@ -828,28 +831,6 @@
     }).join('');
   }
 
-  // Clean rich-text article HTML before showing a moderation preview.
-  function safeModerationHTML(html) {
-    const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
-    const allowed = new Set(['P','BR','B','STRONG','I','EM','U','H1','H2','H3','H4','UL','OL','LI','BLOCKQUOTE','A','IMG','DIV','SPAN','HR','TABLE','THEAD','TBODY','TR','TH','TD']);
-    const clean = node => Array.from(node.childNodes).forEach(child => {
-      if (child.nodeType === Node.COMMENT_NODE) { child.remove(); return; }
-      if (child.nodeType !== Node.ELEMENT_NODE) return;
-      if (!allowed.has(child.tagName)) { child.replaceWith(doc.createTextNode(child.textContent || '')); return; }
-      Array.from(child.attributes).forEach(attr => {
-        const name = attr.name.toLowerCase(), value = attr.value;
-        if (child.tagName === 'A' && name === 'href') {
-          if (!/^(https?:|mailto:)/i.test(value)) child.removeAttribute(attr.name);
-        } else if (child.tagName === 'IMG' && (name === 'src' || name === 'alt')) {
-          if (name === 'src' && !/^https?:\/\//i.test(value)) child.removeAttribute(attr.name);
-        } else { child.removeAttribute(attr.name); }
-      });
-      clean(child);
-    });
-    clean(doc.body);
-    return doc.body.innerHTML;
-  }
-
   // OPEN POST - internal review preview for editors/admins.
   // Public Home cards navigate separately to the same full reader as Articles.
   async function openPost(postId) {
@@ -868,7 +849,7 @@
           <span>${esc(categoryName(post.category_id))}</span>
           <h1>${esc(post.title)}</h1>
           <p>By ${esc(post.author_name || 'Author')} · ${formatDate(post.created_at)}</p>
-          <div class="post-content">${safeModerationHTML(post.content || '')}</div>
+          <div class="post-content">${esc(post.content || '').replace(/\n/g, '<br>')}</div>
           <hr>
           <h3>Comments</h3>
           <div id="commentsArea">Loading comments...</div>
@@ -1215,9 +1196,6 @@
         content,
         category_id: categoryId,
         status,
-        moderation_note: null,
-        moderated_by: null,
-        moderated_at: null,
         author_id: state.session.user.id,
         author_name: getUserName()
       };
@@ -1309,7 +1287,6 @@
           Status:
           <strong>${esc(post.status)}</strong>
         </p>
-        ${post.moderation_note ? `<p class="rk-moderation-note"><strong>Editorial feedback:</strong> ${esc(post.moderation_note)}</p>` : ''}
 
         <button
           type="button"
@@ -1349,7 +1326,7 @@
     $('postCategory').value = post.category_id || '';
 
     if ($('postStatus')) {
-      $('postStatus').value = ['revision_requested','revision-requested','rejected'].includes(String(post.status || '').toLowerCase()) ? 'pending' : (post.status || 'draft');
+      $('postStatus').value = post.status || 'draft';
     }
 
     form.dataset.editingId = post.id;
@@ -1504,7 +1481,6 @@
       state.allUsers = data || [];
 
       renderAllUsers();
-      renderRolePanel();
 
     } catch (error) {
       console.error('User loading error:', error);
@@ -1629,7 +1605,7 @@
     const cards = {
       user: [
         { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
-        { title: 'Browse Topics', text: 'Explore article categories and discover new subjects.', href: 'phase2-articles.html', icon: '🧭' },
+        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
         { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
         { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
         { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
@@ -1649,32 +1625,30 @@
         { title: 'My Articles', text: 'Edit your own articles and check their status.', href: 'dashboard.html#my-posts-section', icon: '📚' },
         { title: 'Article Performance', text: 'See your article status summary on this dashboard.', href: 'dashboard.html#rolePanel', icon: '📈' },
         { title: 'Reader Activity', text: 'Visit your saved articles, comments and notifications.', href: 'phase4-account.html', icon: '🔔' },
-        { title: 'Submission Guide', text: 'Open the full article editor and review writing requirements.', href: 'phase2-write.html', icon: '📘' },
         commonAccount
       ],
       editor: [
-        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'article-moderation.html', icon: '✅' },
+        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'dashboard.html#review-section', icon: '✅' },
         { title: 'All Published Articles', text: 'Browse the public article library.', href: 'phase2-articles.html', icon: '📖' },
-        { title: 'Revision Requests', text: 'Check submissions returned to authors for changes.', href: 'phase4-account.html#p4-notifications', icon: '📝' },
         { title: 'Category Management', text: 'Create or remove article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'My Articles', text: 'Manage your own drafts and submissions.', href: 'dashboard.html#my-posts-section', icon: '✍️' },
+        { title: 'Moderation Queue', text: 'Open the editorial review queue.', href: 'dashboard.html#review-section', icon: '🛡️' },
         commonAccount
       ],
       admin: [
-        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'article-moderation.html', icon: '🛡️' },
+        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
         { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
         { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
-        { title: 'Reader Feedback', text: 'Review account notices and moderation updates.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
+        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
         commonAccount
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
-        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'article-moderation.html', icon: '🛡️' },
+        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
         { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
-        { title: 'Media Gallery', text: 'Open the Super Admin-only media library.', href: 'gallery.html', icon: '🖼️' },
         commonAccount
       ]
     };
@@ -1685,13 +1659,9 @@
     const host = $('rolePanel');
     if (!host) return;
     if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
-    if (!state.profile) {
-      host.hidden = false;
-      host.innerHTML = '<div class="rk-role-panel-head"><div><span class="rk-role-eyebrow">ACCOUNT VERIFIED</span><h2>Signed in successfully</h2><p>Your account session is active, but the profile/role could not be loaded. Please ask the Super Admin to check your profile record and RLS access. Sign In again is not required.</p></div></div>';
-      return;
-    }
 
-    const role = currentRole();
+    const rawRole = state.profile?.role || 'user';
+    const role = rawRole === 'reader' ? 'user' : rawRole;
     const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
     const myPosts = state.userPosts || [];
     const counts = {
@@ -1700,13 +1670,10 @@
       pending: myPosts.filter(p => ['pending','pending_review'].includes(String(p.status || '').toLowerCase())).length,
       published: myPosts.filter(p => String(p.status || '').toLowerCase() === 'published').length
     };
-    const stats = role === 'super_admin'
-      ? [['Registered Users', state.allUsers.length], ['Articles Loaded', state.posts.length], ['Pending Review', state.moderationPosts.length], ['Categories', state.categories.length]]
-      : role === 'admin' || role === 'editor'
-        ? [['My Articles', counts.total], ['Pending Review', state.moderationPosts.length], ['Published Articles', state.posts.filter(p => p.status === 'published').length], ['Categories', state.categories.length]]
-        : ['contributor','author'].includes(role)
-          ? [['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published]]
-          : [['Published Articles', state.posts.length], ['Saved Articles', 'Open'], ['My Comments', 'Open'], ['Notifications', 'Open']];
+    const canSeeWriterStats = ['contributor','author','editor','admin','super_admin'].includes(role);
+    const stats = canSeeWriterStats
+      ? [ ['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published] ]
+      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Gallery', 'Open'] ];
 
     host.hidden = false;
     host.innerHTML = `
@@ -1729,18 +1696,13 @@
     if (!state.db) { host.textContent = 'Supabase connection unavailable.'; return; }
     host.innerHTML = '<p>Loading articles awaiting review...</p>';
     try {
-      const filter = $('moderationFilter')?.value || 'pending';
-      let query = state.db.from('posts')
-        .select('id,title,excerpt,author_name,status,created_at,category_id,moderation_note')
+      const { data, error } = await state.db.from('posts')
+        .select('id,title,excerpt,author_name,status,created_at,category_id')
+        .eq('status', 'pending')
         .order('created_at', { ascending: true });
-      if (filter === 'all') query = query.in('status', ['pending','pending_review','revision_requested','published','rejected']);
-      else if (filter === 'pending') query = query.in('status', ['pending','pending_review']);
-      else query = query.eq('status', filter);
-      const { data, error } = await query;
       if (error) throw error;
       state.moderationPosts = data || [];
       renderModerationQueue();
-      renderRolePanel();
     } catch (error) {
       host.innerHTML = `<p class="rk-panel-error">Could not load review queue: ${esc(error.message)}</p>`;
     }
@@ -1753,38 +1715,23 @@
       host.innerHTML = '<div class="rk-panel-empty"><strong>No pending articles</strong><p>New submitted articles will appear here.</p></div>';
       return;
     }
-    host.innerHTML = state.moderationPosts.map(post => {
-      const pending = ['pending','pending_review','revision_requested'].includes(String(post.status || '').toLowerCase());
-      return `<article class="rk-review-card">
-        <div class="rk-review-content"><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p>
-          <small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · <strong>${esc(post.status || 'unknown')}</strong></small>
-          ${post.moderation_note ? `<p class="rk-moderation-note"><strong>Previous review note:</strong> ${esc(post.moderation_note)}</p>` : ''}
-        </div>
-        <div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button>
-          ${pending ? `<button type="button" data-moderate-post="${esc(post.id)}" data-moderate-status="revision_requested">Request Changes</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="published">Approve & Publish</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button>` : ''}
-        </div></article>`;
-    }).join('');
+    host.innerHTML = state.moderationPosts.map(post => `
+      <article class="rk-review-card"><div><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p><small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · ${esc(post.status)}</small></div><div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="published">Approve & Publish</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button></div></article>
+    `).join('');
   }
 
   async function moderatePost(postId, nextStatus) {
     if (!canModeratePosts()) { alert('Editor/Admin permission required.'); return; }
-    if (!['published','rejected','revision_requested'].includes(nextStatus)) return;
-    const labels = { published: 'approve and publish', rejected: 'reject', revision_requested: 'request changes for' };
-    let note = '';
-    if (nextStatus === 'rejected' || nextStatus === 'revision_requested') {
-      note = prompt(nextStatus === 'rejected' ? 'Enter the rejection reason for the author:' : 'Enter the changes the author must make:');
-      if (note === null) return;
-      note = note.trim();
-      if (!note) { alert('Please provide a clear moderation note.'); return; }
-    }
-    if (!confirm(`Are you sure you want to ${labels[nextStatus]} this article?`)) return;
+    if (!['published','rejected'].includes(nextStatus)) return;
+    const label = nextStatus === 'published' ? 'publish' : 'reject';
+    if (!confirm(`Are you sure you want to ${label} this article?`)) return;
     try {
       const { error } = await state.db.from('posts')
-        .update({ status: nextStatus, moderation_note: note || null, moderated_by: state.session.user.id, moderated_at: new Date().toISOString() })
+        .update({ status: nextStatus })
         .eq('id', postId)
-        .in('status', ['pending','pending_review','revision_requested']);
+        .eq('status', 'pending');
       if (error) throw error;
-      alert(nextStatus === 'published' ? 'Article approved and published.' : nextStatus === 'rejected' ? 'Article rejected and reason saved.' : 'Changes requested. The author can revise and resubmit.');
+      alert(nextStatus === 'published' ? 'Article published.' : 'Article rejected.');
       await Promise.all([loadModerationQueue(), loadPosts(), loadUserPosts()]);
       renderRolePanel();
     } catch (error) {
@@ -1799,30 +1746,8 @@
     const writerArea = $('writerArea');
     const reviewArea = $('reviewArea');
     const dashboardWelcome = $('dashboardWelcome');
-    const moderationAuthStatus = $('moderationAuthStatus');
 
-    if (moderationAuthStatus) {
-      if (!isLoggedIn()) {
-        moderationAuthStatus.hidden = false;
-        moderationAuthStatus.textContent = 'Checking your saved session and moderation permissions...';
-      } else if (!state.profile) {
-        moderationAuthStatus.hidden = false;
-        moderationAuthStatus.textContent = 'Your account is signed in, but your profile role could not be verified. Please check your profile permissions.';
-      } else if (!canModeratePosts()) {
-        moderationAuthStatus.hidden = false;
-        moderationAuthStatus.textContent = 'Your account does not have Article Moderation permission.';
-      } else {
-        moderationAuthStatus.hidden = true;
-      }
-    }
-
-    const authenticated = isLoggedIn();
-    const dashboardAuthStatus = $('dashboardAuthStatus');
-    if (dashboardAuthStatus) dashboardAuthStatus.hidden = true;
-    if (dashboardWelcome) {
-      dashboardWelcome.hidden = authenticated;
-      dashboardWelcome.style.setProperty('display', authenticated ? 'none' : '', authenticated ? 'important' : '');
-    }
+    if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
     if (adminArea) adminArea.hidden = !canManageCategories();
     if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
     if (writerArea) writerArea.hidden = !isWriter();
@@ -1874,11 +1799,6 @@
 
       if (target.dataset.action === 'signup') {
         openAuthModal('signup');
-        return;
-      }
-
-      if (target.dataset.action === 'forgot-password') {
-        openAuthModal('reset');
         return;
       }
 
@@ -1985,8 +1905,6 @@
 
     const articleSort = $('articleSort');
     if (articleSort) articleSort.addEventListener('change', loadPosts);
-    const moderationFilter = $('moderationFilter');
-    if (moderationFilter) moderationFilter.addEventListener('change', loadModerationQueue);
   }
 
   // AUTH STATE
@@ -2038,26 +1956,16 @@
 
     setupEvents();
 
-    // Show login/signup buttons immediately, and remember a return-to-login
-    // request before any asynchronous Supabase work begins.
+    // Show login/signup buttons immediately
     renderAuth();
-    const requestedAuth = new URLSearchParams(location.search).get('auth');
 
     const connected = await initializeSupabase();
 
     if (!connected || !state.db) {
-      // A cross-page auth link must still open the form even if the auth
-      // service is temporarily unavailable. Submission will show the error.
-      if (requestedAuth === 'login' || requestedAuth === 'signup') {
-        openAuthModal(requestedAuth);
-        history.replaceState({}, '', location.pathname);
-      }
+      // Keep Sign In / Sign Up visible even when the database connection fails.
       renderAuth();
-      const dashboardAuthStatus = $('dashboardAuthStatus');
-      if (dashboardAuthStatus) dashboardAuthStatus.hidden = true;
-      if ($('dashboardWelcome')) $('dashboardWelcome').hidden = false;
-      setStatus('Sign-in service is unavailable. Check config.js and the Supabase connection.');
-      console.error('Please verify SUPABASE_URL, SUPABASE_ANON_KEY and the Supabase JS script.');
+      setStatus('Supabase connection is not configured. Check config.js.');
+      console.error('Please verify SUPABASE_URL and SUPABASE_ANON_KEY.');
       return;
     }
 
@@ -2066,17 +1974,10 @@
 
       if (error) throw error;
 
-      let initialSession = data?.session || null;
-      if (!initialSession && page === 'dashboard.html') {
-        await new Promise(resolve => setTimeout(resolve, 350));
-        const retry = await state.db.auth.getSession();
-        if (retry.error) throw retry.error;
-        initialSession = retry.data?.session || null;
-      }
+      await handleAuthState(data.session);
 
-      await handleAuthState(initialSession);
-
-      // Support Header auth buttons on pages that do not load app.js.
+      // Support Sign In / Sign Up buttons clicked from pages without app.js.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
       if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
         openAuthModal(requestedAuth);
         history.replaceState({}, '', location.pathname);
@@ -2111,12 +2012,6 @@
     } catch (error) {
       console.error('Application initialization error:', error);
 
-      const dashboardAuthStatus = $('dashboardAuthStatus');
-      if (dashboardAuthStatus && page === 'dashboard.html') {
-        dashboardAuthStatus.hidden = false;
-        dashboardAuthStatus.textContent = 'We could not verify your saved sign-in session. Please refresh this page. Your account has not been signed out.';
-        if ($('dashboardWelcome')) $('dashboardWelcome').hidden = true;
-      }
       setStatus('Unable to initialize application: ' + error.message);
     }
   }

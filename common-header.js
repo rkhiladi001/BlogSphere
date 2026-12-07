@@ -19,27 +19,24 @@
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["super_admin"]],
-    ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "article-moderation.html", ["editor", "admin", "super_admin"]],
+    ["Write Article", "write.html", ["author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
+    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
-    ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["Reader", "phase3-reader.html", ["user", "author", "editor", "admin", "super_admin"]],
+    ["My Account", "phase4-account.html", ["user", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],
     ["Contact", "contact.html", ["*"]],
     ["FAQ", "faq.html", ["*"]]
   ];
 
   const PAGE_ACCESS = {
-    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
-    "article-moderation.html": ["editor", "admin", "super_admin"],
-    "gallery.html": ["super_admin"],
-    "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "phase3-reader.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
-    "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
-    "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "write.html": ["author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["author", "editor", "admin", "super_admin"],
+    "phase2-write.html": ["author", "editor", "admin", "super_admin"],
+    "phase4-account.html": ["user", "author", "editor", "admin", "super_admin"],
+    "my-account.html": ["user", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
   };

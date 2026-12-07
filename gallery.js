@@ -98,7 +98,7 @@
         images = [];
         ui.total.textContent = "—";
         ui.grid.replaceChildren(emptyState("Sign in to access the Gallery", "Gallery is an independent image library. Sign in to view and download its images."));
-        message("Please sign in with a Super Admin account to view and download Gallery images.");
+        message("Please sign in to view and download Gallery images.");
         return;
       }
 
@@ -118,7 +118,7 @@
       }))).filter(Boolean);
 
       render();
-      message(images.length ? "Gallery images ready. Access and downloads are restricted to Super Admin." : "No accessible images uploaded yet.");
+      message(images.length ? "Gallery images ready. Download is enabled for signed-in users." : "No accessible images uploaded yet.");
     } catch (error) {
       console.error("Gallery load failed:", error);
       images = [];
@@ -164,7 +164,7 @@
     const files = Array.from(ui.files.files || []);
     if (!files.length) { message("Please select one or more image files."); return; }
     if (!currentUser || !UPLOAD_ROLES.has(currentRole)) {
-      message("Only Super Admin can upload gallery images.");
+      message("Only signed-in Editors, Admins and Super Admins can upload gallery images.");
       return;
     }
 

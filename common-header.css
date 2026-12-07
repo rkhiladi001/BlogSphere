@@ -407,35 +407,3 @@ body > header.p5-topbar {
 .rk-header-logo-img { width: 104px; height: 62px; object-fit: contain; }
 @media (max-width: 900px) { .rk-header-logo-img { width: 96px; height: 58px; } }
 @media (max-width: 680px) { .rk-header-logo-img { width: 82px; height: 50px; } }
-
-/* Website notifications, running announcement and popup message ad */
-.rk-account-tools{position:relative;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.rk-notification-wrap{position:relative}
-.rk-notification-toggle{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:1px solid rgba(255,255,255,.32);border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:19px;cursor:pointer}
-.rk-notification-toggle:hover{background:rgba(255,255,255,.24)}
-.rk-notification-count{position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;padding:0 4px;border-radius:99px;background:#ffcf4a;color:#24164d;font:700 11px/18px system-ui;text-align:center;border:1px solid #fff}
-.rk-notification-panel{position:absolute;z-index:10050;right:0;top:calc(100% + 10px);width:min(340px,calc(100vw - 28px));max-height:390px;overflow:auto;padding:14px;border:1px solid rgba(111,75,195,.25);border-radius:16px;background:#fff;color:#25213b;box-shadow:0 18px 50px rgba(20,10,60,.24)}
-.rk-notification-panel[hidden]{display:none!important}
-.rk-notification-panel h3{margin:0 0 10px;font-size:17px;color:#4c2b91}
-.rk-notification-item{padding:10px 0;border-top:1px solid #eee8fb}
-.rk-notification-item p{margin:4px 0;font-size:13px;line-height:1.5;color:#514b65}
-.rk-notification-item small,.rk-notification-empty{color:#7a728d;font-size:12px}
-.rk-running-message{overflow:hidden;position:relative;z-index:5;padding:8px 0;background:linear-gradient(90deg,#ffb340,#ef4f9a,#6349ca,#13a6a0);color:#fff;font-weight:700;font-size:13px;letter-spacing:.2px}
-.rk-running-message[hidden]{display:none!important}
-.rk-ticker-track{display:flex;width:max-content;gap:64px;white-space:nowrap;animation:rkTickerMove 26s linear infinite}
-.rk-ticker-track span{padding-left:32px}
-.rk-running-message:hover .rk-ticker-track{animation-play-state:paused}
-@keyframes rkTickerMove{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-.rk-popup-ad-overlay{position:fixed;inset:0;z-index:20000;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(14,9,34,.65);backdrop-filter:blur(6px)}
-.rk-popup-ad{position:relative;width:min(520px,100%);padding:30px 26px 24px;border:1px solid rgba(255,255,255,.7);border-radius:24px;background:linear-gradient(135deg,#fff 0%,#fff4fb 50%,#edf9ff 100%);color:#211d3a;box-shadow:0 24px 80px rgba(0,0,0,.32)}
-.rk-popup-ad:before{content:"";position:absolute;left:0;right:0;top:0;height:7px;border-radius:24px 24px 0 0;background:linear-gradient(90deg,#ffb02e,#e43f99,#6246d2,#0aa69a)}
-.rk-popup-ad-close{position:absolute;right:14px;top:14px;width:34px;height:34px;border:0;border-radius:50%;background:#eee8fb;color:#3e2676;font-size:24px;cursor:pointer}
-.rk-popup-ad-eyebrow{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#6c48c5}
-.rk-popup-ad h2{margin:16px 36px 10px 0;font-size:clamp(22px,5vw,30px);color:#30205f}
-.rk-popup-ad p{line-height:1.65;color:#514a66}
-.rk-popup-ad-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:20px}
-.rk-popup-ad-actions a,.rk-popup-ad-dismiss{display:inline-flex;align-items:center;justify-content:center;padding:11px 17px;border:0;border-radius:12px;background:linear-gradient(120deg,#5a39bd,#d12a8a);color:#fff;text-decoration:none;font-weight:700;cursor:pointer}
-.rk-popup-ad-dismiss{background:#e9e5f4;color:#44376b}
-.rk-combined-auth-btn{white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.rk-ticker-track{animation:none;white-space:normal;width:auto;display:block}.rk-ticker-track span+span{display:none}}
-@media(max-width:640px){.rk-notification-panel{right:-4px}.rk-account-tools{gap:6px}.rk-notification-toggle{width:36px;height:36px}.rk-popup-ad{padding:26px 19px 20px}}
