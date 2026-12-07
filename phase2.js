@@ -43,17 +43,6 @@
       : "p2-success";
   }
 
-  function applyEditorStyles() {
-    const color = $("p2-text-color");
-    const highlight = $("p2-highlight-color");
-    const size = $("p2-font-size");
-    const family = $("p2-font-family");
-    color?.addEventListener("input", () => { editor.focus(); document.execCommand("foreColor", false, color.value); updateCounts(); });
-    highlight?.addEventListener("input", () => { editor.focus(); document.execCommand("hiliteColor", false, highlight.value); updateCounts(); });
-    size?.addEventListener("change", () => { editor.focus(); document.execCommand("fontSize", false, size.value); updateCounts(); });
-    family?.addEventListener("change", () => { editor.focus(); document.execCommand("fontName", false, family.value); updateCounts(); });
-  }
-
   function getContent() {
     return editor.innerHTML.trim();
   }
@@ -95,7 +84,7 @@
       "P", "BR", "B", "STRONG", "I", "EM",
       "U", "H2", "H3", "H4", "UL", "OL",
       "LI", "BLOCKQUOTE", "A", "IMG",
-      "DIV", "SPAN", "FONT", "HR"
+      "DIV", "SPAN", "HR"
     ]);
 
     function clean(node) {
@@ -141,10 +130,6 @@
             ) {
               child.removeAttribute(attr.name);
             }
-          } else if (tag === "FONT" && ["color", "face", "size"].includes(name)) {
-            if (name === "color" && !/^#[0-9a-f]{3,8}$/i.test(value)) child.removeAttribute(attr.name);
-            if (name === "face" && !/^[a-z0-9 ,_-]{1,40}$/i.test(value)) child.removeAttribute(attr.name);
-            if (name === "size" && !/^[1-7]$/.test(value)) child.removeAttribute(attr.name);
           } else if (
             tag === "IMG" &&
             name === "alt"
@@ -517,7 +502,6 @@
       });
 
     editor.addEventListener("input", scheduleAutosave);
-    applyEditorStyles();
 
     setupToolbar();
   }

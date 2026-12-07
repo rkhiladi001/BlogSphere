@@ -7,8 +7,6 @@
 
   const ROLE_NAMES = {
     user: "Reader",
-    reader: "Reader",
-    contributor: "Contributor",
     author: "Author",
     editor: "Editor",
     admin: "Admin",
@@ -18,7 +16,6 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
-    ["Gallery", "gallery.html", ["super_admin"]],
     ["Write Article", "write.html", ["author", "editor", "admin", "super_admin"]],
     ["Dashboard", "dashboard.html", ["author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],

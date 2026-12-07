@@ -52,8 +52,8 @@ body > header.p5-topbar {
 .rk-header-logo-img {
   display: block;
   flex: 0 0 auto;
-  width: 112px;
-  height: 64px;
+  width: 188px;
+  height: 106px;
   object-fit: contain;
   object-position: center;
 }
@@ -314,8 +314,8 @@ body > header.p5-topbar {
     gap: 12px;
   }
   .rk-header-logo-img {
-    width: 104px;
-    height: 60px;
+    width: 154px;
+    height: 87px;
   }
   .rk-brand {
     gap: 10px;
@@ -345,8 +345,8 @@ body > header.p5-topbar {
     justify-content: center;
   }
   .rk-header-logo-img {
-    width: 88px;
-    height: 52px;
+    width: 138px;
+    height: 78px;
   }
   .rk-brand-copy {
     gap: 3px;
@@ -402,8 +402,3 @@ body > header.p5-topbar {
     box-sizing: border-box;
   }
 }
-
-/* Compact, normally proportioned site logo across desktop and mobile. */
-.rk-header-logo-img { width: 104px; height: 62px; object-fit: contain; }
-@media (max-width: 900px) { .rk-header-logo-img { width: 96px; height: 58px; } }
-@media (max-width: 680px) { .rk-header-logo-img { width: 82px; height: 50px; } }
