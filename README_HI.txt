@@ -1,45 +1,32 @@
-RK BLOGSPHERE - OLD ARTICLES VISIBILITY + AUTOMATIC USER ID CARD
+RK BlogSphere — Combined Bug-Fixed Changed Files
+================================================
 
-Included changed files:
-1. phase2-articles.html
-2. phase2-reader.js
-3. phase4-account.html
-4. phase4-account.js
-5. phase4-account.css
-6. RK_BlogSphere_Old_Articles_Visibility_Fix.sql
+इस ZIP में आपके अपलोड किए गए website UI, role-panel, writing-studio और support-page changes को एक साथ रखा गया है। यह मौजूदा वेबसाइट का replacement project नहीं है; यह changed-files package है।
 
-OLD ARTICLES:
-- Articles page and related-article query now use case-insensitive published matching.
-- Article page script has a versioned URL so browsers fetch the updated reader script.
-- SQL migration normalizes only rows whose status already means "published" (case/outer spaces).
-- SQL rebuilds the SELECT policy for public published rows, each author's own posts, and editor/admin/super_admin moderation access.
-- Draft, pending, rejected, or other status rows are NOT promoted automatically.
-- The SQL prints the remaining status counts so other legacy status names can be checked safely.
+इस अपडेट में ठीक किए गए मुद्दे
+------------------------------
+1. Header का Sign In / Sign Up अब shared header से सीधे app.js के openLogin/openSignup functions को call करता है। जिन pages पर app.js नहीं है, वहाँ Home login modal तक redirect होता है। Logout action भी एक ही बार execute होता है।
+2. Home feed में posts की status filtering अब `.eq('status', 'published')` इस्तेमाल करती है, जो बाकी Articles/Reader pages के समान है और PostgreSQL ENUM status column के साथ भी compatible है।
+3. Sign-in form active session/profile/header refresh पूरा होने के बाद modal बंद करता है, ताकि authentication error form के अंदर दिख सके।
+4. Home page का पहले से मौजूद Refresh button अब articles दोबारा load करता है।
 
-AUTOMATIC USER ID CARD:
-- My Account > My RK BlogSphere ID Card.
-- Generates automatically for the signed-in user.
-- Uses the user's profile name, username, role, join date and a stable short member number derived from their Supabase user ID.
-- Fetches site_name and site_logo_url from public.site_settings so the Super Admin's current website branding is used.
-- Does not print the user's email address or phone number on the shareable card.
-- Download as JPEG, Download as PDF, Share JPEG, and Share PDF (where browser/device sharing supports file shares).
-- PDF uses jsPDF CDN; if unavailable, browser Print > Save as PDF fallback is used.
-- Keeps the existing My Account password-change feature.
+जरूरी publishing व्यवहार
+-----------------------
+Home page पर केवल `status = published` articles दिखेंगे। Draft, pending-review और rejected articles public Home page पर जानबूझकर नहीं दिखाए जाते। Editor/Admin द्वारा approve/publish होने के बाद article Home feed में आएगा। इस package में RLS या Supabase database policies को ढीला नहीं किया गया है।
 
-INSTALLATION:
-1. Backup your current site.
-2. Replace these five website files in the site root:
-   phase2-articles.html
-   phase2-reader.js
-   phase4-account.html
-   phase4-account.js
-   phase4-account.css
-3. In Supabase SQL Editor, run RK_BlogSphere_Old_Articles_Visibility_Fix.sql once.
-4. Deploy the complete website folder to Netlify.
-5. Login and open My Account to see the automatically generated ID card.
+Install करने का तरीका (Netlify / GitHub)
+----------------------------------------
+1. अपनी मौजूदा website/project की backup copy बना लें।
+2. इस ZIP को extract करें।
+3. Extract हुई files को अपने मौजूदा website root folder में copy करें और matching files को replace करें। Files को किसी नए subfolder में न डालें।
+4. जिन files का नाम इस ZIP में नहीं है, उन्हें अपनी मौजूदा project से delete न करें। यह package changed files को combine करता है; यह आपके सभी static assets और untouched scripts का पूरा backup नहीं है।
+5. GitHub में changed files commit/push करें या project root से Netlify पर deploy करें। ZIP को अकेले Netlify की पूरी site के रूप में upload न करें।
+6. Deploy के बाद website को hard refresh करें और Sign In, Sign Out, Home feed तथा Refresh button test करें।
 
-NOTES:
-- No table/schema change is required for the ID card.
-- The card gets the site name/logo from site_settings. If that table does not allow signed-in SELECT, the card uses RK BlogSphere fallback branding.
-- External logo/avatar images must allow CORS for being embedded in the exported JPEG/PDF. If not, the card uses text/initial fallbacks.
-- Live Netlify/Supabase testing has not been performed in this package.
+Supabase
+--------
+इस fix के लिए कोई नया SQL चलाना आवश्यक नहीं है। मौजूदा Supabase project, tables और RLS policies को जस का तस रखें। यदि article pending status में है तो Editor/Admin से उसे publish कराएँ।
+
+जाँच सीमाएँ
+-----------
+इस package पर local JavaScript syntax, HTML parsing, CSS brace और ZIP contents checks किए गए हैं। Live Netlify/Supabase login या database query का परीक्षण नहीं किया गया है, इसलिए deploy के बाद वास्तविक account से test करना आवश्यक है।

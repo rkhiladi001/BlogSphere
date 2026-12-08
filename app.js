@@ -16,6 +16,7 @@
     settings: {},
     userPosts: [],
     allUsers: [],
+    moderationPosts: [],
     initialized: false
   };
 
@@ -43,8 +44,24 @@
     return ['admin', 'super_admin'].includes(state.profile?.role);
   }
 
+  function isReader() {
+    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
+  }
+
+  function isEditor() {
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+  }
+
+  function canModeratePosts() {
+    return isEditor();
+  }
+
+  function canManageCategories() {
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+  }
+
   function isWriter() {
-    return ['author', 'editor', 'admin', 'super_admin']
+    return ['contributor', 'author', 'editor', 'admin', 'super_admin']
       .includes(state.profile?.role);
   }
 
@@ -165,10 +182,12 @@
         throw new Error('Supabase library could not load.');
       }
 
-      state.db = window.supabase.createClient(
-        cfg.SUPABASE_URL,
-        cfg.SUPABASE_ANON_KEY
-      );
+      state.db = typeof window.getRKSupabaseClient === 'function'
+        ? window.getRKSupabaseClient()
+        : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(
+            cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY
+          ));
+      if (!state.db) throw new Error('Shared Supabase client could not be initialized.');
 
       console.log('RK BlogSphere: Supabase connected.');
 
@@ -183,62 +202,18 @@
     }
   }
 
-  // AUTH BUTTONS - render reliably even if a page omitted #authArea.
+  // The shared header owns authentication controls on all pages.
+  // This fallback is retained only for a legacy page without the shared header.
   function renderAuth() {
+    if (document.querySelector('#siteHeader #authArea')) return;
+
     let area = $('authArea') || document.querySelector('[data-auth-area]');
+    if (!area) return;
 
-    if (!area) {
-      const header = document.querySelector('.topbar nav') ||
-        document.querySelector('header nav') ||
-        document.querySelector('.topbar') ||
-        document.querySelector('header');
-
-      if (!header) {
-        console.warn('RK BlogSphere: #authArea was not found and no header fallback exists.');
-        return;
-      }
-
-      area = document.createElement('div');
-      area.id = 'authArea';
-      area.className = 'auth-area';
-      header.appendChild(area);
-    }
-
-    area.hidden = false;
-    area.removeAttribute('hidden');
-    area.classList.add('auth-area');
-    area.style.setProperty('display', 'flex', 'important');
-    area.style.setProperty('visibility', 'visible', 'important');
-    area.style.setProperty('opacity', '1', 'important');
-    area.style.alignItems = 'center';
-    area.style.gap = '8px';
-
-    if (!isLoggedIn()) {
-      area.innerHTML = `
-        <button class="btn auth-btn" type="button" data-action="login">
-          Sign In
-        </button>
-        <button class="btn auth-btn" type="button" data-action="signup">
-          Sign Up
-        </button>
-      `;
-      return;
-    }
-
-    area.innerHTML = `
-      <div class="auth-user" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-        <img
-          src="${getAvatar()}"
-          alt="Profile"
-          width="36"
-          height="36"
-          style="border-radius:50%;object-fit:cover"
-        >
-        <span>${esc(getUserName())}</span>
-        <button class="btn auth-btn" type="button" data-action="profile">My Profile</button>
-        <button class="btn auth-btn" type="button" data-action="logout">Logout</button>
-      </div>
-    `;
+    area.innerHTML = isLoggedIn()
+      ? `<span class="auth-user-name">${esc(getUserName())}</span>
+         <button class="btn auth-btn" type="button" data-action="logout">Log Out</button>`
+      : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
   // AUTH MODAL
@@ -322,8 +297,10 @@
         return;
       }
 
-      button.disabled = true;
-      button.textContent = 'Please wait...';
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Please wait...';
+      }
 
       try {
         let result;
@@ -353,18 +330,35 @@
           return;
         }
 
+        if (!result.data.session?.user) {
+          throw new Error('Sign-in completed without an active session. Please verify your email and try again.');
+        }
+
+        // Load the signed-in profile and refresh the shared header before closing the form.
+        await handleAuthState(result.data.session);
         closeModal();
 
-        await handleAuthState(result.data.session);
+        if (result.data.session?.user) {
+          let returnPath = '';
+          try {
+            returnPath = localStorage.getItem('rkb_after_login') || '';
+            localStorage.removeItem('rkb_after_login');
+          } catch (_) {}
+          if (/^[a-z0-9_/-]+\.html(?:[?#].*)?$/i.test(returnPath) &&
+              !returnPath.startsWith('/') && !returnPath.includes('..')) {
+            location.assign(returnPath);
+            return;
+          }
+        }
 
       } catch (error) {
         message('authMessage', error.message, true);
 
       } finally {
-        if ($('authSubmit')) {
-          $('authSubmit').disabled = false;
-          $('authSubmit').textContent =
-            signup ? 'Create Account' : 'Sign In';
+        const submitButton = $('authSubmit');
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = signup ? 'Create Account' : 'Sign In';
         }
       }
     });
@@ -474,7 +468,7 @@
             type="tel"
             id="profilePhone"
             value="${esc(state.profile.phone || '')}"
-            placeholder="Enter mobile number"
+            placeholder="Enter mobile number (optional)"
           >
 
           <label>Bio</label>
@@ -512,8 +506,9 @@
   async function uploadProfilePhoto(file) {
     if (!state.db || !isLoggedIn()) return;
 
-    if (!file.type.startsWith('image/')) {
-      alert('Please select an image file.');
+    const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+    if (!allowedTypes.has(file.type)) {
+      alert('Please select a JPG, PNG, WEBP or GIF image.');
       return;
     }
 
@@ -523,33 +518,36 @@
     }
 
     try {
-      const extension = file.name.split('.').pop().toLowerCase();
+      const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
 
       const path =
         `${state.session.user.id}/profile-${Date.now()}.${extension}`;
 
       const { error: uploadError } = await state.db.storage
-        .from('blog-images')
+        .from('profile-photos')
         .upload(path, file, {
-          upsert: true
+          upsert: false,
+          cacheControl: '3600',
+          contentType: file.type
         });
 
       if (uploadError) throw uploadError;
 
       const { data } = state.db.storage
-        .from('blog-images')
+        .from('profile-photos')
         .getPublicUrl(path);
 
       const { data: updatedProfile, error } = await state.db
         .from('profiles')
-        .update({
-          avatar_url: data.publicUrl
-        })
+        .update({ avatar_url: data.publicUrl })
         .eq('id', state.session.user.id)
         .select()
         .single();
 
-      if (error) throw error;
+      if (error) {
+        await state.db.storage.from('profile-photos').remove([path]);
+        throw error;
+      }
 
       state.profile = updatedProfile;
 
@@ -743,9 +741,14 @@
       let query = state.db
         .from('posts')
         .select('*')
-        // Case-insensitive exact match: keeps drafts/private posts excluded.
-        .ilike('status', 'published')
-        .order('created_at', { ascending: false });
+        // Keep the public Home feed limited to approved/published content.
+        // eq() works with both TEXT and PostgreSQL ENUM status columns.
+        .eq('status', 'published');
+
+      const sort = $('articleSort')?.value || 'newest';
+      if (sort === 'oldest') query = query.order('created_at', { ascending: true });
+      else if (sort === 'title') query = query.order('title', { ascending: true });
+      else query = query.order('created_at', { ascending: false });
 
       const search = $('searchInput')?.value.trim();
       const category = $('categoryFilter')?.value;
@@ -786,148 +789,91 @@
     }
   }
 
-  // RENDER POSTS
+  // RENDER POSTS - gallery-style cards on the Home page.
   function renderPosts() {
     const host = $('posts');
     if (!host) return;
 
     if (!state.posts.length) {
       host.innerHTML = `
-        <div class="empty">
-          <h3>No Articles Yet</h3>
-          <p>New articles will appear here.</p>
+        <div class="home-article-empty">
+          <strong>No Articles Yet</strong>
+          <p>New published articles will appear here.</p>
         </div>
       `;
       return;
     }
 
-    host.innerHTML = state.posts.map(post => `
-      <article class="post-card">
+    host.innerHTML = state.posts.map(post => {
+      const cover = post.cover_image || post.image_url || '';
+      const image = cover
+        ? `<img class="home-article-cover" src="${esc(cover)}" alt="${esc(post.title)}" loading="lazy" decoding="async">`
+        : `<div class="home-article-placeholder" aria-label="No cover image"><span>RK</span><strong>BlogSphere</strong></div>`;
 
-        ${(post.cover_image || post.image_url) ? `
-          <img
-            class="post-cover"
-            src="${esc(post.cover_image || post.image_url)}"
-            alt="${esc(post.title)}"
-            loading="lazy"
-          >
-        ` : ''}
-
-        <div class="post-card-content">
-
-          <span class="post-category">
-            ${esc(categoryName(post.category_id))}
-          </span>
-
-          <h2>${esc(post.title)}</h2>
-
-          <p>${esc(post.excerpt || '')}</p>
-
-          <div class="post-meta">
-            <span>${esc(post.author_name || 'Author')}</span>
-            <span>${formatDate(post.created_at)}</span>
+      return `
+        <article class="home-article-card">
+          <div class="home-article-media">
+            <button class="home-article-image-button" type="button" data-post-id="${esc(post.id)}" aria-label="Read ${esc(post.title)}">
+              ${image}
+            </button>
+            <span class="home-article-image-label">${esc(categoryName(post.category_id))}</span>
           </div>
-
-          <button
-            type="button"
-            data-post-id="${esc(post.id)}">
-            Read More
-          </button>
-
-          <button
-            type="button"
-            data-like-post="${esc(post.id)}">
-            Like
-          </button>
-
-          <button
-            type="button"
-            data-bookmark-post="${esc(post.id)}">
-            Bookmark
-          </button>
-
-        </div>
-      </article>
-    `).join('');
+          <div class="home-article-card-body">
+            <span class="home-article-category">${esc(categoryName(post.category_id))}</span>
+            <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
+            <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
+            <div class="home-article-meta">
+              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
+              <span>${esc(post.author_name || 'Author')}</span>
+              <span>${formatDate(post.created_at)}</span>
+            </div>
+            <div class="home-article-actions">
+              <button class="home-article-read" type="button" data-post-id="${esc(post.id)}">Read Article</button>
+              <button class="home-article-like" type="button" data-like-post="${esc(post.id)}">Like</button>
+              <button class="home-article-save" type="button" data-bookmark-post="${esc(post.id)}">Save</button>
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
   }
 
-  // OPEN POST
+  // OPEN POST - internal review preview for editors/admins.
+  // Public Home cards navigate separately to the same full reader as Articles.
   async function openPost(postId) {
     if (!state.db) return;
-
     try {
       const { data: post, error } = await state.db
         .from('posts')
         .select('*')
         .eq('id', postId)
         .single();
-
       if (error) throw error;
 
       showModal(`
         <article class="single-post">
-
-          ${(post.cover_image || post.image_url) ? `
-            <img
-              src="${esc(post.cover_image || post.image_url)}"
-              alt="${esc(post.title)}"
-              class="single-post-cover"
-            >
-          ` : ''}
-
+          ${(post.cover_image || post.image_url) ? `<img src="${esc(post.cover_image || post.image_url)}" alt="${esc(post.title)}" class="single-post-cover">` : ''}
           <span>${esc(categoryName(post.category_id))}</span>
-
           <h1>${esc(post.title)}</h1>
-
-          <p>
-            By ${esc(post.author_name || 'Author')}
-            · ${formatDate(post.created_at)}
-          </p>
-
-          <div class="post-content">
-            ${esc(post.content).replace(/\n/g, '<br>')}
-          </div>
-
+          <p>By ${esc(post.author_name || 'Author')} · ${formatDate(post.created_at)}</p>
+          <div class="post-content">${esc(post.content || '').replace(/\n/g, '<br>')}</div>
           <hr>
-
           <h3>Comments</h3>
-
-          <div id="commentsArea">
-            Loading comments...
-          </div>
-
-          ${isLoggedIn() ? `
-            <form id="commentForm">
-              <textarea
-                id="commentText"
-                placeholder="Write your comment..."
-                required
-                rows="3"
-              ></textarea>
-
-              <button type="submit">
-                Submit Comment
-              </button>
-            </form>
-          ` : `
-            <p>Please sign in to comment.</p>
-          `}
-
+          <div id="commentsArea">Loading comments...</div>
+          ${isLoggedIn() ? `<form id="commentForm"><textarea id="commentText" placeholder="Write your comment..." required rows="3"></textarea><button type="submit">Submit Comment</button></form>` : `<p>Please sign in to comment.</p>`}
         </article>
       `);
-
       await loadComments(postId);
-
       $('commentForm')?.addEventListener('submit', async event => {
         event.preventDefault();
         await addComment(postId);
       });
-
     } catch (error) {
       alert('Unable to open article: ' + error.message);
     }
-                                    }
-    // LOAD COMMENTS
+  }
+
+  // LOAD COMMENTS
   async function loadComments(postId) {
     const host = $('commentsArea');
     if (!host || !state.db) return;
@@ -1063,7 +1009,7 @@
       throw new Error('Image size must be less than 5 MB.');
     }
 
-    const extension = file.name.split('.').pop().toLowerCase();
+    const extension = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
 
     const path =
       `${state.session.user.id}/post-${Date.now()}.${extension}`;
@@ -1098,7 +1044,7 @@
           <label for="postCategory">Category</label>
           <select id="postCategory"><option value="">Choose category</option></select>
           <label for="postContent">Article Content</label>
-          <textarea id="postContent" rows="12" placeholder="Write your article here..." required></textarea>
+          <textarea id="postContent" rows="16" placeholder="Write your article here..." required></textarea><div class="writing-live-stats"><span id="postWordCount">0 words</span><span id="postCharCount">0 characters</span></div>
           <label for="postImage">Cover Image (optional)</label>
           <input id="postImage" type="file" accept="image/*">
           <label for="postStatus">Article Status</label>
@@ -1114,7 +1060,7 @@
     if (!isWriter()) {
       if (prompt) {
         prompt.hidden = false;
-        prompt.textContent = 'Please sign in with an Author account to write articles.';
+        prompt.textContent = 'Please sign in with a Contributor, Author or higher-permission account to write articles.';
       }
       if (form) form.hidden = true;
       return;
@@ -1122,6 +1068,30 @@
 
     if (prompt) prompt.hidden = true;
     if (form) form.hidden = false;
+
+    // Live writing metrics (attach once to avoid duplicate handlers).
+    const contentBox = $('postContent');
+    if (contentBox && !contentBox.dataset.metricsBound) {
+      contentBox.dataset.metricsBound = '1';
+      const updateMetrics = () => {
+        const value = contentBox.value || '';
+        const words = value.trim() ? value.trim().split(/\s+/).length : 0;
+        const wc = $('postWordCount'); const cc = $('postCharCount');
+        if (wc) wc.textContent = `${words} words`;
+        if (cc) cc.textContent = `${value.length} characters`;
+      };
+      contentBox.addEventListener('input', updateMetrics);
+      updateMetrics();
+    }
+    const titleBox = $('postTitle');
+    if (titleBox && !titleBox.dataset.metricsBound) {
+      titleBox.dataset.metricsBound = '1';
+      titleBox.addEventListener('input', () => {
+        const titleLimit = 160;
+        if (titleBox.value.length > titleLimit) titleBox.value = titleBox.value.slice(0, titleLimit);
+      });
+      titleBox.maxLength = 160;
+    }
 
     // Keep category options current after asynchronous category loading.
     const category = $('postCategory');
@@ -1133,6 +1103,64 @@
       category.value = selected;
     }
   }
+
+    // Phase 4 incremental: local writing recovery + preview (per signed-in user).
+    const draftKey = `rkb-writing-recovery-${state.session?.user?.id || 'guest'}`;
+    const recoveryStatus = $('writingRecoveryStatus');
+    const titleInput = $('postTitle');
+    const excerptInput = $('postExcerpt');
+    const categoryInput = $('postCategory');
+    if (form && contentBox && titleInput && !form.dataset.recoveryBound) {
+      form.dataset.recoveryBound = '1';
+      let statusNode = document.getElementById('writingRecoveryStatus');
+      if (!statusNode) {
+        statusNode = document.createElement('small');
+        statusNode.id = 'writingRecoveryStatus';
+        statusNode.className = 'writing-recovery-status';
+        contentBox.insertAdjacentElement('afterend', statusNode);
+      }
+      try {
+        const recovered = JSON.parse(localStorage.getItem(draftKey) || 'null');
+        if (recovered && !form.dataset.editingId && !titleInput.value && !contentBox.value) {
+          titleInput.value = recovered.title || '';
+          if (excerptInput) excerptInput.value = recovered.excerpt || '';
+          contentBox.value = recovered.content || '';
+          if (categoryInput && recovered.category) categoryInput.value = recovered.category;
+          const update = contentBox.dispatchEvent(new Event('input', { bubbles: true }));
+          titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+          statusNode.textContent = 'Recovered unsaved text from this browser.';
+        }
+      } catch (_) { /* ignore malformed browser recovery data */ }
+      let recoveryTimer;
+      const recoverDraft = () => {
+        clearTimeout(recoveryTimer);
+        recoveryTimer = setTimeout(() => {
+          try {
+            localStorage.setItem(draftKey, JSON.stringify({
+              title: titleInput.value, excerpt: excerptInput?.value || '',
+              content: contentBox.value, category: categoryInput?.value || ''
+            }));
+            statusNode.textContent = 'Local recovery saved.';
+          } catch (_) { statusNode.textContent = 'Browser storage unavailable.'; }
+        }, 500);
+      };
+      [titleInput, excerptInput, contentBox, categoryInput].filter(Boolean).forEach(el => el.addEventListener('input', recoverDraft));
+      const previewButton = document.createElement('button');
+      previewButton.type = 'button'; previewButton.className = 'btn btn-secondary';
+      previewButton.textContent = 'Preview Article'; previewButton.id = 'writingPreviewButton';
+      const submitButton = form.querySelector('[type="submit"]');
+      if (submitButton && !document.getElementById('writingPreviewButton')) submitButton.insertAdjacentElement('beforebegin', previewButton);
+      previewButton.addEventListener('click', () => {
+        const title = titleInput.value.trim() || 'Untitled article';
+        const body = contentBox.value || '';
+        const excerpt = excerptInput?.value || '';
+        const win = window.open('', '_blank');
+        if (!win) { alert('Please allow pop-ups to view the preview.'); return; }
+        const safe = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+        win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title)}</title><style>body{font:18px/1.7 system-ui,sans-serif;max-width:850px;margin:40px auto;padding:0 18px;color:#222}h1{line-height:1.2}p{white-space:pre-wrap}</style></head><body><h1>${safe(title)}</h1><p>${safe(excerpt)}</p><hr><p>${safe(body)}</p></body></html>`);
+        win.document.close();
+      });
+    }
 
   // SUBMIT OR UPDATE POST
   async function submitPost() {
@@ -1205,6 +1233,7 @@
         form.reset();
         delete form.dataset.editingId;
       }
+      try { localStorage.removeItem(`rkb-writing-recovery-${state.session?.user?.id || 'guest'}`); } catch (_) {}
 
       alert(editingId
         ? 'Post updated successfully.'
@@ -1240,6 +1269,7 @@
       state.userPosts = data || [];
 
       renderUserPosts();
+      renderRolePanel();
 
     } catch (error) {
       console.error('User posts error:', error);
@@ -1271,11 +1301,7 @@
           Edit
         </button>
 
-        <button
-          type="button"
-          data-delete-post="${esc(post.id)}">
-          Delete
-        </button>
+        ${['draft','rejected','revision_requested','revision-requested'].includes(String(post.status || '').toLowerCase()) ? `<button type="button" data-delete-post="${esc(post.id)}">Delete</button>` : ''}
 
       </div>
     `).join('');
@@ -1353,8 +1379,8 @@
 
   // ADD CATEGORY
   async function addCategory() {
-    if (!isAdmin()) {
-      alert('Admin permission required.');
+    if (!canManageCategories()) {
+      alert('Editor or Admin permission required.');
       return;
     }
 
@@ -1387,7 +1413,7 @@
 
   // DELETE CATEGORY
   async function deleteCategory(categoryId) {
-    if (!isAdmin()) return;
+    if (!canManageCategories()) return;
 
     if (!confirm('Delete this category?')) return;
 
@@ -1414,7 +1440,7 @@
     const host = $('adminCategories');
     if (!host) return;
 
-    if (!isAdmin()) {
+    if (!canManageCategories()) {
       host.innerHTML = '';
       return;
     }
@@ -1510,8 +1536,12 @@
         <label>User Role</label>
 
         <select id="role-${esc(user.id)}">
-          <option value="user" ${user.role === 'user' ? 'selected' : ''}>
-            User
+          <option value="user" ${['user','reader'].includes(user.role) ? 'selected' : ''}>
+            Reader
+          </option>
+
+          <option value="contributor" ${user.role === 'contributor' ? 'selected' : ''}>
+            Contributor
           </option>
 
           <option value="author" ${user.role === 'author' ? 'selected' : ''}>
@@ -1554,7 +1584,7 @@
 
     const newRole = select.value;
 
-    if (!['user', 'author', 'editor', 'admin'].includes(newRole)) {
+    if (!['user', 'reader', 'contributor', 'author', 'editor', 'admin'].includes(newRole)) {
       alert('Invalid role.');
       return;
     }
@@ -1576,42 +1606,167 @@
     }
   }
 
-  // PAGE ACCESS
+  // ROLE-BASED DASHBOARD: each role gets its own useful workspace and shortcuts.
+  function rolePanelCards(role) {
+    const commonAccount = { title: 'My Account', text: 'Update profile, photo, notifications and personal settings.', href: 'phase4-account.html', icon: '👤' };
+    const cards = {
+      user: [
+        { title: 'Browse Articles', text: 'Explore published articles by topic and category.', href: 'phase2-articles.html', icon: '📚' },
+        { title: 'Explore Gallery', text: 'Browse article covers and published images.', href: 'gallery.html', icon: '🖼️' },
+        { title: 'Saved Articles', text: 'Open your bookmarks and saved reading list.', href: 'phase4-account.html#p4-bookmarks', icon: '🔖' },
+        { title: 'My Comments', text: 'Review your comment history and activity.', href: 'phase4-account.html#p4-comments', icon: '💬' },
+        { title: 'Notifications', text: 'Check replies and account notifications.', href: 'phase4-account.html#p4-notifications', icon: '🔔' },
+        commonAccount
+      ],
+      contributor: [
+        { title: 'Write Article', text: 'Create an article and save it as a draft.', href: 'dashboard.html#write-section', icon: '✍️' },
+        { title: 'My Drafts', text: 'Continue editing your saved drafts.', href: 'dashboard.html#my-posts-section', icon: '📝' },
+        { title: 'Submitted Articles', text: 'Check articles sent to the editorial team.', href: 'dashboard.html#my-posts-section', icon: '📤' },
+        { title: 'Review Feedback', text: 'Check editorial feedback and notifications.', href: 'phase4-account.html#p4-notifications', icon: '🗨️' },
+        { title: 'Writing Guidelines', text: 'Open the article editor and follow its writing fields.', href: 'phase2-write.html', icon: '📋' },
+        commonAccount
+      ],
+      author: [
+        { title: 'Write Article', text: 'Create and submit a new article.', href: 'dashboard.html#write-section', icon: '✍️' },
+        { title: 'Advanced Editor', text: 'Use the full writing and SEO editor.', href: 'phase2-write.html', icon: '🧰' },
+        { title: 'My Articles', text: 'Edit your own articles and check their status.', href: 'dashboard.html#my-posts-section', icon: '📚' },
+        { title: 'Article Performance', text: 'See your article status summary on this dashboard.', href: 'dashboard.html#rolePanel', icon: '📈' },
+        { title: 'Reader Activity', text: 'Visit your saved articles, comments and notifications.', href: 'phase4-account.html', icon: '🔔' },
+        commonAccount
+      ],
+      editor: [
+        { title: 'Pending Review', text: 'Review submitted articles and approve or reject them.', href: 'dashboard.html#review-section', icon: '✅' },
+        { title: 'All Published Articles', text: 'Browse the public article library.', href: 'phase2-articles.html', icon: '📖' },
+        { title: 'Category Management', text: 'Create or remove article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        { title: 'My Articles', text: 'Manage your own drafts and submissions.', href: 'dashboard.html#my-posts-section', icon: '✍️' },
+        { title: 'Moderation Queue', text: 'Open the editorial review queue.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        commonAccount
+      ],
+      admin: [
+        { title: 'Content Moderation', text: 'Review pending articles and update their status.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Manage Categories', text: 'Maintain the website article categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        { title: 'All Articles', text: 'Browse the public article collection.', href: 'phase2-articles.html', icon: '📚' },
+        { title: 'Article Editor', text: 'Create or update articles allowed by your permissions.', href: 'phase2-write.html', icon: '✍️' },
+        { title: 'Browse Site Gallery', text: 'Check the public image library and article covers.', href: 'gallery.html', icon: '🖼️' },
+        commonAccount
+      ],
+      super_admin: [
+        { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
+        { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
+        { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
+        { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
+        { title: 'Category Management', text: 'Maintain website categories.', href: 'dashboard.html#category-section', icon: '🏷️' },
+        commonAccount
+      ]
+    };
+    return cards[role] || cards.user;
+  }
+
+  function renderRolePanel() {
+    const host = $('rolePanel');
+    if (!host) return;
+    if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
+
+    const rawRole = state.profile?.role || 'user';
+    const role = rawRole === 'reader' ? 'user' : rawRole;
+    const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
+    const myPosts = state.userPosts || [];
+    const counts = {
+      total: myPosts.length,
+      drafts: myPosts.filter(p => String(p.status || '').toLowerCase() === 'draft').length,
+      pending: myPosts.filter(p => ['pending','pending_review'].includes(String(p.status || '').toLowerCase())).length,
+      published: myPosts.filter(p => String(p.status || '').toLowerCase() === 'published').length
+    };
+    const canSeeWriterStats = ['contributor','author','editor','admin','super_admin'].includes(role);
+    const stats = canSeeWriterStats
+      ? [ ['My Articles', counts.total], ['Drafts', counts.drafts], ['Pending Review', counts.pending], ['Published', counts.published] ]
+      : [ ['Published Articles', state.posts.length], ['Saved List', 'Open'], ['Comments', 'Open'], ['Gallery', 'Open'] ];
+
+    host.hidden = false;
+    host.innerHTML = `
+      <div class="rk-role-panel-head">
+        <div><span class="rk-role-eyebrow">PERSONAL WORKSPACE</span><h2>Welcome, ${esc(getUserName())}</h2><p>Your ${esc(roleNames[role] || 'Reader')} panel. Available tools are based on your account role.</p></div>
+        <span class="rk-role-badge">${esc(roleNames[role] || 'Reader')}</span>
+      </div>
+      <div class="rk-role-stats">${stats.map(item => `<div class="rk-role-stat"><span>${esc(item[0])}</span><strong>${esc(item[1])}</strong></div>`).join('')}</div>
+      <div class="rk-role-card-grid">${rolePanelCards(role).map(card => `
+        <a class="rk-role-card" href="${esc(card.href)}"><span class="rk-role-card-icon">${card.icon}</span><span class="rk-role-card-title">${esc(card.title)}</span><span class="rk-role-card-text">${esc(card.text)}</span><span class="rk-role-card-open">Open →</span></a>
+      `).join('')}</div>
+    `;
+  }
+
+  // Editor/Admin review queue. Supabase RLS remains the final permission check.
+  async function loadModerationQueue() {
+    const host = $('reviewQueue');
+    if (!host) return;
+    if (!canModeratePosts()) { host.innerHTML = ''; return; }
+    if (!state.db) { host.textContent = 'Supabase connection unavailable.'; return; }
+    host.innerHTML = '<p>Loading articles awaiting review...</p>';
+    try {
+      const { data, error } = await state.db.from('posts')
+        .select('id,title,excerpt,author_name,status,created_at,category_id')
+        .eq('status', 'pending')
+        .order('created_at', { ascending: true });
+      if (error) throw error;
+      state.moderationPosts = data || [];
+      renderModerationQueue();
+    } catch (error) {
+      host.innerHTML = `<p class="rk-panel-error">Could not load review queue: ${esc(error.message)}</p>`;
+    }
+  }
+
+  function renderModerationQueue() {
+    const host = $('reviewQueue');
+    if (!host) return;
+    if (!state.moderationPosts.length) {
+      host.innerHTML = '<div class="rk-panel-empty"><strong>No pending articles</strong><p>New submitted articles will appear here.</p></div>';
+      return;
+    }
+    host.innerHTML = state.moderationPosts.map(post => `
+      <article class="rk-review-card"><div><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p><small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · ${esc(post.status)}</small></div><div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="published">Approve & Publish</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button></div></article>
+    `).join('');
+  }
+
+  async function moderatePost(postId, nextStatus) {
+    if (!canModeratePosts()) { alert('Editor/Admin permission required.'); return; }
+    if (!['published','rejected'].includes(nextStatus)) return;
+    const label = nextStatus === 'published' ? 'publish' : 'reject';
+    if (!confirm(`Are you sure you want to ${label} this article?`)) return;
+    try {
+      const { error } = await state.db.from('posts')
+        .update({ status: nextStatus })
+        .eq('id', postId)
+        .eq('status', 'pending');
+      if (error) throw error;
+      alert(nextStatus === 'published' ? 'Article published.' : 'Article rejected.');
+      await Promise.all([loadModerationQueue(), loadPosts(), loadUserPosts()]);
+      renderRolePanel();
+    } catch (error) {
+      alert('Moderation failed: ' + error.message + '. Check Supabase UPDATE policy.');
+    }
+  }
+
+  // PAGE ACCESS - role panels are visible only to signed-in users.
   function setupPageAccess() {
     const adminArea = $('adminArea');
     const superAdminArea = $('superAdminArea');
     const writerArea = $('writerArea');
+    const reviewArea = $('reviewArea');
     const dashboardWelcome = $('dashboardWelcome');
 
-    if (dashboardWelcome) {
-      dashboardWelcome.hidden = isLoggedIn();
-    }
+    if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
+    if (adminArea) adminArea.hidden = !canManageCategories();
+    if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
+    if (writerArea) writerArea.hidden = !isWriter();
+    if (reviewArea) reviewArea.hidden = !canModeratePosts();
 
-    if (adminArea) {
-      adminArea.hidden = !isAdmin();
-    }
-
-    if (superAdminArea) {
-      superAdminArea.hidden = !isSuperAdmin();
-    }
-
-    if (writerArea) {
-      writerArea.hidden = !isWriter();
-    }
-
+    renderRolePanel();
     renderWriteForm();
 
-    if (isAdmin()) {
-      renderAdminCategories();
-    }
-
-    if (isSuperAdmin()) {
-      loadAllUsers();
-    }
-
-    if (isWriter()) {
-      loadUserPosts();
-    }
+    if (canManageCategories()) renderAdminCategories();
+    if (canModeratePosts()) loadModerationQueue();
+    if (isSuperAdmin()) loadAllUsers();
+    if (isWriter()) loadUserPosts();
   }
 
   // EVENT HANDLERS
@@ -1684,8 +1839,19 @@
         return;
       }
 
+      if (target.dataset.moderatePost) {
+        await moderatePost(target.dataset.moderatePost, target.dataset.moderateStatus);
+        return;
+      }
+
+      if (target.dataset.reviewView) {
+        openPost(target.dataset.reviewView);
+        return;
+      }
+
       if (target.dataset.postId) {
-        openPost(target.dataset.postId);
+        // Home cards use the same dedicated reader experience as the Articles page.
+        location.href = `phase2-articles.html?article=${encodeURIComponent(target.dataset.postId)}`;
         return;
       }
 
@@ -1737,12 +1903,23 @@
       });
     }
 
+    // MANUAL FEED REFRESH
+    const refreshButton = $('refreshBtn');
+    if (refreshButton) {
+      refreshButton.addEventListener('click', () => {
+        loadPosts();
+      });
+    }
+
     // CATEGORY FILTER
     const categoryFilter = $('categoryFilter');
 
     if (categoryFilter) {
       categoryFilter.addEventListener('change', loadPosts);
     }
+
+    const articleSort = $('articleSort');
+    if (articleSort) articleSort.addEventListener('change', loadPosts);
   }
 
   // AUTH STATE
@@ -1759,6 +1936,31 @@
 
     renderAuth();
     setupPageAccess();
+
+    // Keep the shared two-row header in sync with the current user's role/profile.
+    if (window.RK_HEADER?.refresh) {
+      try {
+        await window.RK_HEADER.refresh();
+      } catch (headerError) {
+        console.warn('RK BlogSphere header refresh failed:', headerError);
+      }
+    }
+
+    // Return users to Gallery after signing in from its download control.
+    if (session?.user) {
+      try {
+        const destination = localStorage.getItem('rkb_after_login');
+        if (destination === 'gallery.html') {
+          localStorage.removeItem('rkb_after_login');
+          if (location.pathname.split('/').pop() === 'index.html' || location.pathname.endsWith('/')) {
+            location.replace('gallery.html');
+            return;
+          }
+        }
+      } catch (redirectError) {
+        console.warn('Post-login redirect could not be completed:', redirectError);
+      }
+    }
   }
 
   // INITIALIZE APPLICATION
@@ -1788,6 +1990,13 @@
       if (error) throw error;
 
       await handleAuthState(data.session);
+
+      // Support Sign In / Sign Up buttons clicked from pages without app.js.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
 
       state.db.auth.onAuthStateChange((_event, session) => {
         setTimeout(() => {
@@ -1834,7 +2043,9 @@
     loadAllUsers,
     addCategory,
     deleteCategory,
-    submitPost
+    submitPost,
+    loadModerationQueue,
+    moderatePost
   };
 
   // START APPLICATION

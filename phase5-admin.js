@@ -15,10 +15,9 @@ if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
   return;
 }
 
-const db = window.supabase.createClient(
-  cfg.SUPABASE_URL,
-  cfg.SUPABASE_ANON_KEY
-);
+const db = typeof window.getRKSupabaseClient === 'function'
+  ? window.getRKSupabaseClient()
+  : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
 const $ = (id) => document.getElementById(id);
 
@@ -96,7 +95,14 @@ async function initialize() {
       return;
     }
 
-    const isSuperAdmin = await rpc("p5_is_super_admin");
+    const { data: currentProfile, error: profileError } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", sessionData.session.user.id)
+      .maybeSingle();
+
+    if (profileError) throw profileError;
+    const isSuperAdmin = currentProfile?.role === "super_admin";
 
     if (!isSuperAdmin) {
       appBox.hidden = true;
@@ -111,6 +117,7 @@ async function initialize() {
 
     setupNavigation();
     setupEvents();
+    setupThemePicker();
 
     await loadOverview();
     await loadUsers();
@@ -163,6 +170,9 @@ function setupEvents() {
   $("p5CheckSystem").addEventListener("click", checkSystem);
 
   $("p5LoadSettings").addEventListener("click", loadSettings);
+  $("p5UploadLogo").addEventListener("click", uploadLogo);
+  $("p5SaveTheme").addEventListener("click", saveTheme);
+  $("p5SaveColors").addEventListener("click",saveColors);$("p5SavePublicLinks").addEventListener("click",savePublicLinks);$("p5VaultAdd").addEventListener("click",addVaultRecord);
 
   $("p5OpenUsers").addEventListener("click", () => {
     document.querySelector('[data-section="users"]').click();
@@ -369,13 +379,87 @@ function renderLogs() {
 
 /* SETTINGS */
 
+const uiThemes = [
+ {id:"classic",name:"Classic",vars:{"--rk-bg":"#f7f8fc","--rk-primary":"#1d4ed8","--rk-surface":"#ffffff","--rk-text":"#172033"}},
+ {id:"dark",name:"Dark",vars:{"--rk-bg":"#101827","--rk-primary":"#60a5fa","--rk-surface":"#1f2937","--rk-text":"#f3f4f6"}},
+ {id:"ocean",name:"Ocean",vars:{"--rk-bg":"#eaf7fb","--rk-primary":"#087e8b","--rk-surface":"#ffffff","--rk-text":"#15354a"}},
+ {id:"forest",name:"Forest",vars:{"--rk-bg":"#eef6ef","--rk-primary":"#26734d","--rk-surface":"#ffffff","--rk-text":"#183328"}},
+ {id:"sunset",name:"Sunset",vars:{"--rk-bg":"#fff4ed","--rk-primary":"#e45b35","--rk-surface":"#ffffff","--rk-text":"#42251f"}},
+ {id:"royal",name:"Royal",vars:{"--rk-bg":"#f3efff","--rk-primary":"#6842c2","--rk-surface":"#ffffff","--rk-text":"#2b2145"}},
+ {id:"rose",name:"Rose",vars:{"--rk-bg":"#fff1f5","--rk-primary":"#c83e75","--rk-surface":"#ffffff","--rk-text":"#4a2436"}},
+ {id:"minimal",name:"Minimal",vars:{"--rk-bg":"#f5f5f5","--rk-primary":"#444444","--rk-surface":"#ffffff","--rk-text":"#222222"}},
+ {id:"gold",name:"Gold",vars:{"--rk-bg":"#fbf7eb","--rk-primary":"#987313","--rk-surface":"#ffffff","--rk-text":"#3b321d"}},
+ {id:"neon",name:"Neon",vars:{"--rk-bg":"#11121c","--rk-primary":"#a855f7","--rk-surface":"#222337","--rk-text":"#f8fafc"}}
+];
+
+async function saveSiteSetting(key,value){
+  const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
+  if(error)throw error;
+}
+
+async function saveColors(){
+  try{
+    for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]]){
+      await saveSiteSetting(key,$(id).value);
+    }
+    message("Colors saved. Refresh website pages to see the changes.");
+  }catch(e){message("Color save error: "+e.message);}
+}
+
+async function savePublicLinks(){
+  try{
+    const raw=$("p5PublicLinks").value;
+    const links=JSON.parse(raw);
+    if(!Array.isArray(links))throw Error("Links must be a JSON array");
+    for(const x of links){
+      if(!x.title||!x.url||!/^https?:\/\//i.test(x.url))throw Error("Each link needs title and valid HTTP(S) URL");
+    }
+    await saveSiteSetting("public_links",links);
+    message("Public links saved.");
+  }catch(e){message("Public links error: "+e.message);}
+}
+async function loadVaultRecords(){try{const {data,error}=await db.from("super_admin_vault").select("id,title,url,login_id,password_value,notes,created_at").order("created_at",{ascending:false});if(error)throw error;$("p5VaultRecords").innerHTML=(data||[]).map(r=>`<div class="p5-setting"><b>${escapeHTML(r.title)}</b><p><a href="${escapeHTML(r.url||"#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(r.url||"")}</a></p><p>Login: ${escapeHTML(r.login_id||"")}</p><p>Password: <code>${escapeHTML(r.password_value||"")}</code></p><p>${escapeHTML(r.notes||"")}</p><button type="button" data-vault-delete="${r.id}">Delete</button></div>`).join("");$("p5VaultRecords").querySelectorAll("[data-vault-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this record?"))return;const {error}=await db.from("super_admin_vault").delete().eq("id",b.dataset.vaultDelete);if(error)message(error.message);else loadVaultRecords();});}catch(e){$("p5VaultRecords").textContent="Vault setup not completed: "+e.message;}}
+async function addVaultRecord(){try{const title=$("p5VaultTitle").value.trim(),url=$("p5VaultUrl").value.trim(),login=$("p5VaultLogin").value.trim(),password=$("p5VaultPassword").value,notes=$("p5VaultNotes").value.trim();if(!title||!url)throw Error("Title and URL required");const {error}=await db.from("super_admin_vault").insert({title,url,login_id:login,password_value:password,notes});if(error)throw error;$("p5VaultTitle").value=$("p5VaultUrl").value=$("p5VaultLogin").value=$("p5VaultPassword").value=$("p5VaultNotes").value="";message("Private record saved.");loadVaultRecords();}catch(e){message("Vault save failed: "+e.message+" (SQL migration/RLS required)");}}
+
+function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}
+async function saveTheme(){const chosen=document.querySelector('input[name="rkTheme"]:checked');if(!chosen){message("Choose a design first.");return;}try{message("Saving UI theme...");await saveSiteSetting("ui_theme",chosen.value);message("Theme saved. It will be applied on supported pages.");}catch(e){message("Theme save failed: "+e.message);}}
+async function uploadLogo(){
+  const file=$("p5LogoFile").files?.[0];
+  if(!file){message("Choose a logo file.");return;}
+  if(file.size>2*1024*1024){message("Logo must be 2 MB or smaller.");return;}
+  const allowed=["image/png","image/jpeg","image/webp","image/svg+xml"];
+  if(!allowed.includes(file.type)){message("Upload PNG, JPG, WEBP or SVG logo.");return;}
+  try{
+    message("Uploading logo...");
+    const {data:session}=await db.auth.getSession();
+    if(!session.session)throw Error("Please log in again.");
+    const ext=(file.name.split(".").pop()||"png").replace(/[^a-z0-9]/gi,"");
+    const path=`site-logo-${Date.now()}.${ext}`;
+    const up=await db.storage.from("rk-website-assets").upload(path,file,{upsert:true,contentType:file.type});
+    if(up.error)throw up.error;
+    const url=db.storage.from("rk-website-assets").getPublicUrl(path).data.publicUrl;
+    await saveSiteSetting("site_logo_url",url);
+    $("p5LogoPreview").innerHTML=`<img src="${escapeHTML(url)}" alt="Logo preview" style="max-width:240px;max-height:130px;object-fit:contain">`;
+    if(window.RK_HEADER?.refresh)await window.RK_HEADER.refresh();
+    message("Logo uploaded and saved. Header logo is updated.");
+  }catch(e){message("Logo upload failed: "+e.message+" (rk-website-assets bucket/policies check karein)");}
+}
+
 async function loadSettings() {
   try {
-    settings = await rpc("p5_get_settings") || {};
+    const {data:rows,error}=await db.from("site_settings").select("key,value");
+    if(error)throw error;
+    settings = Object.fromEntries((rows||[]).map(row=>[row.key,row.value]));
 
     $("p5SiteName").value = settings.site_name || "";
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
+    for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
+    let links=settings.public_links||[];
+    if(typeof links==="string"){try{links=JSON.parse(links||"[]");}catch{links=[];}}
+    $("p5PublicLinks").value=JSON.stringify(links,null,2);
+    if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+    loadVaultRecords();
 
   } catch (error) {
     message("Settings error: " + error.message);
@@ -416,10 +500,7 @@ async function saveSetting(key) {
 
     message("Saving setting...");
 
-    await rpc("p5_save_setting", {
-      p_key: key,
-      p_value: value
-    });
+    await saveSiteSetting(key,value);
 
     message("Setting saved successfully.");
 
