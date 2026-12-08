@@ -1,27 +1,12 @@
-BLOGSPHERE - STARTER WEBSITE (GitHub + Supabase + Netlify)
+RK BlogSphere Phase 4 - Writing Studio incremental update
 
-IMPORTANT: This is a starter frontend. It is not yet production hardened. Review database policies, triggers, moderation and admin workflows before using real data.
+Changed file: app.js
+Adds:
+- Local browser recovery for unsaved title, excerpt, content and category (per signed-in user).
+- Recovers stored text when opening a blank writing form.
+- Article preview in a separate browser tab with escaped text.
+- Clears local recovery data after successful save.
 
-1. Open config.js and replace:
-   SUPABASE_URL = your Project URL
-   SUPABASE_ANON_KEY = your anon/public key
-   Never use the service_role key.
-
-2. Create a GitHub repository and upload all 4 files:
-   index.html, config.js, app.js, style.css
-   README.txt is for instructions.
-
-3. Deploy the repository to Netlify (import project from GitHub). Build command blank; publish directory: .
-
-4. App features currently included:
-   - Public article feed and search/category filter
-   - Login and signup
-   - Writer form with optional image upload (authors/editors/admins)
-   - Articles enter pending moderation
-   - Dashboard for account articles
-   - Editor/admin moderation controls and category creation
-   - Admin profile-role interface (role changes depend on the installed RLS policies)
-   - Approved comments display and comment submission
-   - Like/bookmark actions
-
-5. Supabase tables and policy assumptions match the database setup discussed in this chat. Please test with dummy accounts first.
+Install: back up your existing app.js, replace it with this app.js, then deploy.
+Note: recovery is browser-local and is NOT Supabase autosave. Preview displays text-only content and does not render rich HTML.
+Test locally; no live deployment/database test has been performed.
