@@ -187,14 +187,3 @@ h1, h2, h3 { color: #152849; letter-spacing: -.035em; }
   .rkg-hero { padding: 22px !important; }
   .home-article-cover { height: 190px; }
 }
-
-/* Phase 3: role workspace refinement */
-.rk-role-dashboard{margin:0 0 28px}
-.rk-role-panel-head{border-radius:22px;box-shadow:0 12px 30px rgba(30,64,175,.16)}
-.rk-role-stats .rk-role-stat{transition:transform .18s ease,box-shadow .18s ease}
-.rk-role-stats .rk-role-stat:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(15,23,42,.09)}
-.rk-role-card-grid{align-items:stretch}
-.rk-role-card{position:relative;overflow:hidden;min-height:168px;border-radius:20px}
-.rk-role-card:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
-.rk-role-card-open{letter-spacing:.2px}
-@media(prefers-reduced-motion:reduce){.rk-role-card,.rk-role-stat{transition:none!important}}

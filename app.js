@@ -1037,7 +1037,7 @@
           <label for="postCategory">Category</label>
           <select id="postCategory"><option value="">Choose category</option></select>
           <label for="postContent">Article Content</label>
-          <textarea id="postContent" rows="16" placeholder="Write your article here..." required></textarea><div class="writing-live-stats"><span id="postWordCount">0 words</span><span id="postCharCount">0 characters</span></div>
+          <textarea id="postContent" rows="12" placeholder="Write your article here..." required></textarea>
           <label for="postImage">Cover Image (optional)</label>
           <input id="postImage" type="file" accept="image/*">
           <label for="postStatus">Article Status</label>
@@ -1062,30 +1062,6 @@
     if (prompt) prompt.hidden = true;
     if (form) form.hidden = false;
 
-    // Live writing metrics (attach once to avoid duplicate handlers).
-    const contentBox = $('postContent');
-    if (contentBox && !contentBox.dataset.metricsBound) {
-      contentBox.dataset.metricsBound = '1';
-      const updateMetrics = () => {
-        const value = contentBox.value || '';
-        const words = value.trim() ? value.trim().split(/\s+/).length : 0;
-        const wc = $('postWordCount'); const cc = $('postCharCount');
-        if (wc) wc.textContent = `${words} words`;
-        if (cc) cc.textContent = `${value.length} characters`;
-      };
-      contentBox.addEventListener('input', updateMetrics);
-      updateMetrics();
-    }
-    const titleBox = $('postTitle');
-    if (titleBox && !titleBox.dataset.metricsBound) {
-      titleBox.dataset.metricsBound = '1';
-      titleBox.addEventListener('input', () => {
-        const titleLimit = 160;
-        if (titleBox.value.length > titleLimit) titleBox.value = titleBox.value.slice(0, titleLimit);
-      });
-      titleBox.maxLength = 160;
-    }
-
     // Keep category options current after asynchronous category loading.
     const category = $('postCategory');
     if (category && state.categories.length) {
@@ -1096,64 +1072,6 @@
       category.value = selected;
     }
   }
-
-    // Phase 4 incremental: local writing recovery + preview (per signed-in user).
-    const draftKey = `rkb-writing-recovery-${state.session?.user?.id || 'guest'}`;
-    const recoveryStatus = $('writingRecoveryStatus');
-    const titleInput = $('postTitle');
-    const excerptInput = $('postExcerpt');
-    const categoryInput = $('postCategory');
-    if (form && contentBox && titleInput && !form.dataset.recoveryBound) {
-      form.dataset.recoveryBound = '1';
-      let statusNode = document.getElementById('writingRecoveryStatus');
-      if (!statusNode) {
-        statusNode = document.createElement('small');
-        statusNode.id = 'writingRecoveryStatus';
-        statusNode.className = 'writing-recovery-status';
-        contentBox.insertAdjacentElement('afterend', statusNode);
-      }
-      try {
-        const recovered = JSON.parse(localStorage.getItem(draftKey) || 'null');
-        if (recovered && !form.dataset.editingId && !titleInput.value && !contentBox.value) {
-          titleInput.value = recovered.title || '';
-          if (excerptInput) excerptInput.value = recovered.excerpt || '';
-          contentBox.value = recovered.content || '';
-          if (categoryInput && recovered.category) categoryInput.value = recovered.category;
-          const update = contentBox.dispatchEvent(new Event('input', { bubbles: true }));
-          titleInput.dispatchEvent(new Event('input', { bubbles: true }));
-          statusNode.textContent = 'Recovered unsaved text from this browser.';
-        }
-      } catch (_) { /* ignore malformed browser recovery data */ }
-      let recoveryTimer;
-      const recoverDraft = () => {
-        clearTimeout(recoveryTimer);
-        recoveryTimer = setTimeout(() => {
-          try {
-            localStorage.setItem(draftKey, JSON.stringify({
-              title: titleInput.value, excerpt: excerptInput?.value || '',
-              content: contentBox.value, category: categoryInput?.value || ''
-            }));
-            statusNode.textContent = 'Local recovery saved.';
-          } catch (_) { statusNode.textContent = 'Browser storage unavailable.'; }
-        }, 500);
-      };
-      [titleInput, excerptInput, contentBox, categoryInput].filter(Boolean).forEach(el => el.addEventListener('input', recoverDraft));
-      const previewButton = document.createElement('button');
-      previewButton.type = 'button'; previewButton.className = 'btn btn-secondary';
-      previewButton.textContent = 'Preview Article'; previewButton.id = 'writingPreviewButton';
-      const submitButton = form.querySelector('[type="submit"]');
-      if (submitButton && !document.getElementById('writingPreviewButton')) submitButton.insertAdjacentElement('beforebegin', previewButton);
-      previewButton.addEventListener('click', () => {
-        const title = titleInput.value.trim() || 'Untitled article';
-        const body = contentBox.value || '';
-        const excerpt = excerptInput?.value || '';
-        const win = window.open('', '_blank');
-        if (!win) { alert('Please allow pop-ups to view the preview.'); return; }
-        const safe = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
-        win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${safe(title)}</title><style>body{font:18px/1.7 system-ui,sans-serif;max-width:850px;margin:40px auto;padding:0 18px;color:#222}h1{line-height:1.2}p{white-space:pre-wrap}</style></head><body><h1>${safe(title)}</h1><p>${safe(excerpt)}</p><hr><p>${safe(body)}</p></body></html>`);
-        win.document.close();
-      });
-    }
 
   // SUBMIT OR UPDATE POST
   async function submitPost() {
@@ -1226,7 +1144,6 @@
         form.reset();
         delete form.dataset.editingId;
       }
-      try { localStorage.removeItem(`rkb-writing-recovery-${state.session?.user?.id || 'guest'}`); } catch (_) {}
 
       alert(editingId
         ? 'Post updated successfully.'
