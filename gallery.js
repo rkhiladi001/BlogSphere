@@ -7,7 +7,7 @@
   const BUCKET = "gallery-images";
   const MAX_FILE_BYTES = 8 * 1024 * 1024;
   const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
-  const UPLOAD_ROLES = new Set(["super_admin"]);
+  const UPLOAD_ROLES = new Set(["editor", "admin", "super_admin"]);
 
   const ui = {
     total: $("rkg-total-count"), message: $("rkg-message"), grid: $("rkg-grid"),
@@ -45,12 +45,7 @@
       const result = await db.from("profiles").select("role").eq("id", currentUser.id).maybeSingle();
       if (!result.error) currentRole = String(result.data?.role || "reader").toLowerCase();
     }
-    ui.panel.hidden = currentRole !== "super_admin";
-    if (currentRole !== "super_admin") {
-      document.body.innerHTML = `<main style="max-width:680px;margin:12vh auto;padding:28px;text-align:center;font-family:system-ui"><h1>Access restricted</h1><p>Gallery management is available only to Super Admin.</p><a href="index.html">Return to Home</a></main>`;
-      return false;
-    }
-    return true;
+    ui.panel.hidden = !UPLOAD_ROLES.has(currentRole);
   }
 
   function render() {
@@ -228,8 +223,7 @@
       return;
     }
     try {
-      const allowed = await readUser();
-      if (!allowed) return;
+      await readUser();
       await loadImages();
     } catch (error) {
       console.error(error);

@@ -28,7 +28,9 @@
       return;
     }
 
-    const db = window.supabase.createClient(url, key);
+    const db = typeof window.getRKSupabaseClient === 'function'
+      ? window.getRKSupabaseClient()
+      : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(url, key));
 
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
