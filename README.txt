@@ -1,12 +1,8 @@
-RK BlogSphere Phase 4 - Writing Studio incremental update
+RK BlogSphere – Phase 5 Security Audit (Initial, Read-only)
 
-Changed file: app.js
-Adds:
-- Local browser recovery for unsaved title, excerpt, content and category (per signed-in user).
-- Recovers stored text when opening a blank writing form.
-- Article preview in a separate browser tab with escaped text.
-- Clears local recovery data after successful save.
+1. Open Supabase Dashboard > SQL Editor.
+2. Open PHASE5_SECURITY_AUDIT_READONLY.sql and run the queries.
+3. Review/export the result tables. This script is diagnostic only and does NOT change RLS, policies, grants, roles, data, or storage.
+4. Share the results for a targeted remediation patch. Do not blindly delete/recreate policies; existing role workflows and storage access must be mapped first.
 
-Install: back up your existing app.js, replace it with this app.js, then deploy.
-Note: recovery is browser-local and is NOT Supabase autosave. Preview displays text-only content and does not render rich HTML.
-Test locally; no live deployment/database test has been performed.
+Not a completed security fix or penetration test. Live Supabase access/testing was not performed.
