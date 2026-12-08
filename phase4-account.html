@@ -17,8 +17,6 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 
-<link rel="stylesheet" href="common-header.css">
-  <link rel="stylesheet" href="ios-origin.css">
 </head>
 
 <body>
@@ -37,7 +35,7 @@ RK BlogSphere
 <a href="about.html">About</a>
 </nav>
 
-<div class="legacy-auth-area"></div>
+<div id="authArea"></div>
 
 </header>
 
@@ -111,10 +109,8 @@ type="tel"
 maxlength="30"
 autocomplete="tel">
 
-<label for="p4-avatar-file">Upload Profile Photo</label>
-<input id="p4-avatar-file" type="file" accept="image/*">
 <label for="p4-avatar">
-Profile Photo URL (or uploaded photo)
+Profile Photo URL
 </label>
 
 <input
@@ -193,6 +189,5 @@ RK BlogSphere
 
 <script src="phase4-account.js"></script>
 
-<script src="common-header.js"></script>
 </body>
 </html>

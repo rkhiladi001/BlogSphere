@@ -46,9 +46,10 @@
       throw new Error("Supabase library failed to load.");
     }
 
-    db = typeof window.getRKSupabaseClient === 'function'
-      ? window.getRKSupabaseClient()
-      : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+    db = window.supabase.createClient(
+      cfg.SUPABASE_URL,
+      cfg.SUPABASE_ANON_KEY
+    );
   }
 
   async function verifyAdmin() {

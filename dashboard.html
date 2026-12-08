@@ -21,7 +21,6 @@ border-radius:18px;
 margin-bottom:25px;
 }
 </style>
-  <link rel="stylesheet" href="common-header.css">
 </head>
 <body>
 
@@ -40,19 +39,17 @@ class="rkb-logo-image rkb-header-logo">
 <a href="contact.html">Contact</a>
 </nav>
 
-<div class="legacy-auth-area"></div>
+<div id="authArea"></div>
 </header>
 
 <main class="dashboard-page">
 
 <div class="sectionhead dashboard-heading">
 <h1>Dashboard</h1>
-<span>Your role-based workspace</span>
+<span>Account & Administration</span>
 </div>
 
 <div id="dashboardContent" class="dashboard-panel">
-
-  <section id="rolePanel" class="rk-role-dashboard" hidden aria-live="polite"></section>
 
   <div id="dashboardWelcome">
     <h2>Welcome to RK BlogSphere</h2>
@@ -61,30 +58,20 @@ class="rkb-logo-image rkb-header-logo">
   </div>
 
   <div id="writerArea" hidden>
-    <section class="dashboard-section" id="write-section">
+    <section class="dashboard-section">
       <h2>Write Article</h2>
       <div id="writePrompt"></div>
       <div id="writeForm"></div>
     </section>
 
-    <section class="dashboard-section" id="my-posts-section">
-      <h2>My Articles &amp; Drafts</h2>
+    <section class="dashboard-section">
+      <h2>My Articles</h2>
       <div id="myPosts"></div>
     </section>
   </div>
 
-  <div id="reviewArea" hidden>
-    <section class="dashboard-section" id="review-section">
-      <div class="rk-panel-section-head">
-        <div><h2>Article Review Queue</h2><p>Review submitted articles. Publishing and rejecting are still checked by Supabase permissions.</p></div>
-        <button type="button" onclick="BLOGSPHERE.loadModerationQueue()">Refresh Queue</button>
-      </div>
-      <div id="reviewQueue"></div>
-    </section>
-  </div>
-
   <div id="adminArea" hidden>
-    <section class="dashboard-section" id="category-section">
+    <section class="dashboard-section">
       <h2>Category Management</h2>
       <form id="categoryForm">
         <input type="text" id="categoryName" placeholder="Category name" required>
@@ -95,7 +82,7 @@ class="rkb-logo-image rkb-header-logo">
   </div>
 
   <div id="superAdminArea" hidden>
-    <section class="dashboard-section" id="user-management-section">
+    <section class="dashboard-section">
       <h2>User Management</h2>
       <div id="allUsers"></div>
     </section>
@@ -125,8 +112,6 @@ alt="RK BlogSphere">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-
-<script src="common-header.js"></script>
 <script src="app.js"></script>
 
 </body>
