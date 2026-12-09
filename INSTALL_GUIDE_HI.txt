@@ -1,90 +1,38 @@
-RK BLOGSPHERE — USER MANAGEMENT COMPLETE REBUILD
-=================================================
+RK BLOGSPHERE — SUPER ADMIN USER MANAGEMENT UPDATE
+===================================================
 
-यह update सिर्फ Super Admin के User Management हिस्से को rebuild करता है। Existing Home, Articles, Dashboard, Header/Footer, config.js, Supabase project और बाकी pages को नहीं बदलता। User Management अब अलग सुरक्षित page `phase5-users.html` पर खुलेगा।
+IS UPDATE MEIN
+- Super Admin ke User Management section mein member directory.
+- Name, email, username, phone, profile photo aur joined date display.
+- Search + role filter (Reader, Contributor, Author, Editor, Admin, Super Admin; legacy User records bhi supported).
+- Member profile details panel.
+- Role update existing protected p5_update_user_role RPC ke through.
+- Member counts by role.
+- User list CSV export.
+- Existing Article Management, header, footer, settings, private vault aur baaki pages ko touch nahi kiya.
 
-PACKAGE FILES
--------------
-- phase5-admin.html         User Management menu को नए page से जोड़ता है।
-- phase5-admin.js           Menu/shortcut navigation patch; बाकी Super Admin modules रखे गए हैं।
-- phase5-users.html         नया User Management page.
-- phase5-users.css          नया responsive UI.
-- phase5-users.js           Supabase Auth session + protected Edge Function client.
-- RK_BlogSphere_User_Management_Rebuild_Setup.sql  Database/security migration.
-- supabase/functions/rk-user-admin/index.ts        Protected server-side Auth actions.
+FILES
+- phase5-admin.html
+- phase5-admin.js
+- phase5-admin.css
 
-FEATURES
---------
-1. User directory from Supabase Auth + profiles.
-2. Search: name, email, username, phone और UUID.
-3. Filter: Reader, Contributor, Author, Editor, Admin, Super Admin; Active, Suspended, Unverified.
-4. Overview counts: Total, Active, Suspended, Unverified, Readers, Writers & Staff.
-5. Invite a user by email (new users start as Reader).
-6. View/Edit Full Name, Username, Phone and Bio.
-7. Change role across six roles.
-8. Suspend / Reactivate account (protected Auth Admin API).
-9. Mark email verified after identity checking.
-10. Send password-reset email.
-11. Bulk suspend / activate up to 50 selected accounts.
-12. CSV export and management activity log.
-13. Every private read/action is protected by server-side Super Admin validation.
-14. Defensive element access in JS; missing optional element will not cause a `textContent of null` crash.
+INSTALLATION (IMPORTANT)
+1. Existing website project ka backup rakhein.
+2. ZIP extract karein.
+3. In 3 files ko apne existing Netlify project root mein same naam se replace karein.
+4. Baaki website files delete/replace na karein. Header/Footer files ko na chhedein.
+5. Netlify par poora existing website project deploy karein.
+6. Super Admin account se sign in karke phase5-admin.html open karein; User Management section mein Refresh Users dabayein.
 
-INSTALL IN THIS ORDER
----------------------
-A) DATABASE SQL
-1. Supabase Dashboard > SQL Editor > New Query.
-2. Open `RK_BlogSphere_User_Management_Rebuild_Setup.sql` from this package.
-3. Copy all SQL and Run once.
-4. Confirm final role counts and profile policy rows are returned.
-5. This migration keeps legacy `user` role valid. Panel displays it as Reader; it does NOT force-update existing `user` rows.
+SUPABASE / SECURITY
+- Is package mein koi SQL migration nahi hai; existing Supabase tables/database ko change nahi kiya gaya.
+- User directory existing protected RPC p5_get_users ko call karti hai.
+- Role updates existing protected RPC p5_update_user_role ko call karte hain.
+- Dono RPCs ko database par Super Admin-only access enforce karna chahiye. Frontend page guard akela security nahi hai.
+- Agar RPC missing/permission denied error aaye, Supabase SQL Editor mein existing functions aur grants verify karne honge. Error ka exact text share karein; bina current policies/schema inspect kiye broad permissions na lagayein.
+- Account suspend/activate, Auth email verification, password reset aur Auth user deletion is UI mein jaan-boojhkar enable nahi kiye gaye: in actions ke liye secure server-side Supabase Auth Admin Edge Function aur audit logging chahiye. Browser mein service_role key kabhi na daalein.
 
-B) UPDATE EDGE FUNCTION (REQUIRED)
-1. Supabase Dashboard > Edge Functions > `rk-user-admin`.
-2. Replace its full source with `supabase/functions/rk-user-admin/index.ts` from this ZIP and Deploy/Save a new version.
-3. Keep JWT verification enabled.
-4. Check Function Secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY`.
-5. Secret/service-role key stays only in Edge Function Secrets. Never put it in config.js, HTML, browser JS, GitHub frontend files or Netlify public variables.
-6. The SQL migration repairs `rkb_guard_profile_role_change` so a signed-in Super Admin OR the server-only service_role request can change roles. Regular authenticated users and SQL editor requests without the required Super Admin JWT remain blocked.
-
-C) WEBSITE FILES
-1. Make a backup of the website project first.
-2. Extract ZIP and merge files into the same website project root.
-3. Replace these two existing files:
-   - phase5-admin.html
-   - phase5-admin.js
-4. Add these three new files to the same root:
-   - phase5-users.html
-   - phase5-users.css
-   - phase5-users.js
-5. Keep existing `config.js`, `style.css`, `common-header.js`, `common-header.css`, `app.js`, image assets and all other pages as they are.
-6. Deploy the FULL existing website project to Netlify. Do not upload the Edge Function source into the public site root.
-
-D) TEST
-1. Login with Super Admin account.
-2. Open Super Admin > User Management.
-3. Confirm total users appear.
-4. First test role change and suspend/reactivate using a separate non-admin test account.
-5. Test invite/password reset only after Supabase Auth email templates and redirect URLs are configured.
-
-SECURITY / DATA NOTES
----------------------
-- Admin, Editor and regular users cannot read this full private user directory from the new page or invoke its Edge Function. The function checks the signed-in Auth user and `profiles.role = super_admin` on every request.
-- Existing `user` rows remain valid and appear as Reader. They are not converted by SQL because the installed profile role trigger previously blocked direct SQL updates.
-- The current schema cascades profile deletion to posts/comments. Permanent delete is deliberately not included; suspend/reactivate preserves authored content and discussion history.
-- The Super Admin's own role/status cannot be changed from this panel; the last Super Admin cannot be demoted; Super Admin accounts cannot be suspended.
-- Supabase Auth suspension blocks new sign-ins and refreshes, but an already-issued access token can remain valid until expiry.
-- Email verification is a sensitive action. Only mark verified after independently checking the user's identity.
-- Password reset depends on configured Supabase email delivery and the allowed URL `https://rkblogsphere.netlify.app/reset-password.html` (change the page name if your existing reset page is different).
-- This package cannot access/test your private live Supabase project. SQL must be run and Edge Function redeployed by you; verify with test users before managing real accounts.
-
-ROLE MEANINGS
--------------
-Reader: read/like/comment/bookmark and own account.
-Contributor: Reader + create drafts/submit articles for review.
-Author: Contributor + own article workflow.
-Editor: editorial moderation and categories.
-Admin: limited site administration/editorial controls, no private user directory or role control.
-Super Admin: full management, including this user directory and role assignment.
-
-Note: This SQL migration adds Contributor to the existing database article workflow. Frontend role-page visibility still follows your separately installed role-workspace update; this package intentionally avoids replacing `app.js` and `common-header.js` to prevent unrelated site changes.
+TESTING
+- JavaScript syntax check pass.
+- HTML duplicate-ID check pass.
+- Live Netlify deployment, actual Supabase RPC execution aur multiple-role account testing nahi ki gayi.
