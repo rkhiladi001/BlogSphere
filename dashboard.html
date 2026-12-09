@@ -1,140 +1,162 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard - RK BlogSphere</title>
-<meta name="description" content="RK BlogSphere account and author dashboard.">
-<link rel="stylesheet" href="style.css">
-<style>
-.dashboard-page{
-max-width:1100px;
-margin:40px auto;
-padding:20px;
-}
-.dashboard-panel{
-padding:20px;
-border-radius:18px;
-}
-.dashboard-heading{
-margin-bottom:25px;
-}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#142b59">
+  <title>My Dashboard | RK BlogSphere</title>
+  <meta name="description" content="Your role-based RK BlogSphere workspace.">
+  <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="ios-origin.css">
-  <link rel="stylesheet" href="dashboard-fixes.css">
 </head>
-<body>
+<body class="rk-dashboard-page">
+  <main id="dashboardPage" class="db-page">
+    <section class="db-hero" aria-labelledby="dbTitle">
+      <div class="db-hero-copy">
+        <span class="db-eyebrow"><span class="db-live-dot"></span> YOUR PERSONAL WORKSPACE</span>
+        <h1 id="dbTitle">Dashboard</h1>
+        <p>Everything you can do on RK BlogSphere, organized around your account role.</p>
+      </div>
+      <div class="db-hero-actions">
+        <span id="dbSessionPill" class="db-session-pill" aria-live="polite">Checking account…</span>
+        <button id="dbRefreshBtn" class="db-refresh-btn" type="button">
+          <span aria-hidden="true">↻</span> Refresh dashboard
+        </button>
+      </div>
+      <div class="db-hero-orb db-hero-orb-one" aria-hidden="true"></div>
+      <div class="db-hero-orb db-hero-orb-two" aria-hidden="true"></div>
+    </section>
 
-<header class="topbar">
-<a class="brand" href="index.html">
-<img src="rk-blogsphere-logo.svg"
-alt="RK BlogSphere"
-class="rkb-logo-image rkb-header-logo">
-</a>
+    <section id="dashboardWelcome" class="db-login-panel" hidden aria-live="polite">
+      <div class="db-login-icon" aria-hidden="true">✦</div>
+      <div class="db-login-copy">
+        <span class="db-eyebrow">MEMBER ACCESS</span>
+        <h2>Welcome to your workspace</h2>
+        <p>Sign in to open your personal dashboard, writing tools and role-based features.</p>
+        <div class="db-login-actions">
+          <button type="button" data-action="login" class="db-primary-btn">Sign In</button>
+          <button type="button" data-action="signup" class="db-secondary-btn">Create account</button>
+        </div>
+      </div>
+    </section>
 
-<nav>
-<a href="index.html">Home</a>
-<a href="write.html">Write</a>
-<a href="dashboard.html">Dashboard</a>
-<a href="about.html">About</a>
-<a href="contact.html">Contact</a>
-</nav>
+    <section id="dbAccountBar" class="db-account-bar" hidden aria-label="Signed-in account">
+      <div class="db-account-avatar" id="dbAccountAvatar" aria-hidden="true">R</div>
+      <div class="db-account-copy">
+        <span class="db-account-label">SIGNED IN AS</span>
+        <strong id="dbAccountName">Your account</strong>
+        <span id="dbAccountEmail"></span>
+      </div>
+      <span id="dbAccountRole" class="db-role-chip">Member</span>
+    </section>
 
-<div class="legacy-auth-area"></div>
-</header>
+    <div class="db-layout">
+      <aside class="db-sidebar" aria-label="Dashboard sections">
+        <div class="db-sidebar-heading">
+          <span class="db-sidebar-kicker">WORKSPACE MENU</span>
+          <strong>My Dashboard</strong>
+        </div>
+        <nav id="dbSectionNav" class="db-section-nav" aria-label="Dashboard quick navigation">
+          <span class="db-nav-loading">Your available sections will appear here after sign in.</span>
+        </nav>
+        <div class="db-sidebar-note">
+          <span aria-hidden="true">⌁</span>
+          <p>Your available tools are controlled by your account role and Supabase permissions.</p>
+        </div>
+      </aside>
 
-<main class="dashboard-page">
+      <div id="dashboardContent" class="db-content">
+        <div class="db-content-heading">
+          <div>
+            <span class="db-eyebrow">OVERVIEW</span>
+            <h2>Your workspace</h2>
+            <p id="dbDashboardMessage" aria-live="polite">Checking your secure account session…</p>
+          </div>
+          <span class="db-content-mark" aria-hidden="true">✧</span>
+        </div>
 
-<div class="sectionhead dashboard-heading">
-<h1>Dashboard</h1>
-<span>Your role-based workspace</span>
-</div>
+        <!-- app.js renders the signed-in user's role, stats and role-specific shortcuts here. -->
+        <section id="rolePanel" class="rk-role-dashboard db-role-panel" hidden aria-live="polite"></section>
 
-<div id="dashboardContent" class="dashboard-panel">
+        <!-- Preserve the existing application IDs so writing, moderation and admin actions
+             continue to use the existing Supabase logic without modifying other pages. -->
+        <section id="writerArea" class="db-feature-group" hidden>
+          <div class="db-group-heading" id="write-section">
+            <div><span class="db-eyebrow">CREATE & PUBLISH</span><h2>Writing Studio</h2><p>Write an article, save drafts and continue your submissions.</p></div>
+            <span class="db-group-icon" aria-hidden="true">✍</span>
+          </div>
+          <div class="db-feature-grid">
+            <article class="db-feature-card db-writing-card">
+              <div class="db-card-heading"><div><span class="db-card-kicker">EDITOR</span><h3>Write Article</h3></div><span class="db-card-icon">＋</span></div>
+              <div id="writePrompt"></div>
+              <div id="writeForm"></div>
+            </article>
+            <article class="db-feature-card db-posts-card" id="my-posts-section">
+              <div class="db-card-heading"><div><span class="db-card-kicker">YOUR CONTENT</span><h3>My Articles &amp; Drafts</h3></div><span class="db-card-icon">▤</span></div>
+              <div id="myPosts"><p class="db-empty-state">Your articles will appear here after your account is loaded.</p></div>
+            </article>
+          </div>
+        </section>
 
-  <section id="rolePanel" class="rk-role-dashboard" hidden aria-live="polite"></section>
+        <section id="reviewArea" class="db-feature-group" hidden>
+          <div class="db-group-heading" id="review-section">
+            <div><span class="db-eyebrow">EDITORIAL WORKFLOW</span><h2>Article Moderation</h2><p>Review submitted articles and take actions permitted for your role.</p></div>
+            <span class="db-group-icon" aria-hidden="true">✓</span>
+          </div>
+          <article class="db-feature-card db-wide-card">
+            <div class="db-card-heading"><div><span class="db-card-kicker">REVIEW QUEUE</span><h3>Submissions awaiting review</h3></div><button id="dbRefreshReview" class="db-small-btn" type="button">Refresh queue ↻</button></div>
+            <div id="reviewQueue"><p class="db-empty-state">Loading the moderation queue…</p></div>
+          </article>
+        </section>
 
-  <div id="dashboardWelcome" aria-live="polite">
-    <h2>Welcome to RK BlogSphere</h2>
-    <p id="dashboardAuthMessage">Checking your account session…</p>
-    <div class="dashboard-welcome-actions">
-      <button type="button" data-dashboard-login>Sign In</button>
-      <button type="button" class="dashboard-refresh-btn" id="dashboardRefreshSession">Refresh Session</button>
+        <section id="adminArea" class="db-feature-group" hidden>
+          <div class="db-group-heading" id="category-section">
+            <div><span class="db-eyebrow">SITE ORGANIZATION</span><h2>Category Management</h2><p>Keep article topics organized for readers and writers.</p></div>
+            <span class="db-group-icon" aria-hidden="true">▦</span>
+          </div>
+          <article class="db-feature-card db-wide-card">
+            <div class="db-card-heading"><div><span class="db-card-kicker">CONTENT STRUCTURE</span><h3>Manage categories</h3></div></div>
+            <form id="categoryForm" class="db-category-form">
+              <label for="categoryName">New category name</label>
+              <div class="db-category-entry"><input type="text" id="categoryName" placeholder="e.g. Technology, Education" required maxlength="80"><button type="submit" class="db-primary-btn">Add category</button></div>
+            </form>
+            <div id="adminCategories"><p class="db-empty-state">Categories will appear here.</p></div>
+          </article>
+        </section>
+
+        <section id="superAdminArea" class="db-feature-group" hidden>
+          <div class="db-group-heading" id="user-management-section">
+            <div><span class="db-eyebrow">SUPER ADMIN WORKSPACE</span><h2>User Management</h2><p>Review user profiles and manage assigned roles.</p></div>
+            <span class="db-group-icon">♙</span>
+          </div>
+          <article class="db-feature-card db-wide-card">
+            <div class="db-card-heading"><div><span class="db-card-kicker">MEMBERS &amp; PERMISSIONS</span><h3>Website users</h3></div><span class="db-private-tag">SUPER ADMIN ONLY</span></div>
+            <div id="allUsers"><p class="db-empty-state">User list will appear here when authorized.</p></div>
+          </article>
+        </section>
+
+        <div class="db-bottom-note">
+          <span aria-hidden="true">◆</span>
+          <p>Security note: dashboard controls are only the interface. Supabase Row Level Security and database permissions remain the final access control.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Existing modal IDs are retained for article preview/edit and legacy auth interactions. -->
+  <div id="modal" class="modal" hidden aria-hidden="true">
+    <div class="modalcard">
+      <button id="closeModal" class="close" type="button" aria-label="Close">×</button>
+      <div id="modalContent"></div>
     </div>
   </div>
-  <p id="dashboardSessionStatus" class="dashboard-session-status" role="status" aria-live="polite"></p>
 
-  <div id="writerArea" hidden>
-    <section class="dashboard-section" id="write-section">
-      <h2>Write Article</h2>
-      <div id="writePrompt"></div>
-      <div id="writeForm"></div>
-    </section>
-
-    <section class="dashboard-section" id="my-posts-section">
-      <h2>My Articles &amp; Drafts</h2>
-      <div id="myPosts"></div>
-    </section>
-  </div>
-
-  <div id="reviewArea" hidden>
-    <section class="dashboard-section" id="review-section">
-      <div class="rk-panel-section-head">
-        <div><h2>Article Review Queue</h2><p>Review submitted articles. Publishing and rejecting are still checked by Supabase permissions.</p></div>
-        <button type="button" onclick="BLOGSPHERE.loadModerationQueue()">Refresh Queue</button>
-      </div>
-      <div id="reviewQueue"></div>
-    </section>
-  </div>
-
-  <div id="adminArea" hidden>
-    <section class="dashboard-section" id="category-section">
-      <h2>Category Management</h2>
-      <form id="categoryForm">
-        <input type="text" id="categoryName" placeholder="Category name" required>
-        <button type="submit">Add Category</button>
-      </form>
-      <div id="adminCategories"></div>
-    </section>
-  </div>
-
-  <div id="superAdminArea" hidden>
-    <section class="dashboard-section" id="user-management-section">
-      <h2>User Management</h2>
-      <div id="allUsers"></div>
-    </section>
-  </div>
-
-</div>
-
-</main>
-
-<footer>
-<p>© <span id="year"></span> RK BlogSphere</p>
-</footer>
-
-<div id="modal" class="modal" hidden>
-<div class="modalcard">
-<button id="closeModal" class="close">×</button>
-
-<div class="rkb-logo-frame">
-<img src="rk-blogsphere-logo.svg"
-class="rkb-logo-image rkb-auth-logo"
-alt="RK BlogSphere">
-</div>
-
-<div id="modalContent"></div>
-</div>
-</div>
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-
-<script src="app.js"></script>
-<script src="common-header.js"></script>
-<script src="dashboard-boot.js"></script>
-
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common-header.js"></script>
+  <script src="app.js"></script>
+  <script src="dashboard.js"></script>
 </body>
 </html>

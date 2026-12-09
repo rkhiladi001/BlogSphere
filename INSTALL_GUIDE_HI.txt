@@ -1,0 +1,21 @@
+RK BlogSphere — Dashboard New Development
+=========================================
+
+Is package mein sirf Dashboard page ki 3 files hain:
+1. dashboard.html — purana Dashboard page replace karta hai.
+2. dashboard.css — naya responsive Dashboard design.
+3. dashboard.js — Dashboard-only session refresh, role section navigation aur UI coordination.
+
+Install:
+1. GitHub project ka backup lein.
+2. ZIP extract karein.
+3. In 3 files ko project ke root folder mein same names ke saath upload/replace karein.
+4. GitHub commit/push karein aur Netlify redeploy hone dein.
+
+Important:
+- app.js, common-header.js, config.js, style.css, Home, Articles, Auth, Vault aur anya website pages ko is update mein change nahi kiya gaya.
+- Existing Supabase tables, RPCs aur RLS policies ko touch nahi kiya gaya.
+- Dashboard purane app.js ke existing role/auth/content functions aur existing DOM hook IDs ke saath kaam karta hai.
+- Dashboard login/session ke liye shared header ke same Supabase singleton se sync hota hai.
+
+Note: Live Supabase/Netlify login test environment mein perform nahi hua; browser deployment ke baad verify karein.
