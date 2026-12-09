@@ -26,6 +26,10 @@ const appBox = $("p5App");
 
 let users = [];
 let logs = [];
+let articles = [];
+let articleCategories = [];
+let articleAuthors = {};
+let superAdminUserId = "";
 let overview = {};
 let settings = {};
 let publicLinks = [];
@@ -118,6 +122,8 @@ async function initialize() {
       return;
     }
 
+    superAdminUserId = activeSession.user.id;
+
     const { data: currentProfile, error: profileError } = await db
       .from("profiles")
       .select("role")
@@ -180,6 +186,7 @@ function setupNavigation() {
       if (target) target.hidden = false;
 
       if (section === "admins") renderAdmins();
+      if (section === "articles") loadArticles();
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); }
     });
   });
@@ -190,6 +197,17 @@ function setupNavigation() {
 function setupEvents() {
 
   $("p5RefreshOverview").addEventListener("click", loadOverview);
+
+  $("p5RefreshArticles").addEventListener("click", loadArticles);
+  $("p5ArticleSearch").addEventListener("input", renderArticles);
+  $("p5ArticleStatusFilter").addEventListener("change", renderArticles);
+  $("p5AddArticle").addEventListener("click", () => openArticleEditor(null));
+  $("p5ArticleForm").addEventListener("submit", saveArticle);
+  $("p5ArticleCancel").addEventListener("click", closeArticleEditor);
+  $("p5ArticleCancelBottom").addEventListener("click", closeArticleEditor);
+  $("p5ArticleTable").addEventListener("click", handleArticleAction);
+  $("p5ArticleCategoryForm").addEventListener("submit", createArticleCategory);
+  $("p5ArticleCategoryList").addEventListener("click", handleArticleCategoryAction);
 
   $("p5RefreshLogs").addEventListener("click", loadLogs);
 
@@ -405,6 +423,370 @@ function renderAdmins() {
         </div>
       `).join("")
     : "<p>No admins found.</p>";
+}
+
+/* ARTICLE MANAGEMENT — Super Admin only */
+
+function articleMessage(text, isError = false) {
+  const box = $("p5ArticleMessage");
+  if (!box) return;
+  box.hidden = !text;
+  box.textContent = text || "";
+  box.classList.toggle("is-error", Boolean(isError));
+}
+
+function articleSlug(value) {
+  return String(value || "")
+    .normalize("NFKD")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "") || "article";
+}
+
+function categoryLabel(categoryId) {
+  return articleCategories.find(item => item.id === categoryId)?.name || "Uncategorised";
+}
+
+function authorLabel(authorId) {
+  const author = articleAuthors[authorId];
+  if (author) return author.full_name || author.username || "Member";
+  return authorId ? `User ${String(authorId).slice(0, 8)}…` : "Unknown";
+}
+
+async function loadArticles() {
+  articleMessage("Loading articles…");
+  $("p5ArticleTable").innerHTML = '<tr><td colspan="7">Loading articles…</td></tr>';
+
+  try {
+    const [postResult, categoryResult] = await Promise.all([
+      db.from("posts")
+        .select("id,title,slug,excerpt,content,cover_image,category_id,status,featured,views,created_at,updated_at,published_at,author_id")
+        .order("created_at", { ascending: false })
+        .range(0, 999),
+      db.from("categories")
+        .select("id,name,slug")
+        .order("name", { ascending: true })
+    ]);
+
+    if (postResult.error) throw postResult.error;
+    if (categoryResult.error) throw categoryResult.error;
+
+    articles = postResult.data || [];
+    articleCategories = categoryResult.data || [];
+
+    const authorIds = [...new Set(articles.map(post => post.author_id).filter(Boolean))];
+    articleAuthors = {};
+    if (authorIds.length) {
+      const { data: authorRows, error: authorError } = await db
+        .from("profiles")
+        .select("id,full_name,username")
+        .in("id", authorIds);
+      if (!authorError) {
+        for (const author of authorRows || []) articleAuthors[author.id] = author;
+      } else {
+        console.warn("Article author labels could not be loaded:", authorError.message);
+      }
+    }
+
+    renderArticles();
+    renderArticleCategories();
+    articleMessage(`${articles.length} article(s) loaded.`, false);
+  } catch (error) {
+    articles = [];
+    articleCategories = [];
+    articleAuthors = {};
+    renderArticles();
+    renderArticleCategories();
+    articleMessage(`Could not load articles: ${error.message}. Check the posts/categories SELECT policies for the Super Admin role.`, true);
+    console.error("Super Admin article loading failed:", error);
+  }
+}
+
+function renderArticles() {
+  const search = ($("p5ArticleSearch")?.value || "").trim().toLowerCase();
+  const statusFilter = $("p5ArticleStatusFilter")?.value || "";
+  const filtered = articles.filter(post => {
+    const text = `${post.title || ""} ${post.slug || ""} ${post.excerpt || ""}`.toLowerCase();
+    return (!search || text.includes(search)) && (!statusFilter || post.status === statusFilter);
+  });
+
+  const count = status => articles.filter(post => post.status === status).length;
+  $("p5ArticleTotalCount").textContent = articles.length;
+  $("p5ArticlePublishedCount").textContent = count("published");
+  $("p5ArticlePendingCount").textContent = count("pending");
+  $("p5ArticleDraftCount").textContent = count("draft");
+  $("p5ArticleFeaturedCount").textContent = articles.filter(post => post.featured).length;
+
+  const tbody = $("p5ArticleTable");
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="7">${articles.length ? "No articles match this search/filter." : "No articles found."}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(post => {
+    const id = escapeHTML(post.id);
+    const status = String(post.status || "draft");
+    const safeStatus = escapeHTML(status);
+    const statusClass = ["published", "pending", "draft", "rejected", "archived"].includes(status) ? status : "other";
+    const knownStatuses = ["draft", "pending", "published", "rejected", "archived"];
+    const statusValues = knownStatuses.includes(status) ? knownStatuses : [status, ...knownStatuses];
+    const statusOptions = statusValues.map(value =>
+      `<option value="${escapeHTML(value)}" ${value === status ? "selected" : ""}>${knownStatuses.includes(value) ? value[0].toUpperCase() + value.slice(1) : `Legacy: ${escapeHTML(value)}`}</option>`
+    ).join("");
+    return `
+      <tr>
+        <td class="p5-article-title-cell"><strong>${escapeHTML(post.title || "Untitled article")}</strong><small>/${escapeHTML(post.slug || "")}</small><small>Created ${escapeHTML(formatDate(post.created_at))}</small></td>
+        <td>${escapeHTML(authorLabel(post.author_id))}</td>
+        <td>${escapeHTML(categoryLabel(post.category_id))}</td>
+        <td><span class="p5-article-status ${statusClass}">${safeStatus}</span></td>
+        <td>${Number(post.views || 0).toLocaleString()}</td>
+        <td>${post.featured ? "★ Yes" : "—"}</td>
+        <td class="p5-article-actions">
+          <button type="button" class="btn secondary" data-article-edit="${id}">Edit</button>
+          <button type="button" class="btn secondary" data-article-feature="${id}">${post.featured ? "Unfeature" : "Feature"}</button>
+          <div class="p5-article-status-action"><select aria-label="Status for ${escapeHTML(post.title || "article")}" data-article-status="${id}">${statusOptions}</select><button type="button" class="btn secondary" data-article-status-save="${id}">Apply</button></div>
+          <button type="button" class="btn danger" data-article-delete="${id}">Delete</button>
+        </td>
+      </tr>
+    `;
+  }).join("");
+}
+
+function renderArticleCategories() {
+  const host = $("p5ArticleCategoryList");
+  const select = $("p5ArticleCategory");
+  if (!host || !select) return;
+
+  select.innerHTML = '<option value="">Uncategorised</option>' + articleCategories.map(category =>
+    `<option value="${escapeHTML(category.id)}">${escapeHTML(category.name)}</option>`
+  ).join("");
+
+  host.innerHTML = articleCategories.length ? articleCategories.map(category => `
+    <div class="p5-category-row">
+      <strong>${escapeHTML(category.name)}</strong>
+      <span>${escapeHTML(category.slug || "")}</span>
+      <div><button class="btn secondary" type="button" data-category-rename="${escapeHTML(category.id)}">Rename</button><button class="btn danger" type="button" data-category-delete="${escapeHTML(category.id)}">Delete</button></div>
+    </div>
+  `).join("") : '<p class="p5-muted">No categories yet. Add the first category above.</p>';
+}
+
+function openArticleEditor(post = null) {
+  const editor = $("p5ArticleEditor");
+  $("p5ArticleForm").reset();
+  $("p5ArticleId").value = post?.id || "";
+  $("p5ArticleEditorTitle").textContent = post ? "Edit article" : "Create new article";
+  $("p5ArticleTitle").value = post?.title || "";
+  $("p5ArticleSlug").value = post?.slug || "";
+  $("p5ArticleExcerpt").value = post?.excerpt || "";
+  $("p5ArticleCover").value = post?.cover_image || "";
+  $("p5ArticleContent").value = post?.content || "";
+  const statusSelect = $("p5ArticleStatus");
+  const savedStatus = post?.status || "draft";
+  if (![...statusSelect.options].some(option => option.value === savedStatus)) {
+    const legacyOption = document.createElement("option");
+    legacyOption.value = savedStatus;
+    legacyOption.textContent = `Legacy: ${savedStatus}`;
+    statusSelect.add(legacyOption, 0);
+  }
+  statusSelect.value = savedStatus;
+  $("p5ArticleFeatured").checked = Boolean(post?.featured);
+  renderArticleCategories();
+  $("p5ArticleCategory").value = post?.category_id || "";
+  editor.hidden = false;
+  editor.scrollIntoView({ behavior: "smooth", block: "start" });
+  $("p5ArticleTitle").focus();
+}
+
+function closeArticleEditor() {
+  $("p5ArticleEditor").hidden = true;
+  $("p5ArticleForm").reset();
+  $("p5ArticleId").value = "";
+}
+
+async function saveArticle(event) {
+  event.preventDefault();
+  const id = $("p5ArticleId").value;
+  const existing = id ? articles.find(item => item.id === id) : null;
+  const title = $("p5ArticleTitle").value.trim();
+  const content = $("p5ArticleContent").value.trim();
+  const status = $("p5ArticleStatus").value;
+  let slug = articleSlug($("p5ArticleSlug").value || title);
+  if (!id && !$("p5ArticleSlug").value.trim()) slug += `-${Date.now().toString(36)}`;
+
+  if (!title || !content) {
+    articleMessage("Article title and content are required.", true);
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const patch = {
+    title,
+    slug,
+    excerpt: $("p5ArticleExcerpt").value.trim(),
+    content,
+    cover_image: $("p5ArticleCover").value.trim() || null,
+    category_id: $("p5ArticleCategory").value || null,
+    status,
+    featured: $("p5ArticleFeatured").checked,
+    published_at: status === "published" ? (existing?.published_at || now) : null,
+    updated_at: now
+  };
+
+  try {
+    articleMessage(id ? "Saving article changes…" : "Creating article…");
+    let result;
+    if (id) {
+      result = await db.from("posts").update(patch).eq("id", id);
+    } else {
+      if (!superAdminUserId) throw new Error("Your Super Admin session could not be identified. Sign in again.");
+      result = await db.from("posts").insert({ ...patch, author_id: superAdminUserId });
+    }
+    if (result.error) throw result.error;
+    closeArticleEditor();
+    await loadArticles();
+    await loadOverview();
+    await loadLogs();
+    articleMessage(id ? "Article updated successfully." : "Article created successfully.");
+  } catch (error) {
+    articleMessage(`Article save failed: ${error.message}. Supabase posts INSERT/UPDATE policy may need to allow Super Admin.`, true);
+    console.error("Article save failed:", error);
+  }
+}
+
+async function setArticleStatus(postId, status) {
+  if (!["draft", "pending", "published", "rejected", "archived"].includes(status)) {
+    articleMessage("Invalid article status.", true);
+    return;
+  }
+  const post = articles.find(item => item.id === postId);
+  const patch = {
+    status,
+    published_at: status === "published" ? (post?.published_at || new Date().toISOString()) : null,
+    updated_at: new Date().toISOString()
+  };
+  try {
+    articleMessage("Updating article status…");
+    const { error } = await db.from("posts").update(patch).eq("id", postId);
+    if (error) throw error;
+    await loadArticles();
+    await loadOverview();
+    await loadLogs();
+    articleMessage(`Article status changed to ${status}.`);
+  } catch (error) {
+    articleMessage(`Status update failed: ${error.message}. Check the existing posts UPDATE policy for Super Admin.`, true);
+    console.error(error);
+  }
+}
+
+async function handleArticleAction(event) {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const editId = button.dataset.articleEdit;
+  const featureId = button.dataset.articleFeature;
+  const statusId = button.dataset.articleStatusSave;
+  const deleteId = button.dataset.articleDelete;
+
+  if (editId) {
+    const post = articles.find(item => item.id === editId);
+    if (post) openArticleEditor(post);
+    return;
+  }
+  if (featureId) {
+    const post = articles.find(item => item.id === featureId);
+    if (!post) return;
+    try {
+      articleMessage("Updating featured setting…");
+      const { error } = await db.from("posts").update({ featured: !post.featured, updated_at: new Date().toISOString() }).eq("id", featureId);
+      if (error) throw error;
+      await loadArticles();
+      articleMessage(`Article ${!post.featured ? "marked as featured" : "removed from featured"}.`);
+    } catch (error) {
+      articleMessage(`Feature update failed: ${error.message}. Check the existing posts UPDATE policy.`, true);
+    }
+    return;
+  }
+  if (statusId) {
+    const select = document.querySelector(`[data-article-status="${CSS.escape(statusId)}"]`);
+    if (select) await setArticleStatus(statusId, select.value);
+    return;
+  }
+  if (deleteId) {
+    const post = articles.find(item => item.id === deleteId);
+    if (!confirm(`Permanently delete “${post?.title || "this article"}”? This action cannot be undone.`)) return;
+    try {
+      articleMessage("Deleting article…");
+      const { error } = await db.from("posts").delete().eq("id", deleteId);
+      if (error) throw error;
+      await loadArticles();
+      await loadOverview();
+      await loadLogs();
+      articleMessage("Article deleted.");
+    } catch (error) {
+      articleMessage(`Delete failed: ${error.message}. Check the existing posts DELETE policy for Super Admin.`, true);
+      console.error(error);
+    }
+  }
+}
+
+async function createArticleCategory(event) {
+  event.preventDefault();
+  const input = $("p5ArticleCategoryName");
+  const name = input.value.trim();
+  if (!name) return;
+  try {
+    const slugBase = articleSlug(name);
+    const slug = `${slugBase}-${Date.now().toString(36)}`;
+    articleMessage("Creating category…");
+    const { error } = await db.from("categories").insert({ name, slug });
+    if (error) throw error;
+    input.value = "";
+    await loadArticles();
+    articleMessage("Category added.");
+  } catch (error) {
+    articleMessage(`Category creation failed: ${error.message}. Check the existing categories INSERT policy.`, true);
+  }
+}
+
+async function handleArticleCategoryAction(event) {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const renameId = button.dataset.categoryRename;
+  const deleteId = button.dataset.categoryDelete;
+
+  if (renameId) {
+    const category = articleCategories.find(item => item.id === renameId);
+    if (!category) return;
+    const nextName = prompt("Enter the new category name:", category.name);
+    if (nextName === null) return;
+    const name = nextName.trim();
+    if (!name) {
+      articleMessage("Category name cannot be empty.", true);
+      return;
+    }
+    try {
+      const { error } = await db.from("categories").update({ name, slug: articleSlug(name) }).eq("id", renameId);
+      if (error) throw error;
+      await loadArticles();
+      articleMessage("Category renamed.");
+    } catch (error) {
+      articleMessage(`Category rename failed: ${error.message}. The category name/slug may already exist.`, true);
+    }
+    return;
+  }
+
+  if (deleteId) {
+    const category = articleCategories.find(item => item.id === deleteId);
+    if (!confirm(`Delete category “${category?.name || "this category"}”? Articles will remain; their category will be cleared when the database foreign key uses ON DELETE SET NULL.`)) return;
+    try {
+      const { error } = await db.from("categories").delete().eq("id", deleteId);
+      if (error) throw error;
+      await loadArticles();
+      articleMessage("Category deleted.");
+    } catch (error) {
+      articleMessage(`Category delete failed: ${error.message}. Check the existing categories DELETE policy.`, true);
+    }
+  }
 }
 
 /* AUDIT LOGS */

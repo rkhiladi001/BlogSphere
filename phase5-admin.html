@@ -57,6 +57,10 @@ Checking access...
 Overview
 </button>
 
+<button data-section="articles" class="p5-nav">
+Article Management
+</button>
+
 <button data-section="users" class="p5-nav">
 User Management
 </button>
@@ -138,6 +142,69 @@ System Status
 Refresh Overview
 </button>
 
+</section>
+
+<!-- ARTICLE MANAGEMENT -->
+<section id="p5-articles" class="p5-section" hidden>
+  <div class="p5-article-heading">
+    <div>
+      <span class="p5-eyebrow">EDITORIAL CONTROL</span>
+      <h2>Article Management</h2>
+      <p>Review, publish, edit, feature, archive and remove articles across RK BlogSphere.</p>
+    </div>
+    <div class="p5-article-heading-actions">
+      <button id="p5RefreshArticles" class="btn secondary" type="button">↻ Refresh</button>
+      <button id="p5AddArticle" class="btn" type="button">＋ Add Article</button>
+    </div>
+  </div>
+
+  <div id="p5ArticleMessage" class="p5-article-message" role="status" aria-live="polite" hidden></div>
+
+  <div class="p5-article-stats">
+    <div><span>All articles</span><strong id="p5ArticleTotalCount">0</strong></div>
+    <div><span>Published</span><strong id="p5ArticlePublishedCount">0</strong></div>
+    <div><span>Pending review</span><strong id="p5ArticlePendingCount">0</strong></div>
+    <div><span>Drafts</span><strong id="p5ArticleDraftCount">0</strong></div>
+    <div><span>Featured</span><strong id="p5ArticleFeaturedCount">0</strong></div>
+  </div>
+
+  <section id="p5ArticleEditor" class="p5-article-editor" hidden>
+    <div class="p5-article-editor-heading">
+      <div><span class="p5-eyebrow">ARTICLE EDITOR</span><h3 id="p5ArticleEditorTitle">Add article</h3></div>
+      <button id="p5ArticleCancel" class="btn secondary" type="button">Close</button>
+    </div>
+    <form id="p5ArticleForm" class="p5-article-form">
+      <input type="hidden" id="p5ArticleId">
+      <label>Article title<input id="p5ArticleTitle" maxlength="120" required placeholder="Enter article title"></label>
+      <label>Article slug<input id="p5ArticleSlug" maxlength="180" placeholder="Auto-generated when left blank"></label>
+      <label class="p5-article-full">Short description / excerpt<textarea id="p5ArticleExcerpt" maxlength="240" rows="2" placeholder="Short article summary"></textarea></label>
+      <label>Cover image URL<input id="p5ArticleCover" type="url" inputmode="url" placeholder="https://..."></label>
+      <label>Category<select id="p5ArticleCategory"><option value="">Uncategorised</option></select></label>
+      <label>Publication status<select id="p5ArticleStatus"><option value="draft">Draft</option><option value="pending">Pending review</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="archived">Archived</option></select></label>
+      <label class="p5-article-featured"><input id="p5ArticleFeatured" type="checkbox"> Mark as featured article</label>
+      <label class="p5-article-full">Full article content<textarea id="p5ArticleContent" rows="12" required placeholder="Write or paste the article content. Existing formatted HTML content is preserved as text here."></textarea></label>
+      <div class="p5-article-form-actions p5-article-full"><button class="btn" type="submit">Save Article</button><button id="p5ArticleCancelBottom" class="btn secondary" type="button">Cancel</button></div>
+    </form>
+    <p class="p5-article-note">For new articles, the logged-in Super Admin is recorded as the author. Existing article authors are preserved when editing.</p>
+  </section>
+
+  <div class="p5-article-toolbar">
+    <label>Search articles<input id="p5ArticleSearch" type="search" placeholder="Search title, slug or excerpt"></label>
+    <label>Filter by status<select id="p5ArticleStatusFilter"><option value="">All statuses</option><option value="pending">Pending</option><option value="published">Published</option><option value="draft">Draft</option><option value="rejected">Rejected</option><option value="archived">Archived</option></select></label>
+  </div>
+
+  <div class="p5-table-wrap p5-article-table-wrap">
+    <table class="p5-table p5-article-table">
+      <thead><tr><th>Article</th><th>Author</th><th>Category</th><th>Status</th><th>Views</th><th>Featured</th><th>Actions</th></tr></thead>
+      <tbody id="p5ArticleTable"><tr><td colspan="7">Open Article Management and refresh to load articles.</td></tr></tbody>
+    </table>
+  </div>
+
+  <section class="p5-category-manager">
+    <div><span class="p5-eyebrow">CONTENT ORGANISATION</span><h3>Category Management</h3><p>Create, rename or remove article categories.</p></div>
+    <form id="p5ArticleCategoryForm" class="p5-category-add"><input id="p5ArticleCategoryName" maxlength="70" required placeholder="New category name"><button class="btn" type="submit">＋ Add Category</button></form>
+    <div id="p5ArticleCategoryList" class="p5-category-list"><p class="p5-muted">Categories will appear here.</p></div>
+  </section>
 </section>
 
 <!-- USERS -->

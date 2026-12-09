@@ -1,31 +1,49 @@
-RK BlogSphere — Dashboard Standalone Repair
-===========================================
+RK BLOGSPHERE – SUPER ADMIN ARTICLE MANAGEMENT UPDATE
+====================================================
 
-Is update mein sirf Dashboard ki 3 files badli gayi hain:
-1. dashboard.html
-2. dashboard.css
-3. dashboard.js
+IS UPDATE MEIN KYA ADD HUA HAI
+------------------------------
+1. Super Admin panel ke sidebar mein "Article Management" section.
+2. All / Published / Pending / Draft / Featured article counters.
+3. Article search aur status filter.
+4. Article create aur edit: title, slug, excerpt, cover image URL, category,
+   status, featured setting aur full content.
+5. Article status controls: Draft, Pending, Published, Rejected, Archived.
+6. Feature / Unfeature aur permanent Delete controls.
+7. Category Management: Add, Rename aur Delete.
+8. Existing article ka author edit karte waqt same rehta hai. Naya article
+   logged-in Super Admin ke naam se create hota hai.
 
-Kya sudhara gaya:
-- Screenshot mein dikh raha “main website app.js did not initialize” blocker hata diya. Dashboard ab app.js par depend nahi karta.
-- Supabase session aur profile role config.js ke shared Supabase client se read hote hain.
-- Reader, Contributor, Author, Editor, Admin aur Super Admin ke role-based tools render hote hain.
-- Published articles, personal articles, pending moderation, categories aur counts load hote hain.
-- Editor/Admin/Super Admin ke liye category add/delete UI hai.
-- Editor/Admin/Super Admin ke liye pending article Publish/Reject actions hain. Supabase RLS final permission check karti hai.
-- Super Admin ko User Management, Private Vault, Website Settings aur Analytics shortcuts milte hain.
-- Guest Sign In/Sign Up ke baad Dashboard return path set hota hai.
-- Common header, logo, mode button, notifications, ticker, footer aur site settings common-header.js se hi aate hain.
+INSTALL KARNE KA TARIKA
+-----------------------
+1. Apne current website project ka backup bana lein.
+2. Is ZIP ko extract karein.
+3. Extracted files ko apne existing RK BlogSphere website ke root folder mein
+   copy karke same naam wali files replace karein:
+      - phase5-admin.html
+      - phase5-admin.js
+      - phase5-admin.css
+4. In teen files ke alawa kisi aur file ko replace karne ki zaroorat nahi.
+5. GitHub repository mein ye 3 files commit/push karein, ya Netlify par current
+   website project ko updated files ke saath deploy karein.
+6. Website par Super Admin account se login karein.
+7. Super Admin panel kholkar sidebar mein "Article Management" select karein.
+8. Refresh dabayein. Pehle ek existing article ko edit/publish/feature test karein.
+   Uske baad zaroorat ke mutabik naya article ya category create karein.
 
-Install:
-1. GitHub project ka backup lein.
-2. ZIP extract karein.
-3. Sirf dashboard.html, dashboard.css, dashboard.js ko project root mein same names ke saath replace karein.
-4. Commit/push aur Netlify deploy karein.
-5. Mobile browser mein Dashboard hard refresh karein. Zarurat par Incognito mein test karein.
+SUPABASE / SECURITY NOTE
+------------------------
+- Is update mein koi naya database table nahi banaya gaya aur existing records
+  delete/modify karne wala SQL migration nahi hai.
+- Existing posts aur categories tables aur unki current RLS policies use hoti hain.
+- Super Admin page ka login/role check pehle ki tarah server-side Supabase role
+  data se hota hai. Database RLS hi actual read/write permission enforce karti hai.
+- Agar kisi action par RLS / permission error aaye, error message mein diye gaye
+  table operation (SELECT / INSERT / UPDATE / DELETE) ki existing policy check karein.
+- Service-role key ko kabhi browser files mein add na karein.
 
-Important:
-- app.js, common-header.js, config.js, Supabase tables, RLS, Home page aur doosre pages nahi badle gaye.
-- Dashboard direct Supabase queries karta hai; Supabase RLS ko bypass nahi karta.
-- Published status exact 'published' aur review status exact 'pending' maana gaya hai, jaise existing app logic mein use hota hai.
-- Live Netlify/Supabase login test yahan perform nahi hua. Permission/schema issue hone par dashboard exact error dikhayega.
+TESTING
+-------
+JavaScript syntax check, HTML duplicate-ID check aur ZIP integrity check pass kiye
+ja sakte hain. Live Netlify deployment aur aapke Supabase account se actual login /
+RLS action test is package ke andar execute nahi hua hai.
