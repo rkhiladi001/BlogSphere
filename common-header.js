@@ -20,9 +20,10 @@
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
+    ["User Management", "phase5-users.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
@@ -33,17 +34,19 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
+    "phase5-users.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"]
   };
 
-  const DEFAULT_LOGO = "rk-blogsphere-logo.svg";
-  const DEFAULT_FOOTER_LOGO = "rk-blogsphere-logo.svg";
+  const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
+  const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
   const MODE_STORAGE_KEY = "rkb_ui_mode";
+  const DEFAULT_TICKER_ITEMS = [{ text: "Welcome to RK BlogSphere • Read • Learn • Grow", url: "" }];
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
   let headerNotificationRows = [];
@@ -96,10 +99,8 @@
   }
 
   function normalizeRole(role) {
-    const normalized = String(role || "user").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (normalized === "reader" || normalized === "member") return "user";
-    if (normalized === "superadmin") return "super_admin";
-    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, normalized) ? normalized : "user";
+    if (role === "reader") return "user";
+    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, role) ? role : "user";
   }
 
   async function getAuthContext() {
@@ -122,25 +123,10 @@
       console.warn("RK BlogSphere profile lookup:", error);
     }
 
-    let roleValue = profile?.role || null;
-    if (!roleValue && typeof db.rpc === "function") {
-      try {
-        const roleResult = await db.rpc("current_user_role");
-        if (!roleResult.error) {
-          const value = roleResult.data;
-          roleValue = typeof value === "string" ? value : (Array.isArray(value)
-            ? value[0]?.role || value[0]?.current_user_role
-            : value?.role || value?.current_user_role);
-        }
-      } catch (roleError) {
-        console.warn("RK BlogSphere role helper lookup:", roleError);
-      }
-    }
-
     return {
-      role: normalizeRole(roleValue),
+      role: normalizeRole(profile?.role),
       session,
-      profile: profile ? { ...profile, role: normalizeRole(profile.role || roleValue) } : null
+      profile
     };
   }
 
@@ -188,12 +174,17 @@
           <nav id="rkNavigation" class="rk-navigation" aria-label="Page links"></nav>
         </div>
       </header>
-      <div id="rkTickerBar" class="rk-ticker-bar" role="region" aria-label="Website announcements" hidden>
-        <span class="rk-ticker-label">UPDATES</span>
-        <div class="rk-ticker-viewport"><div id="rkTickerTrack" class="rk-ticker-track"></div></div>
-      </div>
+
+      <section id="rkRunningMessageBar" class="rk-running-message-bar" role="region" aria-label="Running website announcements" hidden>
+        <span class="rk-running-message-label"><span aria-hidden="true">📢</span> <span>Updates</span></span>
+        <div class="rk-running-message-viewport">
+          <div id="rkRunningMessageTrack" class="rk-running-message-track"></div>
+        </div>
+      </section>
     `;
     document.body.prepend(mount);
+    // Render a safe default immediately; the saved Super Admin messages replace it once settings load.
+    renderRunningMessageBar(DEFAULT_TICKER_ITEMS);
     if (!document.getElementById("rkIOSOriginStyles")) {
       const themeLink = document.createElement("link");
       themeLink.id = "rkIOSOriginStyles";
@@ -495,12 +486,12 @@
   }
 
   function setupAuthActions() {
-    // Capture shared-header account actions before page-level click handlers.
-    // Sign In / Sign Up use a dedicated page, so they never depend on a modal
-    // being initialized by app.js first.
-    document.addEventListener('click', async event => {
+    // Capture the shared-header action before any other page-level click handler.
+    // When app.js is present, call its public auth API directly; otherwise route
+    // the visitor to Home, where the login modal is available.
+    document.addEventListener("click", async event => {
       const button = event.target instanceof Element
-        ? event.target.closest('#siteHeader [data-action]')
+        ? event.target.closest("#siteHeader [data-action]")
         : null;
       if (!button) return;
 
@@ -510,33 +501,53 @@
       event.preventDefault();
       event.stopImmediatePropagation();
 
+      if (window.BLOGSPHERE) {
+        try {
+          if (action === 'login') {
+            if (typeof window.BLOGSPHERE.openLogin === 'function') {
+              window.BLOGSPHERE.openLogin();
+              return;
+            }
+          } else if (action === 'signup') {
+            if (typeof window.BLOGSPHERE.openSignup === 'function') {
+              window.BLOGSPHERE.openSignup();
+              return;
+            }
+          } else if (action === 'logout') {
+            if (typeof window.BLOGSPHERE.logout === 'function') {
+              await window.BLOGSPHERE.logout();
+              return;
+            }
+          }
+        } catch (error) {
+          console.error('RK BlogSphere authentication action failed:', error);
+          alert('Authentication action failed: ' + (error?.message || 'Please try again.'));
+          return;
+        }
+      }
+
+      // Pages without app.js still support authentication through Home.
       if (action === 'login' || action === 'signup') {
         try {
-          const currentPage = location.pathname.split('/').pop() || 'index.html';
-          const returnPath = `${currentPage}${location.search}${location.hash}`;
-          if (currentPage !== 'index.html' && currentPage !== 'auth.html' && !currentPage.includes('..')) {
-            localStorage.setItem('rkb_after_login', returnPath);
-          } else {
-            localStorage.removeItem('rkb_after_login');
-          }
+          const returnPath = `${location.pathname.split("/").pop() || "index.html"}${location.search}${location.hash}`;
+          if (returnPath && returnPath !== "index.html") localStorage.setItem("rkb_after_login", returnPath);
         } catch (_) {}
-        location.assign(`auth.html?mode=${action === 'signup' ? 'signup' : 'login'}`);
+        location.href = `index.html?auth=${action === 'signup' ? 'signup' : 'login'}`;
         return;
       }
 
-      try {
-        if (window.BLOGSPHERE && typeof window.BLOGSPHERE.logout === 'function') {
-          await window.BLOGSPHERE.logout();
+      if (action === 'logout') {
+        const db = getClient();
+        if (!db) {
+          location.href = 'index.html';
           return;
         }
-        const db = getClient();
-        if (!db) throw new Error('Supabase connection is not ready.');
         const { error } = await db.auth.signOut();
-        if (error) throw error;
-        location.assign('index.html');
-      } catch (error) {
-        console.error('RK BlogSphere logout failed:', error);
-        alert('Logout failed: ' + (error?.message || 'Please try again.'));
+        if (error) {
+          alert('Logout failed: ' + error.message);
+          return;
+        }
+        location.href = 'index.html';
       }
     }, true);
   }
@@ -562,28 +573,21 @@
     heading.textContent = "Useful Website Links";
     section.appendChild(heading);
 
-    const grid = document.createElement("div");
-    grid.className = "rk-public-links-grid";
     links.forEach(item => {
-      if (!item?.title || !item?.url) return;
-      let parsed;
-      try { parsed = new URL(item.url, location.href); } catch { return; }
-      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname === location.hostname) return;
+      if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
+      try {
+        // Do not turn internal site pages into footer navigation buttons.
+        if (new URL(item.url, location.href).hostname === location.hostname) return;
+      } catch { return; }
       const link = document.createElement("a");
-      link.className = "rk-public-link-card";
       link.textContent = item.title;
-      link.href = parsed.href;
+      link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      const arrow = document.createElement("span");
-      arrow.setAttribute("aria-hidden", "true");
-      arrow.textContent = "↗";
-      link.appendChild(arrow);
-      grid.appendChild(link);
+      section.appendChild(link);
     });
-    section.appendChild(grid);
 
-    if (grid.children.length) {
+    if (section.querySelector("a")) {
       const footer = document.getElementById("rkSiteFooter");
       if (footer) {
         section.classList.add("rk-footer-public-links");
@@ -594,58 +598,69 @@
     }
   }
 
-  function normalizeTickerItems(value) {
-    let rows = value;
+  function normalizeRunningMessages(raw) {
+    let rows = raw;
     if (typeof rows === "string") {
-      try { rows = JSON.parse(rows || "[]"); } catch (_) { rows = []; }
+      try { rows = JSON.parse(rows || "[]"); } catch { rows = []; }
     }
     if (!Array.isArray(rows)) return [];
-    return rows.filter(item => item && typeof item.text === "string" && item.text.trim()).slice(0, 30);
+    return rows.map(item => {
+      if (typeof item === "string") return { text: item.trim(), url: "" };
+      if (!item || typeof item.text !== "string") return null;
+      let url = "";
+      if (typeof item.url === "string" && item.url.trim()) {
+        try {
+          const parsed = new URL(item.url.trim(), location.href);
+          if (["http:", "https:"].includes(parsed.protocol)) url = parsed.href;
+        } catch { /* Invalid optional links are displayed as plain text. */ }
+      }
+      return { text: item.text.trim(), url };
+    }).filter(item => item && item.text).slice(0, 30);
   }
 
-  function renderHeaderTicker(value) {
-    const bar = document.getElementById("rkTickerBar");
-    const track = document.getElementById("rkTickerTrack");
+  function renderRunningMessageBar(raw) {
+    const bar = document.getElementById("rkRunningMessageBar");
+    const track = document.getElementById("rkRunningMessageTrack");
     if (!bar || !track) return;
-    const rows = normalizeTickerItems(value);
-    if (!rows.length) {
+
+    const messages = normalizeRunningMessages(raw);
+    track.replaceChildren();
+    if (!messages.length) {
       bar.hidden = true;
-      track.replaceChildren();
       return;
     }
-    const createItem = item => {
-      const wrapper = document.createElement(item.url ? "a" : "span");
-      wrapper.className = "rk-ticker-item";
-      wrapper.textContent = item.text.trim();
-      if (item.url) {
-        try {
-          const url = new URL(item.url, location.href);
-          if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid URL protocol");
-          wrapper.href = url.href;
-          wrapper.target = "_blank";
-          wrapper.rel = "noopener noreferrer";
-          wrapper.setAttribute("aria-label", `${item.text.trim()} (opens in a new tab)`);
-        } catch (_) {
-          wrapper.removeAttribute("href");
-          wrapper.removeAttribute("target");
+
+    const makeGroup = (duplicate = false) => {
+      const group = document.createElement("div");
+      group.className = "rk-running-message-group";
+      if (duplicate) group.setAttribute("aria-hidden", "true");
+      messages.forEach((item, index) => {
+        const node = item.url ? document.createElement("a") : document.createElement("span");
+        node.className = "rk-running-message-item";
+        node.textContent = item.text;
+        if (item.url) {
+          node.href = item.url;
+          if (new URL(item.url).origin !== location.origin) {
+            node.target = "_blank";
+            node.rel = "noopener noreferrer";
+          }
+          if (duplicate) node.tabIndex = -1;
         }
-      }
-      const dot = document.createElement("span");
-      dot.className = "rk-ticker-separator";
-      dot.textContent = "◆";
-      const group = document.createElement("span");
-      group.className = "rk-ticker-entry";
-      group.append(wrapper, dot);
+        group.appendChild(node);
+        const separator = document.createElement("span");
+        separator.className = "rk-running-message-separator";
+        separator.textContent = "✦";
+        separator.setAttribute("aria-hidden", "true");
+        group.appendChild(separator);
+      });
       return group;
     };
-    track.replaceChildren(...rows.map(createItem));
-    // Duplicate the entries for a seamless marquee loop; screen readers only
-    // announce the first copy.
-    const clone = track.cloneNode(true);
-    clone.removeAttribute("id");
-    clone.setAttribute("aria-hidden", "true");
-    clone.querySelectorAll("a").forEach(anchor => anchor.setAttribute("tabindex", "-1"));
-    track.append(...Array.from(clone.children));
+
+    track.appendChild(makeGroup(false));
+    track.appendChild(makeGroup(true));
+    const totalCharacters = messages.reduce((sum, item) => sum + item.text.length, 0);
+    const duration = Math.max(24, Math.min(70, Math.round(totalCharacters * 0.42)));
+    track.style.setProperty("--rk-running-message-duration", `${duration}s`);
     bar.hidden = false;
   }
 
@@ -734,31 +749,17 @@
       if (backgroundColor) document.body.style.backgroundColor = backgroundColor;
       if (textColor) document.body.style.color = textColor;
 
+      // If the setting is absent, keep the default announcement. An explicit empty list hides the bar.
+      renderRunningMessageBar(
+        Object.prototype.hasOwnProperty.call(settings, "header_ticker_items")
+          ? settings.header_ticker_items
+          : DEFAULT_TICKER_ITEMS
+      );
       renderPublicLinks(settings.public_links || []);
-      renderHeaderTicker(settings.header_ticker_items || []);
     } catch (error) {
       console.warn("RK BlogSphere site settings could not be loaded:", error);
     }
   }
-
-  async function refreshHeaderContext() {
-    const next = await getAuthContext();
-    activeHeaderContext = next;
-    renderNavigation(next.role);
-    renderAuth(next);
-    renderFooter(next.role);
-    await applySiteSettings();
-    applyDisplayMode(getInitialDisplayMode());
-    await loadHeaderNotifications(next);
-    return next;
-  }
-
-  // Publish the bridge before asynchronous header initialization completes.
-  // Dashboard and other modules consume this exact shared session object.
-  window.RK_HEADER = {
-    getContext: () => activeHeaderContext,
-    refresh: refreshHeaderContext
-  };
 
   async function initializeHeader() {
     const mount = createHeader();
@@ -806,17 +807,24 @@
     }
 
     const allowedRoles = PAGE_ACCESS[currentPage()];
-    // Let guests reach the Dashboard login prompt. Enforce role access only
-    // after a real session has been identified; Readers have their own panel.
-    if (allowedRoles && context.session && !allowedRoles.includes(context.role)) {
+    if (allowedRoles && !allowedRoles.includes(context.role)) {
       location.replace("index.html");
       return;
     }
 
     window.RK_HEADER = {
       role: context.role,
-      getContext: () => activeHeaderContext,
-      refresh: refreshHeaderContext
+      refresh: async () => {
+        const next = await getAuthContext();
+        activeHeaderContext = next;
+        renderNavigation(next.role);
+        renderAuth(next);
+        renderFooter(next.role);
+        await applySiteSettings();
+        applyDisplayMode(getInitialDisplayMode());
+        await loadHeaderNotifications(next);
+        return next.role;
+      }
     };
 
     return mount;

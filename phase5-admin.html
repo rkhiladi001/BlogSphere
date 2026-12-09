@@ -7,8 +7,8 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css">
-<link rel="stylesheet" href="common-header.css">
+<link rel="stylesheet" href="phase5-admin.css?v=20261209-usermgmt-complete">
+<link rel="stylesheet" href="common-header.css?v=20261209-runningbarfix">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
 
@@ -17,7 +17,7 @@
 <header class="topbar p5-topbar">
 
 <a class="brand p5-brand" href="index.html" aria-label="RK BlogSphere home">
-<img src="rk-blogsphere-logo.svg" alt="RK BlogSphere logo"><span>RK BlogSphere</span>
+<img src="rk-blogspheere-logo.png" alt="RK BlogSphere logo"><span>RK BlogSphere</span>
 </a>
 
 <nav>
@@ -61,7 +61,7 @@ Overview
 Article Management
 </button>
 
-<button data-section="users" class="p5-nav">
+<button data-section="users" class="p5-nav" type="button">
 User Management
 </button>
 
@@ -207,39 +207,61 @@ Refresh Overview
   </section>
 </section>
 
-<!-- USERS -->
-
+<!-- USER MANAGEMENT — Super Admin only -->
 <section id="p5-users" class="p5-section" hidden>
+  <div class="p5-user-heading">
+    <div><span class="p5-eyebrow">ACCOUNT DIRECTORY</span><h2>User Management</h2><p>Invite users, review full account profiles, control roles and manage account security. Suspension blocks new sign-ins; an already-issued access token can remain valid until it expires.</p></div>
+    <div class="p5-user-heading-actions"><button id="p5ExportUsers" class="btn secondary" type="button">Export CSV</button><button id="p5RefreshUsers" class="btn" type="button">↻ Refresh Users</button></div>
+  </div>
 
-<div class="p5-user-heading">
-  <div><span class="p5-eyebrow">ACCOUNT DIRECTORY</span><h2>User Management</h2><p>Search members, review account details and manage their website roles.</p></div>
-  <div class="p5-user-heading-actions"><button id="p5ExportUsers" class="btn secondary" type="button">Export CSV</button><button id="p5RefreshUsers" class="btn" type="button">↻ Refresh Users</button></div>
-</div>
+  <div class="p5-user-stats p5-user-stats-wide">
+    <div><span>Total members</span><strong id="p5UserTotal">0</strong></div>
+    <div><span>Active accounts</span><strong id="p5UserActive">0</strong></div>
+    <div><span>Suspended</span><strong id="p5UserSuspended">0</strong></div>
+    <div><span>Email unverified</span><strong id="p5UserUnverified">0</strong></div>
+    <div><span>Readers</span><strong id="p5UserReaders">0</strong></div>
+    <div><span>Contributors</span><strong id="p5UserContributors">0</strong></div>
+    <div><span>Authors</span><strong id="p5UserAuthors">0</strong></div>
+    <div><span>Editors</span><strong id="p5UserEditors">0</strong></div>
+    <div><span>Admins</span><strong id="p5UserAdmins">0</strong></div>
+  </div>
 
-<div class="p5-user-stats">
-  <div><span>Total members</span><strong id="p5UserTotal">0</strong></div>
-  <div><span>Readers</span><strong id="p5UserReaders">0</strong></div>
-  <div><span>Contributors</span><strong id="p5UserContributors">0</strong></div>
-  <div><span>Authors</span><strong id="p5UserAuthors">0</strong></div>
-  <div><span>Editors</span><strong id="p5UserEditors">0</strong></div>
-  <div><span>Admins</span><strong id="p5UserAdmins">0</strong></div>
-</div>
+  <section class="p5-user-invite-card">
+    <div><span class="p5-eyebrow">ADD A MEMBER</span><h3>Invite User</h3><p>Send a secure invitation email. New invited accounts start with the Reader role.</p></div>
+    <form id="p5InviteUserForm" class="p5-user-invite-form">
+      <label>Full name<input id="p5InviteName" maxlength="80" placeholder="Member name" required></label>
+      <label>Email address<input id="p5InviteEmail" type="email" maxlength="254" placeholder="name@example.com" required></label>
+      <button class="btn" type="submit">Send Invitation</button>
+    </form>
+  </section>
 
-<div class="p5-user-toolbar">
-  <label>Search members<input type="search" id="p5UserSearch" placeholder="Name, email, username or phone"></label>
-  <label>Filter by role<select id="p5UserRoleFilter"><option value="">All roles</option><option value="user">Legacy User</option><option value="reader">Reader</option><option value="contributor">Contributor</option><option value="author">Author</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
-</div>
+  <div class="p5-user-toolbar p5-user-toolbar-complete">
+    <label>Search users<input type="search" id="p5UserSearch" placeholder="Name, email, username, phone or user ID"></label>
+    <label>Role<select id="p5UserRoleFilter"><option value="">All roles</option><option value="reader">Reader</option><option value="contributor">Contributor</option><option value="author">Author</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
+    <label>Account status<select id="p5UserStatusFilter"><option value="">All accounts</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="unverified">Email not verified</option></select></label>
+  </div>
 
-<div class="p5-user-info" id="p5UserInfo" role="status" aria-live="polite">User details are visible only inside this Super Admin panel. Account suspension, Auth email verification and password reset require protected server-side Auth Admin operations and are not exposed as browser-only buttons.</div>
-<div class="p5-user-detail" id="p5UserDetail" hidden></div>
+  <div class="p5-user-bulkbar">
+    <label class="p5-user-select-all"><input type="checkbox" id="p5UsersSelectAll"> Select all visible</label>
+    <span id="p5UsersSelectedCount">0 selected</span>
+    <button id="p5BulkSuspend" class="btn secondary" type="button">Suspend Selected</button>
+    <button id="p5BulkActivate" class="btn secondary" type="button">Activate Selected</button>
+  </div>
 
-<div class="p5-table-wrap p5-user-table-wrap">
-  <table class="p5-table p5-user-table">
-    <thead><tr><th>Member</th><th>Email</th><th>Username</th><th>Phone</th><th>Role</th><th>Joined</th><th>Actions</th></tr></thead>
-    <tbody id="p5UserTable"><tr><td colspan="7">Loading users...</td></tr></tbody>
-  </table>
-</div>
+  <div class="p5-user-info" id="p5UserInfo" role="status" aria-live="polite">Loading user records…</div>
+  <div class="p5-user-detail" id="p5UserDetail" hidden></div>
 
+  <div class="p5-table-wrap p5-user-table-wrap">
+    <table class="p5-table p5-user-table p5-user-table-complete">
+      <thead><tr><th>Select</th><th>Member</th><th>Email</th><th>Phone</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Joined</th><th>Actions</th></tr></thead>
+      <tbody id="p5UserTable"><tr><td colspan="9">Loading users…</td></tr></tbody>
+    </table>
+  </div>
+
+  <section class="p5-user-activity-card">
+    <div class="p5-user-heading"><div><span class="p5-eyebrow">SECURITY HISTORY</span><h3>User Management Activity</h3><p>Role changes, invitations, profile edits, verification and account status actions.</p></div><button id="p5UserActivityRefresh" class="btn secondary" type="button">Refresh Activity</button></div>
+    <div class="p5-table-wrap"><table class="p5-table p5-user-activity-table"><thead><tr><th>Action</th><th>Target user</th><th>Details</th><th>Time</th></tr></thead><tbody id="p5UserActivityTable"><tr><td colspan="4">No activity loaded yet.</td></tr></tbody></table></div>
+  </section>
 </section>
 
 <!-- ROLES -->
@@ -301,11 +323,7 @@ does not enforce permissions.
 Promote or demote users using the User Management section.
 </p>
 
-<button
-class="btn secondary"
-id="p5OpenUsers">
-Open User Management
-</button>
+<a class="btn secondary" id="p5OpenUsers" href="phase5-users.html">Open User Management</a>
 
 <div id="p5AdminList"></div>
 
@@ -516,8 +534,8 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js"></script>
+<script src="phase5-admin.js?v=20261209-usermgmt-rebuild1"></script>
 
-<script src="common-header.js"></script>
+<script src="common-header.js?v=20261209-runningbarfix"></script>
 </body>
 </html>
