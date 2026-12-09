@@ -17,8 +17,7 @@
     userPosts: [],
     allUsers: [],
     moderationPosts: [],
-    initialized: false,
-    authVersion: 0
+    initialized: false
   };
 
   // SECURITY: Escape HTML output
@@ -33,36 +32,24 @@
   }
 
   // USER PERMISSIONS
-  // Normalize role labels returned from older profile rows (e.g. "Super Admin").
-  function normalizeRole(value) {
-    const role = String(value || 'user').trim().toLowerCase().replace(/[\s-]+/g, '_');
-    if (role === 'reader' || role === 'member') return 'user';
-    if (role === 'superadmin') return 'super_admin';
-    return ['user','contributor','author','editor','admin','super_admin'].includes(role) ? role : 'user';
-  }
-
-  function currentRole() {
-    return normalizeRole(state.profile?.role || 'user');
-  }
-
   function isLoggedIn() {
     return !!state.session?.user;
   }
 
   function isSuperAdmin() {
-    return currentRole() === 'super_admin';
+    return state.profile?.role === 'super_admin';
   }
 
   function isAdmin() {
-    return ['admin', 'super_admin'].includes(currentRole());
+    return ['admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function isReader() {
-    return isLoggedIn() && currentRole() === 'user';
+    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
   }
 
   function isEditor() {
-    return ['editor', 'admin', 'super_admin'].includes(currentRole());
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function canModeratePosts() {
@@ -70,11 +57,12 @@
   }
 
   function canManageCategories() {
-    return ['editor', 'admin', 'super_admin'].includes(currentRole());
+    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
   }
 
   function isWriter() {
-    return ['contributor', 'author', 'editor', 'admin', 'super_admin'].includes(currentRole());
+    return ['contributor', 'author', 'editor', 'admin', 'super_admin']
+      .includes(state.profile?.role);
   }
 
   // MESSAGES
@@ -230,20 +218,136 @@
       : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
-  // AUTH PAGE
-  // Keep authentication independent from the Home page modal lifecycle.
-  // This also lets users open Sign In even while the Supabase client is starting.
+  // AUTH MODAL
   function openAuthModal(mode = 'login') {
-    const authMode = mode === 'signup' ? 'signup' : 'login';
-    try {
-      const returnPath = `${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`;
-      if (returnPath && returnPath !== 'index.html' && returnPath !== 'auth.html') {
-        localStorage.setItem('rkb_after_login', returnPath);
-      } else {
-        localStorage.removeItem('rkb_after_login');
+    // Always open the sign-in UI first. A temporary Supabase/config loading
+    // problem must not make the Login button appear broken.
+    if (!state.db) initializeSupabase();
+
+    const signup = mode === 'signup';
+    const existingAuth = $('modalContent')?.querySelector('.auth-modal');
+    if (existingAuth?.dataset.mode === mode && !$('modal')?.hidden) return;
+
+    showModal(`
+      <div class="auth-modal auth-modal-unique" data-mode="${signup ? 'signup' : 'login'}">
+        <aside class="auth-showcase" aria-label="RK BlogSphere community">
+          <div class="auth-showcase-brand"><span class="auth-brand-monogram">RK</span><span>RK <b>BlogSphere</b><small>READ · LEARN · GROW</small></span></div>
+          <div class="auth-showcase-copy">
+            <span class="auth-showcase-kicker">YOUR NEXT CHAPTER STARTS HERE</span>
+            <h3>Every great idea deserves a place to <em>grow.</em></h3>
+            <p>Join readers and creators who turn curiosity into knowledge and knowledge into action.</p>
+          </div>
+          <div class="auth-showcase-points"><span>✦ Discover new perspectives</span><span>✦ Save stories that inspire</span><span>✦ Share what you know</span></div>
+          <div class="auth-showcase-footer">A community built around ideas.</div>
+          <span class="auth-showcase-orb auth-orb-one"></span><span class="auth-showcase-orb auth-orb-two"></span>
+        </aside>
+        <section class="auth-content-panel">
+          <div class="auth-overline"><span></span>${signup ? 'CREATE YOUR ACCOUNT' : 'MEMBER ACCESS'}</div>
+          <h2>${signup ? 'Join the conversation.' : 'Welcome back.'}</h2>
+          <p class="auth-subtitle">${signup ? 'Create your free account and become part of the BlogSphere community.' : 'Sign in to continue reading, saving and sharing ideas.'}</p>
+          <form id="authForm" class="auth-form-unique">
+            ${signup ? `
+              <label for="authName">Full Name</label>
+              <input type="text" id="authName" placeholder="Enter your full name" autocomplete="name" required minlength="2">
+            ` : ''}
+            <label for="authEmail">Email Address</label>
+            <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" required>
+            <label for="authPassword">Password</label>
+            <input type="password" id="authPassword" placeholder="Enter your password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="6">
+            <p id="authMessage" class="auth-form-message" aria-live="polite"></p>
+            <button type="submit" id="authSubmit" class="auth-submit-unique">${signup ? 'Create my account' : 'Sign in to BlogSphere'} <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="auth-switch-unique"><span>${signup ? 'Already part of the community?' : 'New to RK BlogSphere?'}</span><button type="button" data-action="${signup ? 'login' : 'signup'}">${signup ? 'Sign In' : 'Create an account'}</button></div>
+          <p class="auth-privacy-note"><span aria-hidden="true">▣</span> Your account details are protected by secure sign-in.</p>
+        </section>
+      </div>
+    `);
+
+    $('modal')?.classList.add('rk-auth-open');
+
+    $('authForm')?.addEventListener('submit', async event => {
+      event.preventDefault();
+
+      const button = $('authSubmit');
+      const email = $('authEmail')?.value.trim();
+      const password = $('authPassword')?.value;
+      const fullName = $('authName')?.value.trim();
+
+      if (signup && !fullName) {
+        message('authMessage', 'Please enter your full name.', true);
+        return;
       }
-    } catch (_) {}
-    location.assign(`auth.html?mode=${authMode}`);
+
+      if (button) {
+        button.disabled = true;
+        button.textContent = 'Please wait...';
+      }
+
+      try {
+        // Initialize/check Supabase only when the visitor submits the form.
+        if (!state.db && !initializeSupabase()) {
+          throw new Error('Login form is open, but Supabase is not configured. Check config.js and the Supabase JS script.');
+        }
+
+        let result;
+
+        if (signup) {
+          result = await state.db.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                full_name: fullName
+              }
+            }
+          });
+        } else {
+          result = await state.db.auth.signInWithPassword({
+            email,
+            password
+          });
+        }
+
+        if (result.error) throw result.error;
+
+        if (signup && !result.data.session) {
+          closeModal();
+          alert('Account created. Please verify your email, then sign in.');
+          return;
+        }
+
+        if (!result.data.session?.user) {
+          throw new Error('Sign-in completed without an active session. Please verify your email and try again.');
+        }
+
+        // Load the signed-in profile and refresh the shared header before closing the form.
+        await handleAuthState(result.data.session);
+        closeModal();
+
+        if (result.data.session?.user) {
+          let returnPath = '';
+          try {
+            returnPath = localStorage.getItem('rkb_after_login') || '';
+            localStorage.removeItem('rkb_after_login');
+          } catch (_) {}
+          if (/^[a-z0-9_/-]+\.html(?:[?#].*)?$/i.test(returnPath) &&
+              !returnPath.startsWith('/') && !returnPath.includes('..')) {
+            location.assign(returnPath);
+            return;
+          }
+        }
+
+      } catch (error) {
+        message('authMessage', error.message, true);
+
+      } finally {
+        const submitButton = $('authSubmit');
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = signup ? 'Create Account' : 'Sign In';
+        }
+      }
+    });
   }
 
   // LOGOUT
@@ -267,60 +371,28 @@
     location.reload();
   }
 
-  // Read the user's role from the existing SECURITY DEFINER helper when a
-  // profile row is temporarily unavailable through normal profile SELECT RLS.
-  async function readCurrentUserRole() {
-    if (!state.db?.rpc) return null;
-    try {
-      const { data, error } = await state.db.rpc('current_user_role');
-      if (error) throw error;
-      if (typeof data === 'string') return data;
-      if (Array.isArray(data)) return data[0]?.role || data[0]?.current_user_role || null;
-      return data?.role || data?.current_user_role || null;
-    } catch (error) {
-      console.warn('Role helper fallback was unavailable:', error);
-      return null;
-    }
-  }
-
   // LOAD USER PROFILE
-  // A missing/temporarily unreadable profile must not erase a valid Supabase session.
-  // In that case the existing current_user_role() helper is tried before safe Reader fallback.
   async function loadProfile() {
-    const user = state.session?.user;
-    if (!user || !state.db) return;
+    if (!state.session?.user || !state.db) return;
 
     try {
       const { data, error } = await state.db
         .from('profiles')
         .select('*')
-        .eq('id', user.id)
+        .eq('id', state.session.user.id)
         .maybeSingle();
 
       if (error) throw error;
 
-      const helperRole = data?.role ? null : await readCurrentUserRole();
-      const nextProfile = data ? { ...data, role: normalizeRole(data.role || helperRole) } : {
-        id: user.id,
-        email: user.email || '',
-        full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
-        username: user.user_metadata?.username || '',
-        role: normalizeRole(helperRole || 'user')
-      };
-      if (state.session?.user?.id !== user.id) return;
-      state.profile = nextProfile;
-      if (!data && !helperRole) console.warn('User profile row and role helper were unavailable; displaying the safe Reader dashboard.');
+      state.profile = data || null;
+
+      if (!state.profile) {
+        console.warn('User profile not found.');
+      }
+
     } catch (error) {
       console.error('Profile loading error:', error);
-      const helperRole = await readCurrentUserRole();
-      if (state.session?.user?.id !== user.id) return;
-      state.profile = {
-        id: user.id,
-        email: user.email || '',
-        full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
-        username: user.user_metadata?.username || '',
-        role: normalizeRole(helperRole || 'user')
-      };
+      state.profile = null;
     }
 
     renderAuth();
@@ -582,15 +654,10 @@
     }
 
     const logo = $('siteLogo');
-    const configuredLogo = settings.site_logo_url || settings.logo_url;
 
-    if (logo && configuredLogo) {
-      logo.src = configuredLogo;
+    if (logo && settings.logo_url) {
+      logo.src = settings.logo_url;
       logo.hidden = false;
-      logo.onerror = () => {
-        logo.onerror = null;
-        logo.src = 'rk-blogsphere-logo.svg';
-      };
     }
   }
 
@@ -649,86 +716,62 @@
 
   // LOAD POSTS
   async function loadPosts() {
+    if (!state.db) return;
+
     const host = $('posts');
     if (!host) return;
 
-    if (!state.db && !initializeSupabase()) {
-      const cfgError = 'Supabase connection is unavailable. Check config.js and the Supabase JavaScript CDN script.';
-      host.innerHTML = `<div class="home-feed-error" role="alert"><strong>Articles could not be connected.</strong><p>${esc(cfgError)}</p><p>After restoring the connection, press Refresh.</p></div>`;
-      setStatus('Database connection unavailable.');
-      return;
-    }
+    setStatus('Loading articles...');
 
-    setStatus('Loading published articles…');
-    host.innerHTML = '<div class="home-article-loading" role="status">Loading published articles…</div>';
+    try {
+      let query = state.db
+        .from('posts')
+        .select('*')
+        // Keep the public Home feed limited to approved/published content.
+        // eq() works with both TEXT and PostgreSQL ENUM status columns.
+        .eq('status', 'published');
 
-    const sort = $('articleSort')?.value || 'newest';
-    const search = $('searchInput')?.value?.trim() || '';
-    const category = $('categoryFilter')?.value || '';
-
-    const makeFeedQuery = statusValue => {
-      let query = state.db.from('posts').select('*').eq('status', statusValue);
-      if (search) query = query.ilike('title', `%${search}%`);
-      if (category) query = query.eq('category_id', category);
+      const sort = $('articleSort')?.value || 'newest';
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
       else if (sort === 'title') query = query.order('title', { ascending: true });
       else query = query.order('created_at', { ascending: false });
-      return query.limit(60);
-    };
 
-    try {
-      // Exact equality is compatible with TEXT and PostgreSQL ENUM status columns.
-      // Only published variants are requested; draft/pending rows are never fetched.
-      const statusValues = ['published', 'Published', 'PUBLISHED'];
-      let rows = [];
-      let succeeded = false;
-      const errors = [];
-      for (const statusValue of statusValues) {
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        let timeoutId = null;
-        try {
-          let query = makeFeedQuery(statusValue);
-          if (controller && typeof query.abortSignal === 'function') query = query.abortSignal(controller.signal);
-          const timeout = new Promise((_, reject) => {
-            timeoutId = setTimeout(() => {
-              try { controller?.abort(); } catch (_) {}
-              reject(new Error('Article request timed out after 12 seconds. Check your internet connection and Supabase project status.'));
-            }, 12000);
-          });
-          const result = await Promise.race([query, timeout]);
-          if (result.error) {
-            errors.push(result.error);
-            continue;
-          }
-          succeeded = true;
-          if (Array.isArray(result.data) && result.data.length) {
-            rows = result.data;
-            break;
-          }
-        } catch (queryError) {
-          errors.push(queryError);
-          // Do not retry different ENUM spellings after a network timeout.
-          if (/timed out|abort/i.test(String(queryError?.message || ''))) break;
-        } finally {
-          if (timeoutId) clearTimeout(timeoutId);
-        }
+      const search = $('searchInput')?.value.trim();
+      const category = $('categoryFilter')?.value;
+
+      if (search) {
+        query = query.ilike('title', `%${search}%`);
       }
-      if (!succeeded) throw errors[0] || new Error('The posts query did not complete.');
 
-      state.posts = rows;
+      if (category) {
+        query = query.eq('category_id', category);
+      }
+
+      const { data, error } = await query;
+
+      if (error) throw error;
+
+      state.posts = data || [];
+
       renderPosts();
-      if (rows.length) {
-        setStatus(`${rows.length} published article${rows.length === 1 ? '' : 's'} loaded.`);
-      } else {
-        setStatus('No published articles are visible yet. Check post status and public read access.');
-      }
+
+      setStatus(
+        state.posts.length
+          ? `${state.posts.length} articles found.`
+          : 'No articles found.'
+      );
+
     } catch (error) {
-      console.error('Home articles query failed:', error);
-      const detail = [error?.message, error?.details, error?.hint, error?.code]
-        .filter(Boolean).map(String).join(' — ');
-      host.innerHTML = `<div class="home-feed-error" role="alert"><strong>Unable to load articles</strong><p>Supabase could not read published rows from <code>posts</code>.</p><small>${esc(detail || 'Unknown database error')}</small><p>Check that the <code>posts</code> table has a <code>status</code> column, that an article is published, and that the public SELECT policy permits published posts only.</p><button type="button" class="home-feed-retry" id="homeFeedRetry">Try again</button></div>`;
-      $('homeFeedRetry')?.addEventListener('click', loadPosts);
-      setStatus('Article loading failed. See the error shown below.');
+      console.error('Posts loading errors:', error);
+
+      host.innerHTML = `
+        <div class="empty">
+          <h3>Unable to load articles</h3>
+          <p>${esc(error.message)}</p>
+        </div>
+      `;
+
+      setStatus('Unable to load articles.');
     }
   }
 
@@ -740,9 +783,8 @@
     if (!state.posts.length) {
       host.innerHTML = `
         <div class="home-article-empty">
-          <strong>No Published Articles Found</strong>
-          <p>Home shows only articles with status set to <b>published</b>.</p>
-          <p>Check that an article is published and that the Supabase <b>posts</b> SELECT policy allows public reading.</p>
+          <strong>No Articles Yet</strong>
+          <p>New published articles will appear here.</p>
         </div>
       `;
       return;
@@ -767,7 +809,7 @@
             <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
             <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
             <div class="home-article-meta">
-              <span class="home-article-brand"><img src="rk-blogsphere-logo.svg" alt="" loading="lazy"> RK BlogSphere</span>
+              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
               <span>${esc(post.author_name || 'Author')}</span>
               <span>${formatDate(post.created_at)}</span>
             </div>
@@ -1403,151 +1445,32 @@
       </div>
     `).join('');
       }
-    // LOAD ALL USERS - SUPER ADMIN ONLY
+    // USER MANAGEMENT — route all privileged directory actions to the protected Phase 5 workspace.
+  // The older Dashboard-only direct role editor is intentionally retired so it cannot bypass
+  // the server-side User Management checks (including the last-Super-Admin safeguards).
   async function loadAllUsers() {
-    if (!isSuperAdmin() || !state.db) return;
-
+    if (!isSuperAdmin()) return;
     const host = $('allUsers');
     if (!host) return;
-
-    host.innerHTML = '<p>Loading users...</p>';
-
-    try {
-      const { data, error } = await state.db
-        .from('profiles')
-        .select(`
-          id,
-          full_name,
-          username,
-          phone,
-          bio,
-          avatar_url,
-          role,
-          created_at
-        `)
-        .order('created_at', { ascending: false });
-
-      if (error) throw error;
-
-      state.allUsers = data || [];
-
-      renderAllUsers();
-
-    } catch (error) {
-      console.error('User loading error:', error);
-
-      host.innerHTML = `
-        <p>Unable to load users: ${esc(error.message)}</p>
-      `;
-    }
-  }
-
-  // RENDER ALL USERS
-  function renderAllUsers() {
-    const host = $('allUsers');
-    if (!host || !isSuperAdmin()) return;
-
-    if (!state.allUsers.length) {
-      host.innerHTML = '<p>No users found.</p>';
-      return;
-    }
-
-    host.innerHTML = state.allUsers.map(user => `
+    host.innerHTML = `
       <div class="admin-user-card">
-
-        <div class="admin-user-info">
-
-          <img
-            src="${esc(user.avatar_url || 'https://ui-avatars.com/api/?name=User')}"
-            alt="User"
-            width="55"
-            height="55"
-            style="border-radius:50%;object-fit:cover"
-          >
-
-          <h3>${esc(user.full_name || 'Unnamed User')}</h3>
-
-          <p>Username: ${esc(user.username || 'Not generated')}</p>
-
-          <p>Mobile: ${esc(user.phone || 'Not provided')}</p>
-
-          <p>Bio: ${esc(user.bio || 'No bio')}</p>
-
-          <p>Joined: ${formatDate(user.created_at)}</p>
-
-        </div>
-
-        <label>User Role</label>
-
-        <select id="role-${esc(user.id)}">
-          <option value="user" ${['user','reader'].includes(user.role) ? 'selected' : ''}>
-            Reader
-          </option>
-
-          <option value="contributor" ${user.role === 'contributor' ? 'selected' : ''}>
-            Contributor
-          </option>
-
-          <option value="author" ${user.role === 'author' ? 'selected' : ''}>
-            Author
-          </option>
-
-          <option value="editor" ${user.role === 'editor' ? 'selected' : ''}>
-            Editor
-          </option>
-
-          <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>
-            Admin
-          </option>
-        </select>
-
-        <button
-          type="button"
-          data-save-role="${esc(user.id)}">
-          Update Role
-        </button>
-
+        <h3>Secure User Management</h3>
+        <p>Member details, role changes, invitations and account security are now handled in the protected Super Admin workspace.</p>
+        <a class="btn" href="phase5-users.html">Open User Management</a>
       </div>
-    `).join('');
+    `;
   }
 
-  // UPDATE USER ROLE
-  async function updateUserRole(userId) {
+  function renderAllUsers() {
+    return loadAllUsers();
+  }
+
+  async function updateUserRole() {
     if (!isSuperAdmin()) {
-      alert('Only Super Admin can update user roles.');
+      alert('Only Super Admin can manage user roles.');
       return;
     }
-
-    if (String(userId) === String(state.session.user.id)) {
-      alert('You cannot change your own role here.');
-      return;
-    }
-
-    const select = $(`role-${userId}`);
-    if (!select) return;
-
-    const newRole = select.value;
-
-    if (!['user', 'reader', 'contributor', 'author', 'editor', 'admin'].includes(newRole)) {
-      alert('Invalid role.');
-      return;
-    }
-
-    try {
-      const { error } = await state.db
-        .from('profiles')
-        .update({ role: newRole })
-        .eq('id', userId);
-
-      if (error) throw error;
-
-      alert('User role updated.');
-
-      await loadAllUsers();
-
-    } catch (error) {
-      alert('Role update failed: ' + error.message);
-    }
+    window.location.href = 'phase5-users.html';
   }
 
   // ROLE-BASED DASHBOARD: each role gets its own useful workspace and shortcuts.
@@ -1596,7 +1519,6 @@
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
-        { title: 'Private Vault', text: 'Open your encrypted website credentials and source-code archive vault.', href: 'phase5-admin.html#p5-vault', icon: '🔐' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
@@ -1612,9 +1534,8 @@
     if (!host) return;
     if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
 
-    // Use the same normalized role used by permission checks. This prevents
-    // labels such as "Super Admin" or "super-admin" falling back to Reader.
-    const role = currentRole();
+    const rawRole = state.profile?.role || 'user';
+    const role = rawRole === 'reader' ? 'user' : rawRole;
     const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
     const myPosts = state.userPosts || [];
     const counts = {
@@ -1701,8 +1622,6 @@
     const dashboardWelcome = $('dashboardWelcome');
 
     if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
-    const rolePanel = $('rolePanel');
-    if (rolePanel && !isLoggedIn()) { rolePanel.hidden = true; rolePanel.innerHTML = ''; }
     if (adminArea) adminArea.hidden = !canManageCategories();
     if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
     if (writerArea) writerArea.hidden = !isWriter();
@@ -1737,7 +1656,7 @@
       const target = event.target.closest('button, [data-action]');
       if (!target) return;
 
-      if (target.closest('[data-dashboard-login]') || (target.closest('#dashboardWelcome') && target.dataset.action === 'login')) {
+      if (target.closest('#dashboardWelcome')) {
         openAuthModal('login');
         return;
       }
@@ -1872,8 +1791,7 @@
 
   // AUTH STATE
   async function handleAuthState(session) {
-    const version = ++state.authVersion;
-    state.session = session || null;
+    state.session = session;
 
     if (session?.user) {
       await loadProfile();
@@ -1883,17 +1801,19 @@
       state.allUsers = [];
     }
 
-    // Ignore an older profile request if a newer auth event arrived meanwhile.
-    if (version !== state.authVersion) return;
-
     renderAuth();
     setupPageAccess();
 
+    // Keep the shared two-row header in sync with the current user's role/profile.
     if (window.RK_HEADER?.refresh) {
-      try { await window.RK_HEADER.refresh(); }
-      catch (headerError) { console.warn('RK BlogSphere header refresh failed:', headerError); }
+      try {
+        await window.RK_HEADER.refresh();
+      } catch (headerError) {
+        console.warn('RK BlogSphere header refresh failed:', headerError);
+      }
     }
 
+    // Return users to Gallery after signing in from its download control.
     if (session?.user) {
       try {
         const destination = localStorage.getItem('rkb_after_login');
@@ -1908,26 +1828,6 @@
         console.warn('Post-login redirect could not be completed:', redirectError);
       }
     }
-  }
-
-  // Read the current session with a short retry. This handles the first page
-  // load immediately after the dedicated auth page redirects back to Dashboard.
-  async function readCurrentSession() {
-    if (!state.db) return null;
-    let lastError = null;
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      try {
-        const { data, error } = await state.db.auth.getSession();
-        if (error) throw error;
-        if (data?.session?.user) return data.session;
-      } catch (error) {
-        lastError = error;
-        console.warn(`Session read attempt ${attempt + 1} failed:`, error);
-      }
-      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250));
-    }
-    if (lastError) throw lastError;
-    return null;
   }
 
   // INITIALIZE APPLICATION
@@ -1952,8 +1852,19 @@
     }
 
     try {
-      // Subscribe first so SIGNED_IN/TOKEN_REFRESHED events cannot be missed
-      // while the Dashboard is fetching its initial session.
+      const { data, error } = await state.db.auth.getSession();
+
+      if (error) throw error;
+
+      await handleAuthState(data.session);
+
+      // Support Sign In / Sign Up buttons clicked from pages without app.js.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
+
       state.db.auth.onAuthStateChange((_event, session) => {
         setTimeout(() => {
           handleAuthState(session).catch(error => {
@@ -1961,16 +1872,6 @@
           });
         }, 0);
       });
-
-      const session = await readCurrentSession();
-      await handleAuthState(session);
-
-      // Support legacy auth links and keep the requested destination intact.
-      const requestedAuth = new URLSearchParams(location.search).get('auth');
-      if (!session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
-        openAuthModal(requestedAuth);
-        history.replaceState({}, '', location.pathname);
-      }
 
       await Promise.all([
         loadSettings(),
@@ -1986,7 +1887,8 @@
         year.textContent = new Date().getFullYear();
       }
 
-      // Keep the published-article result/error message visible after initialization.
+      setStatus('');
+
       console.log('RK BlogSphere initialized successfully.');
 
     } catch (error) {
@@ -2000,42 +1902,6 @@
   window.BLOGSPHERE = {
     openLogin: () => openAuthModal('login'),
     openSignup: () => openAuthModal('signup'),
-    refreshSession: async () => {
-      if (!state.db && !initializeSupabase()) return false;
-      const session = await readCurrentSession();
-      await handleAuthState(session);
-      return Boolean(session?.user);
-    },
-    // The shared header is the first component to confirm an existing session.
-    // Accept that exact session instead of making Dashboard guess with a second client.
-    applySharedSession: async (contextOrSession) => {
-      if (!state.db) initializeSupabase();
-      const context = contextOrSession && Object.prototype.hasOwnProperty.call(contextOrSession, 'session')
-        ? contextOrSession
-        : { session: contextOrSession || null, profile: null, role: null };
-      const session = context.session || null;
-      ++state.authVersion; // invalidate a slower/older profile request
-      state.session = session;
-      if (session?.user) {
-        const profile = context.profile || {};
-        const role = normalizeRole(profile.role || context.role || 'user');
-        state.profile = {
-          ...profile,
-          id: profile.id || session.user.id,
-          email: profile.email || session.user.email || '',
-          full_name: profile.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
-          username: profile.username || session.user.user_metadata?.username || '',
-          role
-        };
-      } else {
-        state.profile = null;
-        state.userPosts = [];
-        state.allUsers = [];
-      }
-      renderAuth();
-      setupPageAccess();
-      return Boolean(session?.user);
-    },
     openProfile,
     logout,
     closeModal,
