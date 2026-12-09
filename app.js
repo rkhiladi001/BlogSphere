@@ -218,135 +218,20 @@
       : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
-  // AUTH MODAL
+  // AUTH PAGE
+  // Keep authentication independent from the Home page modal lifecycle.
+  // This also lets users open Sign In even while the Supabase client is starting.
   function openAuthModal(mode = 'login') {
-    // The Dashboard button can be clicked before init() finishes; initialize here too.
-    if (!state.db) initializeSupabase();
-
-    if (!state.db) {
-      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
-      return;
-    }
-
-    const signup = mode === 'signup';
-    const existingAuth = $('modalContent')?.querySelector('.auth-modal');
-    if (existingAuth?.dataset.mode === mode && !$('modal')?.hidden) return;
-
-    showModal(`
-      <div class="auth-modal auth-modal-unique" data-mode="${signup ? 'signup' : 'login'}">
-        <aside class="auth-showcase" aria-label="RK BlogSphere community">
-          <div class="auth-showcase-brand"><span class="auth-brand-monogram">RK</span><span>RK <b>BlogSphere</b><small>READ · LEARN · GROW</small></span></div>
-          <div class="auth-showcase-copy">
-            <span class="auth-showcase-kicker">YOUR NEXT CHAPTER STARTS HERE</span>
-            <h3>Every great idea deserves a place to <em>grow.</em></h3>
-            <p>Join readers and creators who turn curiosity into knowledge and knowledge into action.</p>
-          </div>
-          <div class="auth-showcase-points"><span>✦ Discover new perspectives</span><span>✦ Save stories that inspire</span><span>✦ Share what you know</span></div>
-          <div class="auth-showcase-footer">A community built around ideas.</div>
-          <span class="auth-showcase-orb auth-orb-one"></span><span class="auth-showcase-orb auth-orb-two"></span>
-        </aside>
-        <section class="auth-content-panel">
-          <div class="auth-overline"><span></span>${signup ? 'CREATE YOUR ACCOUNT' : 'MEMBER ACCESS'}</div>
-          <h2>${signup ? 'Join the conversation.' : 'Welcome back.'}</h2>
-          <p class="auth-subtitle">${signup ? 'Create your free account and become part of the BlogSphere community.' : 'Sign in to continue reading, saving and sharing ideas.'}</p>
-          <form id="authForm" class="auth-form-unique">
-            ${signup ? `
-              <label for="authName">Full Name</label>
-              <input type="text" id="authName" placeholder="Enter your full name" autocomplete="name" required minlength="2">
-            ` : ''}
-            <label for="authEmail">Email Address</label>
-            <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" required>
-            <label for="authPassword">Password</label>
-            <input type="password" id="authPassword" placeholder="Enter your password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="6">
-            <p id="authMessage" class="auth-form-message" aria-live="polite"></p>
-            <button type="submit" id="authSubmit" class="auth-submit-unique">${signup ? 'Create my account' : 'Sign in to BlogSphere'} <span aria-hidden="true">→</span></button>
-          </form>
-          <div class="auth-switch-unique"><span>${signup ? 'Already part of the community?' : 'New to RK BlogSphere?'}</span><button type="button" data-action="${signup ? 'login' : 'signup'}">${signup ? 'Sign In' : 'Create an account'}</button></div>
-          <p class="auth-privacy-note"><span aria-hidden="true">▣</span> Your account details are protected by secure sign-in.</p>
-        </section>
-      </div>
-    `);
-
-    $('modal')?.classList.add('rk-auth-open');
-
-    $('authForm')?.addEventListener('submit', async event => {
-      event.preventDefault();
-
-      const button = $('authSubmit');
-      const email = $('authEmail')?.value.trim();
-      const password = $('authPassword')?.value;
-      const fullName = $('authName')?.value.trim();
-
-      if (signup && !fullName) {
-        message('authMessage', 'Please enter your full name.', true);
-        return;
+    const authMode = mode === 'signup' ? 'signup' : 'login';
+    try {
+      const returnPath = `${location.pathname.split('/').pop() || 'index.html'}${location.search}${location.hash}`;
+      if (returnPath && returnPath !== 'index.html' && returnPath !== 'auth.html') {
+        localStorage.setItem('rkb_after_login', returnPath);
+      } else {
+        localStorage.removeItem('rkb_after_login');
       }
-
-      if (button) {
-        button.disabled = true;
-        button.textContent = 'Please wait...';
-      }
-
-      try {
-        let result;
-
-        if (signup) {
-          result = await state.db.auth.signUp({
-            email,
-            password,
-            options: {
-              data: {
-                full_name: fullName
-              }
-            }
-          });
-        } else {
-          result = await state.db.auth.signInWithPassword({
-            email,
-            password
-          });
-        }
-
-        if (result.error) throw result.error;
-
-        if (signup && !result.data.session) {
-          closeModal();
-          alert('Account created. Please verify your email, then sign in.');
-          return;
-        }
-
-        if (!result.data.session?.user) {
-          throw new Error('Sign-in completed without an active session. Please verify your email and try again.');
-        }
-
-        // Load the signed-in profile and refresh the shared header before closing the form.
-        await handleAuthState(result.data.session);
-        closeModal();
-
-        if (result.data.session?.user) {
-          let returnPath = '';
-          try {
-            returnPath = localStorage.getItem('rkb_after_login') || '';
-            localStorage.removeItem('rkb_after_login');
-          } catch (_) {}
-          if (/^[a-z0-9_/-]+\.html(?:[?#].*)?$/i.test(returnPath) &&
-              !returnPath.startsWith('/') && !returnPath.includes('..')) {
-            location.assign(returnPath);
-            return;
-          }
-        }
-
-      } catch (error) {
-        message('authMessage', error.message, true);
-
-      } finally {
-        const submitButton = $('authSubmit');
-        if (submitButton) {
-          submitButton.disabled = false;
-          submitButton.textContent = signup ? 'Create Account' : 'Sign In';
-        }
-      }
-    });
+    } catch (_) {}
+    location.assign(`auth.html?mode=${authMode}`);
   }
 
   // LOGOUT
@@ -715,62 +600,87 @@
 
   // LOAD POSTS
   async function loadPosts() {
-    if (!state.db) return;
-
     const host = $('posts');
     if (!host) return;
 
-    setStatus('Loading articles...');
+    // Retry client initialization instead of silently leaving the Home feed blank.
+    if (!state.db && !initializeSupabase()) {
+      const cfgError = 'Supabase is not connected. Check config.js and confirm that the Supabase JavaScript library loaded.';
+      host.innerHTML = `
+        <div class="home-feed-error" role="status">
+          <strong>Articles could not be connected.</strong>
+          <p>${esc(cfgError)}</p>
+          <p>Check your connection, then use the Refresh button above.</p>
+        </div>`;
+      setStatus('Database connection unavailable.');
+      return;
+    }
 
-    try {
+    setStatus('Loading published articles...');
+    host.innerHTML = '<div class="home-article-loading" role="status">Loading published articles…</div>';
+
+    const sort = $('articleSort')?.value || 'newest';
+    const search = $('searchInput')?.value.trim();
+    const category = $('categoryFilter')?.value;
+
+    const makeFeedQuery = (caseInsensitiveStatus = false) => {
       let query = state.db
         .from('posts')
-        .select('*')
-        // Keep the public Home feed limited to approved/published content.
-        // eq() works with both TEXT and PostgreSQL ENUM status columns.
-        .eq('status', 'published');
+        .select('*');
 
-      const sort = $('articleSort')?.value || 'newest';
+      // The Home page must only request public, published content.
+      query = caseInsensitiveStatus
+        ? query.ilike('status', 'published')
+        : query.eq('status', 'published');
+
+      if (search) query = query.ilike('title', `%${search}%`);
+      if (category) query = query.eq('category_id', category);
+
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
       else if (sort === 'title') query = query.order('title', { ascending: true });
       else query = query.order('created_at', { ascending: false });
 
-      const search = $('searchInput')?.value.trim();
-      const category = $('categoryFilter')?.value;
+      return query;
+    };
 
-      if (search) {
-        query = query.ilike('title', `%${search}%`);
+    try {
+      let result = await makeFeedQuery(false);
+
+      if (result.error) throw result.error;
+
+      // Accommodate legacy TEXT status values such as "Published" while still
+      // filtering strictly to the word "published". If status is an ENUM,
+      // Postgres may reject ILIKE; in that case the exact query above remains valid.
+      if (!Array.isArray(result.data) || result.data.length === 0) {
+        try {
+          const alternate = await makeFeedQuery(true);
+          if (!alternate.error && Array.isArray(alternate.data) && alternate.data.length) {
+            result = alternate;
+          }
+        } catch (_) {
+          // Keep the successful exact-match result; do not expose non-published posts.
+        }
       }
 
-      if (category) {
-        query = query.eq('category_id', category);
-      }
-
-      const { data, error } = await query;
-
-      if (error) throw error;
-
-      state.posts = data || [];
-
+      state.posts = Array.isArray(result.data) ? result.data : [];
       renderPosts();
-
       setStatus(
         state.posts.length
-          ? `${state.posts.length} articles found.`
-          : 'No articles found.'
+          ? `${state.posts.length} published article${state.posts.length === 1 ? '' : 's'} found.`
+          : 'No published articles are currently visible.'
       );
-
     } catch (error) {
-      console.error('Posts loading errors:', error);
-
+      console.error('Home articles query failed:', error);
+      const detail = [error?.message, error?.details, error?.hint]
+        .filter(Boolean).map(String).join(' — ');
       host.innerHTML = `
-        <div class="empty">
-          <h3>Unable to load articles</h3>
-          <p>${esc(error.message)}</p>
-        </div>
-      `;
-
-      setStatus('Unable to load articles.');
+        <div class="home-feed-error" role="alert">
+          <strong>Unable to load articles</strong>
+          <p>The Home page could not read published posts from Supabase.</p>
+          <small>${esc(detail || 'Unknown database error')}</small>
+          <p>Check the posts table, the published status value, and the public SELECT policy (RLS). Then press Refresh.</p>
+        </div>`;
+      setStatus('Article loading failed.');
     }
   }
 
@@ -782,8 +692,9 @@
     if (!state.posts.length) {
       host.innerHTML = `
         <div class="home-article-empty">
-          <strong>No Articles Yet</strong>
-          <p>New published articles will appear here.</p>
+          <strong>No Published Articles Found</strong>
+          <p>Home shows only articles with status set to <b>published</b>.</p>
+          <p>Check that an article is published and that the Supabase <b>posts</b> SELECT policy allows public reading.</p>
         </div>
       `;
       return;

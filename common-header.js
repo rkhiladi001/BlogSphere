@@ -474,12 +474,12 @@
   }
 
   function setupAuthActions() {
-    // Capture the shared-header action before any other page-level click handler.
-    // When app.js is present, call its public auth API directly; otherwise route
-    // the visitor to Home, where the login modal is available.
-    document.addEventListener("click", async event => {
+    // Capture shared-header account actions before page-level click handlers.
+    // Sign In / Sign Up use a dedicated page, so they never depend on a modal
+    // being initialized by app.js first.
+    document.addEventListener('click', async event => {
       const button = event.target instanceof Element
-        ? event.target.closest("#siteHeader [data-action]")
+        ? event.target.closest('#siteHeader [data-action]')
         : null;
       if (!button) return;
 
@@ -489,53 +489,33 @@
       event.preventDefault();
       event.stopImmediatePropagation();
 
-      if (window.BLOGSPHERE) {
-        try {
-          if (action === 'login') {
-            if (typeof window.BLOGSPHERE.openLogin === 'function') {
-              window.BLOGSPHERE.openLogin();
-              return;
-            }
-          } else if (action === 'signup') {
-            if (typeof window.BLOGSPHERE.openSignup === 'function') {
-              window.BLOGSPHERE.openSignup();
-              return;
-            }
-          } else if (action === 'logout') {
-            if (typeof window.BLOGSPHERE.logout === 'function') {
-              await window.BLOGSPHERE.logout();
-              return;
-            }
-          }
-        } catch (error) {
-          console.error('RK BlogSphere authentication action failed:', error);
-          alert('Authentication action failed: ' + (error?.message || 'Please try again.'));
-          return;
-        }
-      }
-
-      // Pages without app.js still support authentication through Home.
       if (action === 'login' || action === 'signup') {
         try {
-          const returnPath = `${location.pathname.split("/").pop() || "index.html"}${location.search}${location.hash}`;
-          if (returnPath && returnPath !== "index.html") localStorage.setItem("rkb_after_login", returnPath);
+          const currentPage = location.pathname.split('/').pop() || 'index.html';
+          const returnPath = `${currentPage}${location.search}${location.hash}`;
+          if (currentPage !== 'index.html' && currentPage !== 'auth.html' && !currentPage.includes('..')) {
+            localStorage.setItem('rkb_after_login', returnPath);
+          } else {
+            localStorage.removeItem('rkb_after_login');
+          }
         } catch (_) {}
-        location.href = `index.html?auth=${action === 'signup' ? 'signup' : 'login'}`;
+        location.assign(`auth.html?mode=${action === 'signup' ? 'signup' : 'login'}`);
         return;
       }
 
-      if (action === 'logout') {
+      try {
+        if (window.BLOGSPHERE && typeof window.BLOGSPHERE.logout === 'function') {
+          await window.BLOGSPHERE.logout();
+          return;
+        }
         const db = getClient();
-        if (!db) {
-          location.href = 'index.html';
-          return;
-        }
+        if (!db) throw new Error('Supabase connection is not ready.');
         const { error } = await db.auth.signOut();
-        if (error) {
-          alert('Logout failed: ' + error.message);
-          return;
-        }
-        location.href = 'index.html';
+        if (error) throw error;
+        location.assign('index.html');
+      } catch (error) {
+        console.error('RK BlogSphere logout failed:', error);
+        alert('Logout failed: ' + (error?.message || 'Please try again.'));
       }
     }, true);
   }

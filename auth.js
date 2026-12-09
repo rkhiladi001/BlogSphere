@@ -1,224 +1,162 @@
-/* RK BlogSphere - standalone sign-in, sign-up, recovery and secure QR pairing */
 (() => {
   'use strict';
-  const cfg = window.BLOGSPHERE_CONFIG || {};
-  const $ = id => document.getElementById(id);
-  let db = null;
-  let qrActive = false;
-  let qrChallenge = null;
-  let currentMode = 'login';
-  let accessMode = 'password';
 
-  function setMessage(id, text, kind = '') {
-    const el = $(id); if (!el) return;
-    el.textContent = text || '';
-    el.className = el.className.replace(/\b(error|success)\b/g, '').trim();
-    if (kind) el.classList.add(kind);
+  const $ = id => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let mode = params.get('mode') === 'signup' ? 'signup' : 'login';
+  let db = null;
+  let alreadySignedIn = false;
+
+  function getClient() {
+    const cfg = window.BLOGSPHERE_CONFIG || {};
+    if (typeof window.getRKSupabaseClient === 'function') return window.getRKSupabaseClient();
+    if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) return null;
+    window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
+    return window.RK_SUPABASE_CLIENT;
   }
-  function client() {
-    if (db) return db;
-    if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) throw new Error('Supabase config missing. Check config.js.');
-    db = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY);
-    return db;
+
+  function setMessage(text, kind = '') {
+    const node = $('authMessage');
+    if (!node) return;
+    node.textContent = text || '';
+    node.className = `auth-message${kind ? ` is-${kind}` : ''}`;
   }
-  function nextPath() {
-    const params = new URLSearchParams(location.search);
-    const raw = params.get('next') || params.get('returnTo') || 'index.html';
+
+  function setMode(nextMode, updateUrl = true) {
+    mode = nextMode === 'signup' ? 'signup' : 'login';
+    const signup = mode === 'signup';
+    $('fullNameField').hidden = !signup;
+    $('fullName').required = signup;
+    $('password').autocomplete = signup ? 'new-password' : 'current-password';
+    $('loginTab').classList.toggle('is-active', !signup);
+    $('signupTab').classList.toggle('is-active', signup);
+    $('loginTab').setAttribute('aria-selected', String(!signup));
+    $('signupTab').setAttribute('aria-selected', String(signup));
+    $('authTitle').textContent = signup ? 'Join the conversation.' : 'Welcome back.';
+    $('authSubtitle').textContent = signup
+      ? 'Create your free account and become part of the BlogSphere community.'
+      : 'Sign in to continue your reading journey.';
+    $('authSubmit').innerHTML = signup ? 'Create my account <span aria-hidden="true">→</span>' : 'Sign In <span aria-hidden="true">→</span>';
+    $('authSwitchCopy').innerHTML = signup
+      ? 'Already part of RK BlogSphere? <button id="switchMode" type="button">Sign In</button>'
+      : 'New to RK BlogSphere? <button id="switchMode" type="button">Create an account</button>';
+    setMessage('');
+    if (updateUrl) history.replaceState({}, '', `${location.pathname}?mode=${mode}`);
+    document.title = `${signup ? 'Create Account' : 'Sign In'} | RK BlogSphere`;
+  }
+
+  function safeReturnPath() {
+    let value = '';
     try {
-      const url = new URL(raw, location.origin);
-      if (url.origin !== location.origin || url.pathname.includes('..')) return 'index.html';
-      const path = url.pathname.split('/').pop() || 'index.html';
-      if (!/^[a-z0-9_ -]+\.html$/i.test(path)) return 'index.html';
-      return path + url.search + url.hash;
-    } catch { return 'index.html'; }
+      value = localStorage.getItem('rkb_after_login') || '';
+    } catch (_) {}
+    if (!value || value === 'auth.html' || value.startsWith('/') || value.includes('..') || value.includes('://')) return 'index.html';
+    if (!/^[a-z0-9_./-]+\.html(?:[?#][^\s]*)?$/i.test(value)) return 'index.html';
+    return value;
   }
-  async function afterLogin(session) {
-    let role = 'user';
-    if (session?.user) {
-      const { data } = await client().from('profiles').select('role').eq('id', session.user.id).maybeSingle();
-      role = data?.role || 'user';
-    }
-    let destination = nextPath();
-    if (destination.startsWith('phase5-admin.html') && role !== 'super_admin') destination = 'phase4-account.html';
-    if (destination.startsWith('phase6-analytics.html') && role !== 'super_admin') destination = 'phase4-account.html';
-    if (destination.startsWith('write.html') && !['contributor','author','editor','admin','super_admin'].includes(role)) destination = 'phase4-account.html';
+
+  function finishSignIn() {
+    const destination = safeReturnPath();
+    try { localStorage.removeItem('rkb_after_login'); } catch (_) {}
     location.replace(destination);
   }
-  function setMode(mode) {
-    currentMode = mode === 'signup' ? 'signup' : 'login';
-    $('loginTab').classList.toggle('active', currentMode === 'login');
-    $('signupTab').classList.toggle('active', currentMode === 'signup');
-    $('loginTab').setAttribute('aria-selected', String(currentMode === 'login'));
-    $('signupTab').setAttribute('aria-selected', String(currentMode === 'signup'));
-    $('nameField').hidden = currentMode !== 'signup';
-    $('fullName').required = currentMode === 'signup';
-    $('authTitle').textContent = currentMode === 'signup' ? 'Create Your Account' : 'Welcome Back!';
-    $('authIntro').textContent = currentMode === 'signup' ? 'Join the RK BlogSphere community and start exploring.' : 'Sign in to continue to your RK BlogSphere account.';
-    $('submitButton').textContent = currentMode === 'signup' ? 'Create Account' : 'Sign In';
-    $('password').autocomplete = currentMode === 'signup' ? 'new-password' : 'current-password';
-    setMessage('authMessage', '');
-  }
-  function setAccessMode(mode) {
-    accessMode = mode === 'qr' ? 'qr' : 'password';
-    $('passwordAuthPanel').hidden = accessMode !== 'password';
-    $('qrLoginPanel').hidden = accessMode !== 'qr';
-    $('passwordLoginMode').classList.toggle('selected', accessMode === 'password');
-    $('qrLoginMode').classList.toggle('selected', accessMode === 'qr');
-    if (accessMode !== 'qr') stopQr();
-  }
-  function showAux(panelId) {
-    ['forgotPasswordPanel','forgotUserIdPanel','resetPasswordPanel'].forEach(id => { $(id).hidden = id !== panelId; });
-    $('passwordAuthPanel').hidden = true;
-    $('qrLoginPanel').hidden = true;
-    $('authRecoveryLinks').hidden = true;
-    $('authTitle').textContent = '';
-    $('authIntro').textContent = '';
-  }
-  async function loadBrand() {
-    try {
-      const { data, error } = await client().from('site_settings').select('key,value').in('key',['site_name','site_logo_url']);
-      if (error) return;
-      const settings = Object.fromEntries((data || []).map(row => [row.key, row.value]));
-      const logoValue = settings.site_logo_url;
-      const logoUrl = typeof logoValue === 'string' ? logoValue : '';
-      document.querySelectorAll('[data-rk-site-logo]').forEach(img => { if (logoUrl) img.src = logoUrl; });
-      const brand = document.querySelector('.auth-brand strong');
-      if (brand && typeof settings.site_name === 'string' && settings.site_name.trim()) brand.textContent = settings.site_name;
-    } catch (e) { console.debug('Logo setting not loaded on auth page:', e); }
-  }
 
-  $('loginTab').addEventListener('click', () => setMode('login'));
-  $('signupTab').addEventListener('click', () => setMode('signup'));
-  $('passwordLoginMode').addEventListener('click', () => setAccessMode('password'));
-  $('qrLoginMode').addEventListener('click', () => setAccessMode('qr'));
-  $('forgotPasswordLink').addEventListener('click', () => showAux('forgotPasswordPanel'));
-  $('forgotUserIdLink').addEventListener('click', () => showAux('forgotUserIdPanel'));
-  document.querySelectorAll('[data-auth-back]').forEach(button => button.addEventListener('click', () => {
-    ['forgotPasswordPanel','forgotUserIdPanel','resetPasswordPanel'].forEach(id => { $(id).hidden = true; });
-    $('authRecoveryLinks').hidden = false;
-    $('passwordAuthPanel').hidden = false;
-    setAccessMode('password');
-    setMode(currentMode);
-  }));
-
-  $('authForm').addEventListener('submit', async event => {
+  async function submit(event) {
     event.preventDefault();
-    const button = $('submitButton');
+    if (alreadySignedIn) {
+      finishSignIn();
+      return;
+    }
+    setMessage('');
+
+    const email = $('email').value.trim();
+    const password = $('password').value;
+    const fullName = $('fullName').value.trim();
+
+    if (!email || !password) {
+      setMessage('Please enter your email address and password.', 'error');
+      return;
+    }
+    if (mode === 'signup' && fullName.length < 2) {
+      setMessage('Please enter your full name.', 'error');
+      $('fullName').focus();
+      return;
+    }
+
+    if (!db) {
+      setMessage('Supabase connection is unavailable. Check config.js and reload this page. The sign-in screen is open, but authentication cannot continue until the connection is restored.', 'error');
+      return;
+    }
+
+    const button = $('authSubmit');
     button.disabled = true;
-    setMessage('authMessage','Connecting securely...');
+    button.textContent = mode === 'signup' ? 'Creating account…' : 'Signing in…';
+
     try {
-      const email = $('email').value.trim();
-      const password = $('password').value;
       let result;
-      if (currentMode === 'signup') {
-        const fullName = $('fullName').value.trim();
-        if (fullName.length < 2) throw new Error('Please enter your full name.');
-        result = await client().auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${location.origin}/auth.html` } });
+      if (mode === 'signup') {
+        result = await db.auth.signUp({
+          email,
+          password,
+          options: { data: { full_name: fullName } }
+        });
       } else {
-        result = await client().auth.signInWithPassword({ email, password });
+        result = await db.auth.signInWithPassword({ email, password });
       }
+
       if (result.error) throw result.error;
-      if (currentMode === 'signup' && !result.data.session) {
-        setMessage('authMessage','Account created. Please verify your email, then return here to sign in.','success');
-        setMode('login');
+
+      const session = result.data?.session;
+      if (mode === 'signup' && !session) {
+        setMode('login', true);
+        $('email').value = email;
+        $('password').value = '';
+        setMessage('Your account has been created. Please verify your email using the message sent to your inbox, then sign in.', 'success');
         return;
       }
-      await afterLogin(result.data.session);
+      if (!session?.user) throw new Error('No active session was returned. Verify your email address and try again.');
+
+      setMessage('Signed in successfully. Opening your page…', 'success');
+      finishSignIn();
     } catch (error) {
-      setMessage('authMessage', error.message || 'Authentication failed. Please try again.','error');
-    } finally { button.disabled = false; }
-  });
-
-  $('forgotPasswordForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    const button = $('sendResetLink'); button.disabled = true;
-    try {
-      const email = $('recoveryEmail').value.trim();
-      const { error } = await client().auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/auth.html?mode=recovery` });
-      if (error) throw error;
-      setMessage('forgotPasswordMessage','If this email is registered, a secure reset link will be sent.','success');
-    } catch (error) { setMessage('forgotPasswordMessage',error.message,'error'); }
-    finally { button.disabled = false; }
-  });
-
-  $('resetPasswordForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    const next = $('newPassword').value;
-    if (next !== $('confirmNewPassword').value) { setMessage('resetPasswordMessage','Passwords do not match.','error'); return; }
-    const button = $('saveNewPassword'); button.disabled = true;
-    try {
-      const { error } = await client().auth.updateUser({ password: next });
-      if (error) throw error;
-      setMessage('resetPasswordMessage','Your password has been updated. You can now continue.','success');
-      setTimeout(() => location.replace('phase4-account.html'), 1200);
-    } catch (error) { setMessage('resetPasswordMessage',error.message,'error'); }
-    finally { button.disabled = false; }
-  });
-
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  function stopQr() { qrActive = false; qrChallenge = null; if ($('qrCode')) $('qrCode').innerHTML = ''; }
-  async function startQr() {
-    stopQr();
-    if (!window.QRCode) { setMessage('qrStatus','QR generator could not load. Check your internet connection.','error'); return; }
-    if (!window.RKQR?.request) { setMessage('qrStatus','QR service helper did not load. Refresh the page and check qr-service.js deployment.','error'); return; }
-    const button = $('startQrButton'); button.disabled = true; button.textContent = 'Creating secure QR...';
-    try {
-      const data = await window.RKQR.request({ action: 'start' });
-      if (!data?.challenge_token || !data?.approve_url) throw new Error(data?.error || 'QR login service is not configured yet.');
-      qrChallenge = data.challenge_token;
-      $('qrCode').innerHTML = '';
-      new QRCode($('qrCode'), { text:data.approve_url, width:220, height:220, colorDark:'#172554', colorLight:'#ffffff', correctLevel:QRCode.CorrectLevel.H });
-      setMessage('qrStatus','Scan this code with your phone camera. Sign in on the phone and approve the desktop login. Expires in about 2 minutes.','success');
-      qrActive = true;
-      pollQr(qrChallenge);
-    } catch (error) {
-      setMessage('qrStatus',error.message || 'Unable to create a QR code.','error');
-    } finally { button.disabled = false; button.textContent = 'Generate New QR'; }
+      console.error('RK BlogSphere authentication error:', error);
+      setMessage(error?.message || 'Authentication failed. Please try again.', 'error');
+    } finally {
+      button.disabled = false;
+      button.innerHTML = mode === 'signup' ? 'Create my account <span aria-hidden="true">→</span>' : 'Sign In <span aria-hidden="true">→</span>';
+    }
   }
-  async function pollQr(token) {
-    const stopAt = Date.now() + 125000;
-    while (qrActive && qrChallenge === token && Date.now() < stopAt) {
-      try {
-        const data = await window.RKQR.request({ action: 'poll', challenge_token: token });
-        if (data?.status === 'approved' && data?.token_hash) {
-          qrActive = false;
-          setMessage('qrStatus','Login approved. Signing you in...','success');
-          const { data: verified, error: verifyError } = await client().auth.verifyOtp({ token_hash:data.token_hash, type:'magiclink' });
-          if (verifyError) throw verifyError;
-          await afterLogin(verified.session);
-          return;
+
+  document.addEventListener('click', event => {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+    if (target.closest('#loginTab')) setMode('login');
+    else if (target.closest('#signupTab')) setMode('signup');
+    else if (target.closest('#switchMode')) setMode(mode === 'signup' ? 'login' : 'signup');
+  });
+
+  $('rkAuthForm').addEventListener('submit', submit);
+  $('authYear').textContent = new Date().getFullYear();
+  setMode(mode, false);
+
+  try {
+    db = getClient();
+    if (!db) setMessage('The sign-in form is ready, but the Supabase client could not be initialized. Check config.js and the Supabase script connection.', 'error');
+    else {
+      db.auth.getSession().then(({ data, error }) => {
+        if (error) console.warn('Could not check existing session:', error.message);
+        if (data?.session?.user) {
+          alreadySignedIn = true;
+          $('email').disabled = true;
+          $('password').disabled = true;
+          $('fullName').disabled = true;
+          $('authSubmit').textContent = 'Continue to BlogSphere →';
+          setMessage('You are already signed in. Continue to your requested page.', 'success');
         }
-        if (data?.status === 'expired' || data?.status === 'consumed') break;
-      } catch (error) {
-        setMessage('qrStatus',error.message || 'QR status check failed.','error');
-        qrActive = false; return;
-      }
-      await sleep(2200);
+      }).catch(error => console.warn('Session check failed:', error));
     }
-    if (qrActive && qrChallenge === token) {
-      qrActive = false;
-      setMessage('qrStatus','This QR code expired. Generate a new code to try again.','error');
-    }
+  } catch (error) {
+    console.error('Supabase client initialization failed:', error);
+    setMessage(error?.message || 'Unable to initialize Supabase. Check config.js.', 'error');
   }
-  $('startQrButton').addEventListener('click', startQr);
-
-  async function init() {
-    try {
-      const url = new URL(location.href);
-      const mode = url.searchParams.get('mode');
-      if (mode === 'signup') setMode('signup');
-      if (mode === 'recovery' || /type=recovery/.test(location.hash)) showAux('resetPasswordPanel');
-      const c = client();
-      await loadBrand();
-      c.auth.onAuthStateChange((event) => {
-        if (event === 'PASSWORD_RECOVERY') showAux('resetPasswordPanel');
-      });
-      const { data } = await c.auth.getSession();
-      if (data?.session && mode !== 'recovery') {
-        setMessage('authMessage','You are already signed in. Opening your account...','success');
-        await afterLogin(data.session);
-      }
-    } catch (error) { setMessage('authMessage',error.message,'error'); }
-  }
-  init();
 })();
