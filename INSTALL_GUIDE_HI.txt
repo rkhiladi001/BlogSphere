@@ -1,49 +1,38 @@
-RK BLOGSPHERE – SUPER ADMIN ARTICLE MANAGEMENT UPDATE
-====================================================
+RK BLOGSPHERE — SUPER ADMIN USER MANAGEMENT UPDATE
+===================================================
 
-IS UPDATE MEIN KYA ADD HUA HAI
-------------------------------
-1. Super Admin panel ke sidebar mein "Article Management" section.
-2. All / Published / Pending / Draft / Featured article counters.
-3. Article search aur status filter.
-4. Article create aur edit: title, slug, excerpt, cover image URL, category,
-   status, featured setting aur full content.
-5. Article status controls: Draft, Pending, Published, Rejected, Archived.
-6. Feature / Unfeature aur permanent Delete controls.
-7. Category Management: Add, Rename aur Delete.
-8. Existing article ka author edit karte waqt same rehta hai. Naya article
-   logged-in Super Admin ke naam se create hota hai.
+IS UPDATE MEIN
+- Super Admin ke User Management section mein member directory.
+- Name, email, username, phone, profile photo aur joined date display.
+- Search + role filter (Reader, Contributor, Author, Editor, Admin, Super Admin; legacy User records bhi supported).
+- Member profile details panel.
+- Role update existing protected p5_update_user_role RPC ke through.
+- Member counts by role.
+- User list CSV export.
+- Existing Article Management, header, footer, settings, private vault aur baaki pages ko touch nahi kiya.
 
-INSTALL KARNE KA TARIKA
------------------------
-1. Apne current website project ka backup bana lein.
-2. Is ZIP ko extract karein.
-3. Extracted files ko apne existing RK BlogSphere website ke root folder mein
-   copy karke same naam wali files replace karein:
-      - phase5-admin.html
-      - phase5-admin.js
-      - phase5-admin.css
-4. In teen files ke alawa kisi aur file ko replace karne ki zaroorat nahi.
-5. GitHub repository mein ye 3 files commit/push karein, ya Netlify par current
-   website project ko updated files ke saath deploy karein.
-6. Website par Super Admin account se login karein.
-7. Super Admin panel kholkar sidebar mein "Article Management" select karein.
-8. Refresh dabayein. Pehle ek existing article ko edit/publish/feature test karein.
-   Uske baad zaroorat ke mutabik naya article ya category create karein.
+FILES
+- phase5-admin.html
+- phase5-admin.js
+- phase5-admin.css
 
-SUPABASE / SECURITY NOTE
-------------------------
-- Is update mein koi naya database table nahi banaya gaya aur existing records
-  delete/modify karne wala SQL migration nahi hai.
-- Existing posts aur categories tables aur unki current RLS policies use hoti hain.
-- Super Admin page ka login/role check pehle ki tarah server-side Supabase role
-  data se hota hai. Database RLS hi actual read/write permission enforce karti hai.
-- Agar kisi action par RLS / permission error aaye, error message mein diye gaye
-  table operation (SELECT / INSERT / UPDATE / DELETE) ki existing policy check karein.
-- Service-role key ko kabhi browser files mein add na karein.
+INSTALLATION (IMPORTANT)
+1. Existing website project ka backup rakhein.
+2. ZIP extract karein.
+3. In 3 files ko apne existing Netlify project root mein same naam se replace karein.
+4. Baaki website files delete/replace na karein. Header/Footer files ko na chhedein.
+5. Netlify par poora existing website project deploy karein.
+6. Super Admin account se sign in karke phase5-admin.html open karein; User Management section mein Refresh Users dabayein.
+
+SUPABASE / SECURITY
+- Is package mein koi SQL migration nahi hai; existing Supabase tables/database ko change nahi kiya gaya.
+- User directory existing protected RPC p5_get_users ko call karti hai.
+- Role updates existing protected RPC p5_update_user_role ko call karte hain.
+- Dono RPCs ko database par Super Admin-only access enforce karna chahiye. Frontend page guard akela security nahi hai.
+- Agar RPC missing/permission denied error aaye, Supabase SQL Editor mein existing functions aur grants verify karne honge. Error ka exact text share karein; bina current policies/schema inspect kiye broad permissions na lagayein.
+- Account suspend/activate, Auth email verification, password reset aur Auth user deletion is UI mein jaan-boojhkar enable nahi kiye gaye: in actions ke liye secure server-side Supabase Auth Admin Edge Function aur audit logging chahiye. Browser mein service_role key kabhi na daalein.
 
 TESTING
--------
-JavaScript syntax check, HTML duplicate-ID check aur ZIP integrity check pass kiye
-ja sakte hain. Live Netlify deployment aur aapke Supabase account se actual login /
-RLS action test is package ke andar execute nahi hua hai.
+- JavaScript syntax check pass.
+- HTML duplicate-ID check pass.
+- Live Netlify deployment, actual Supabase RPC execution aur multiple-role account testing nahi ki gayi.

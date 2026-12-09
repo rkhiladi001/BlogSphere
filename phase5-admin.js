@@ -48,7 +48,8 @@ const roles = [
   "contributor",
   "author",
   "editor",
-  "admin"
+  "admin",
+  "super_admin"
 ];
 
 function escapeHTML(value) {
@@ -254,6 +255,10 @@ function setupEvents() {
   });
 
   $("p5UserSearch").addEventListener("input", renderUsers);
+  $("p5UserRoleFilter").addEventListener("change", renderUsers);
+  $("p5RefreshUsers").addEventListener("click", loadUsers);
+  $("p5ExportUsers").addEventListener("click", exportUsersCSV);
+  $("p5UserTable").addEventListener("click", handleUserTableAction);
 
   document.querySelectorAll("[data-setting]").forEach(button => {
     button.addEventListener("click", () => {
@@ -283,121 +288,120 @@ async function loadOverview() {
   }
 }
 
-/* USERS */
+/* USERS — Super Admin only. Uses the existing protected Phase 5 RPCs. */
 
 async function loadUsers() {
   try {
+    $("p5UserTable").innerHTML = '<tr><td colspan="7">Loading users...</td></tr>';
     users = await rpc("p5_get_users") || [];
+    if (!Array.isArray(users)) throw new Error("User service returned an unexpected response.");
+    renderUserStats();
     renderUsers();
     renderAdmins();
+    $("p5UserInfo").textContent = `Loaded ${users.length} member record(s). Role changes are saved through the protected database function.`;
   } catch (error) {
+    $("p5UserTable").innerHTML = `<tr><td colspan="7">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
     message("User loading error: " + error.message);
   }
 }
 
-function renderUsers() {
-  const search = $("p5UserSearch").value.toLowerCase().trim();
-
-  const filtered = users.filter(user => {
-    const name = user.full_name || "";
-    const email = user.email || "";
-    const username = user.username || "";
-
-    return (
-      name.toLowerCase().includes(search) ||
-      email.toLowerCase().includes(search) ||
-      username.toLowerCase().includes(search)
-    );
-  });
-
-  const tbody = $("p5UserTable");
-
-  tbody.innerHTML = filtered.map(user => {
-
-    const role = roles.includes(user.role) ? user.role : "user";
-
-    const roleOptions = roles.map(r => `
-      <option value="${escapeHTML(r)}"
-        ${r === role ? "selected" : ""}>
-        ${escapeHTML(r)}
-      </option>
-    `).join("");
-
-    return `
-      <tr>
-        <td>
-          ${escapeHTML(user.full_name || user.username || "Unnamed")}
-        </td>
-
-        <td>
-          ${escapeHTML(user.email || "")}
-        </td>
-
-        <td>
-          <select data-role-select="${escapeHTML(user.id)}">
-            ${roleOptions}
-          </select>
-        </td>
-
-        <td>
-          ${escapeHTML(formatDate(user.created_at))}
-        </td>
-
-        <td>
-          <button
-            class="btn secondary"
-            data-role-save="${escapeHTML(user.id)}">
-            Save Role
-          </button>
-        </td>
-      </tr>
-    `;
-  }).join("");
-
-  tbody.querySelectorAll("[data-role-save]").forEach(button => {
-    button.addEventListener("click", () => {
-      updateRole(button.dataset.roleSave);
-    });
-  });
+function normalizedRole(user) {
+  const role = String(user.role || "user").toLowerCase();
+  return roles.includes(role) ? role : "user";
 }
 
-/* UPDATE ROLE */
+function renderUserStats() {
+  const count = role => users.filter(user => normalizedRole(user) === role).length;
+  $("p5UserTotal").textContent = users.length;
+  $("p5UserReaders").textContent = count("reader") + count("user");
+  $("p5UserContributors").textContent = count("contributor");
+  $("p5UserAuthors").textContent = count("author");
+  $("p5UserEditors").textContent = count("editor");
+  $("p5UserAdmins").textContent = count("admin") + count("super_admin");
+}
+
+function renderUsers() {
+  const search = $("p5UserSearch").value.toLowerCase().trim();
+  const roleFilter = $("p5UserRoleFilter").value;
+  const filtered = users.filter(user => {
+    const haystack = [user.full_name, user.username, user.email, user.phone, user.bio]
+      .map(value => String(value || "").toLowerCase()).join(" ");
+    const role = normalizedRole(user);
+    return (!search || haystack.includes(search)) && (!roleFilter || role === roleFilter);
+  });
+  const tbody = $("p5UserTable");
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="7">No matching members found.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(user => {
+    const role = normalizedRole(user);
+    const roleOptions = roles.map(r => `<option value="${escapeHTML(r)}" ${r === role ? "selected" : ""}>${escapeHTML(r.replaceAll("_", " "))}</option>`).join("");
+    const avatar = user.avatar_url ? `<img class="p5-user-avatar" src="${escapeHTML(user.avatar_url)}" alt="" loading="lazy">` : `<span class="p5-user-avatar p5-user-avatar-fallback">${escapeHTML((user.full_name || user.username || "U").trim().slice(0,1).toUpperCase())}</span>`;
+    return `<tr>
+      <td><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.id || "")}</small></span></div></td>
+      <td>${escapeHTML(user.email || "—")}${user.email_confirmed_at ? '<small class="p5-user-verified">Email confirmed</small>' : ''}</td>
+      <td>${escapeHTML(user.username || "—")}</td>
+      <td>${escapeHTML(user.phone || "—")}</td>
+      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}">${roleOptions}</select></td>
+      <td>${escapeHTML(formatDate(user.created_at))}</td>
+      <td><div class="p5-user-actions"><button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View</button><button class="btn" type="button" data-role-save="${escapeHTML(user.id)}">Save role</button></div></td>
+    </tr>`;
+  }).join("");
+}
+
+function handleUserTableAction(event) {
+  const view = event.target.closest("[data-user-view]");
+  if (view) { showUserDetails(view.dataset.userView); return; }
+  const save = event.target.closest("[data-role-save]");
+  if (save) updateRole(save.dataset.roleSave);
+}
+
+function showUserDetails(userId) {
+  const user = users.find(item => String(item.id) === String(userId));
+  if (!user) return;
+  const detail = $("p5UserDetail");
+  const fields = [
+    ["Full name", user.full_name], ["Username", user.username], ["Email", user.email],
+    ["Phone", user.phone], ["Role", normalizedRole(user).replaceAll("_", " ")],
+    ["Bio", user.bio], ["Joined", formatDate(user.created_at)],
+    ["Last updated", formatDate(user.updated_at)],
+    ["Email confirmation", user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "Not confirmed / not provided by user service"],
+    ["Account status", user.is_active === false ? "Inactive" : (user.is_active === true ? "Active" : "Not provided by user service")]
+  ];
+  detail.innerHTML = `<div class="p5-user-detail-head"><div><span class="p5-eyebrow">MEMBER PROFILE</span><h3>${escapeHTML(user.full_name || user.username || "Member")}</h3></div><button type="button" class="btn secondary" id="p5UserDetailClose">Close</button></div><dl>${fields.filter(([,value]) => value !== undefined && value !== null && value !== "").map(([label,value]) => `<div><dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd></div>`).join("")}</dl>`;
+  detail.hidden = false;
+  $("p5UserDetailClose").addEventListener("click", () => { detail.hidden = true; });
+  detail.scrollIntoView({behavior:"smooth", block:"nearest"});
+}
+
+function exportUsersCSV() {
+  const columns = ["id", "full_name", "username", "email", "phone", "role", "created_at"];
+  const quote = value => `"${String(value ?? "").replaceAll('"', '""')}"`;
+  const csv = [columns.join(","), ...users.map(user => columns.map(key => quote(key === "role" ? normalizedRole(user) : user[key])).join(","))].join("\r\n");
+  const blob = new Blob(["\ufeff" + csv], {type:"text/csv;charset=utf-8;"});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url; link.download = `rk-blogsphere-users-${new Date().toISOString().slice(0,10)}.csv`;
+  document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
+}
 
 async function updateRole(userId) {
-
-  const select = document.querySelector(
-    `[data-role-select="${CSS.escape(userId)}"]`
-  );
-
+  const select = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
   if (!select) return;
-
+  const target = users.find(user => String(user.id) === String(userId));
   const newRole = select.value;
-
-  if (!roles.includes(newRole)) {
-    message("Invalid role selected.");
-    return;
-  }
-
-  if (!confirm("Change this user's role to " + newRole + "?")) {
-    return;
-  }
-
+  if (!roles.includes(newRole)) { message("Invalid role selected."); return; }
+  if (target?.role === "super_admin" && newRole !== "super_admin") {
+    if (!confirm("This account is a Super Admin. Demoting it can remove its full control. Continue?")) return;
+  } else if (!confirm("Change this member's role to " + newRole.replaceAll("_", " ") + "?")) return;
   try {
-    message("Updating user role...");
-
-    await rpc("p5_update_user_role", {
-      p_user_id: userId,
-      p_role: newRole
-    });
-
+    message("Updating member role...");
+    await rpc("p5_update_user_role", {p_user_id:userId, p_role:newRole});
     message("Role updated successfully.");
-
-    await loadUsers();
-    await loadOverview();
-    await loadLogs();
-
+    await loadUsers(); await loadOverview(); await loadLogs();
   } catch (error) {
-    message("Role update failed: " + error.message);
+    message("Role update failed: " + error.message + ". Check that the existing protected p5_update_user_role RPC permits this role.");
     console.error(error);
   }
 }
