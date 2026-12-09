@@ -43,6 +43,10 @@
 
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
   const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
+  const MODE_STORAGE_KEY = "rkb_ui_mode";
+
+  let activeHeaderContext = { role: "guest", session: null, profile: null };
+  let headerNotificationRows = [];
 
   // Footer intentionally contains no internal page-navigation buttons.
   // Admin-configured external links may still appear in the separate useful-links area.
@@ -52,6 +56,33 @@
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
+
+  function getInitialDisplayMode() {
+    try {
+      const saved = localStorage.getItem(MODE_STORAGE_KEY);
+      if (saved === "light" || saved === "dark") return saved;
+    } catch (_) {}
+    return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
+  }
+
+  function applyDisplayMode(mode, persist = false) {
+    const nextMode = mode === "dark" ? "dark" : "light";
+    document.documentElement.dataset.rkMode = nextMode;
+    document.documentElement.style.colorScheme = nextMode;
+
+    const button = document.getElementById("rkModeToggle");
+    if (button) {
+      const isDark = nextMode === "dark";
+      button.innerHTML = `<span class="rk-tool-icon" aria-hidden="true">${isDark ? "☀" : "☾"}</span><span class="rk-tool-label">${isDark ? "Light" : "Dark"}</span>`;
+      button.setAttribute("aria-label", isDark ? "Switch to light mode" : "Switch to dark mode");
+      button.setAttribute("aria-pressed", String(isDark));
+      button.title = isDark ? "Switch to light mode" : "Switch to dark mode";
+    }
+
+    if (persist) {
+      try { localStorage.setItem(MODE_STORAGE_KEY, nextMode); } catch (_) {}
+    }
+  }
 
   function getClient() {
     const cfg = window.BLOGSPHERE_CONFIG || {};
@@ -113,7 +144,20 @@
               <span class="rk-brand-tagline">Read <i>•</i> Learn <i>•</i> Grow</span>
             </span>
           </a>
-          <div class="rk-account-tools">
+          <div class="rk-account-tools" aria-label="Website tools and account">
+            <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
+              <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark</span>
+            </button>
+            <div id="rkNotificationWrap" class="rk-notification-wrap">
+              <button id="rkNotificationToggle" class="rk-header-tool rk-notification-toggle" type="button" data-rk-notification-toggle aria-expanded="false" aria-controls="rkNotificationPanel" aria-label="Notifications">
+                <span class="rk-tool-icon" aria-hidden="true">🔔</span><span class="rk-tool-label">Updates</span>
+                <span id="rkNotificationCount" class="rk-notification-count" hidden>0</span>
+              </button>
+              <section id="rkNotificationPanel" class="rk-notification-panel" aria-label="Website notifications" hidden>
+                <div class="rk-notification-panel-head"><strong>Notifications</strong><span>Website updates</span></div>
+                <div id="rkNotificationList" class="rk-notification-list"><p class="rk-notification-empty">Loading notifications…</p></div>
+              </section>
+            </div>
             <div id="authArea" class="rk-auth-area" aria-label="Account controls" aria-live="polite">
               <span class="rk-auth-loading">Checking account…</span>
             </div>
@@ -135,6 +179,13 @@
       themeLink.rel = "stylesheet";
       themeLink.href = "ios-origin.css";
       document.head.appendChild(themeLink);
+    }
+    if (!document.getElementById("rkHomeRedesignStyles")) {
+      const designLink = document.createElement("link");
+      designLink.id = "rkHomeRedesignStyles";
+      designLink.rel = "stylesheet";
+      designLink.href = "home-redesign.css";
+      document.head.appendChild(designLink);
     }
     return mount;
   }
@@ -166,10 +217,15 @@
 
     const profile = context.profile || {};
     const fullName = profile.full_name || profile.username || context.session.user.email || "Member";
+    const initials = String(fullName).trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase() || "U";
+    const avatar = profile.avatar_url
+      ? `<img class="rk-profile-avatar" src="${escapeHTML(profile.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
+      : `<span class="rk-profile-avatar rk-avatar-fallback" aria-hidden="true">${escapeHTML(initials)}</span>`;
     area.dataset.authState = "signed-in";
     area.innerHTML = `
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
       <span class="rk-account-name">${escapeHTML(fullName)}</span>
+      <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open ${escapeHTML(fullName)} account" title="My Account">${avatar}</a>
       <button class="rk-auth-btn rk-logout-btn" type="button" data-action="logout">Log Out</button>
     `;
   }
@@ -238,6 +294,182 @@
       const opened = nav.classList.toggle("rk-nav-open");
       toggle.setAttribute("aria-expanded", String(opened));
       toggle.setAttribute("aria-label", opened ? "Close page navigation" : "Open page navigation");
+    });
+  }
+
+  function formatNotificationDate(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function updateNotificationCount(rows) {
+    const badge = document.getElementById("rkNotificationCount");
+    const toggle = document.getElementById("rkNotificationToggle");
+    if (!badge) return;
+    const unread = (rows || []).filter(row => row.is_read !== true).length;
+    badge.textContent = unread > 99 ? "99+" : String(unread);
+    badge.hidden = unread === 0;
+    if (toggle) toggle.setAttribute("aria-label", unread ? `Notifications, ${unread} unread` : "Notifications");
+  }
+
+  function renderNotificationPanel(rows, context) {
+    const list = document.getElementById("rkNotificationList");
+    if (!list) return;
+
+    if (!context?.session?.user) {
+      list.innerHTML = `
+        <div class="rk-notification-empty rk-notification-welcome">
+          <span class="rk-notification-empty-icon" aria-hidden="true">✦</span>
+          <strong>Stay in the loop</strong>
+          <p>Sign in to receive article, comment, account and website notifications.</p>
+          <button type="button" class="rk-notification-signin" data-action="login">Sign In / Sign Up</button>
+        </div>`;
+      updateNotificationCount([]);
+      return;
+    }
+
+    if (!rows.length) {
+      list.innerHTML = `<div class="rk-notification-empty"><span class="rk-notification-empty-icon" aria-hidden="true">✓</span><strong>You're all caught up</strong><p>New account and website activity will appear here.</p></div>`;
+      updateNotificationCount([]);
+      return;
+    }
+
+    list.innerHTML = rows.map(row => {
+      const title = escapeHTML(row.title || "Website notification");
+      const message = escapeHTML(row.message || row.content || "You have a new update from RK BlogSphere.");
+      const date = escapeHTML(formatNotificationDate(row.created_at));
+      const unread = row.is_read !== true;
+      const postLink = row.post_id
+        ? `<a class="rk-notification-open" href="phase3-reader.html?id=${encodeURIComponent(row.post_id)}">Open article</a>`
+        : "";
+      const readAction = unread && row.id != null
+        ? `<button type="button" class="rk-notification-read" data-rk-read-id="${escapeHTML(row.id)}">Mark read</button>`
+        : `<span class="rk-notification-read-state">${unread ? "New" : "Read"}</span>`;
+      return `<article class="rk-notification-item${unread ? " is-unread" : ""}">
+        <span class="rk-notification-dot" aria-hidden="true"></span>
+        <div class="rk-notification-item-content"><strong>${title}</strong><p>${message}</p><time>${date}</time><div class="rk-notification-item-actions">${postLink}${readAction}</div></div>
+      </article>`;
+    }).join("");
+    updateNotificationCount(rows);
+
+    const footer = document.createElement("a");
+    footer.className = "rk-notification-view-all";
+    footer.href = "phase4-account.html#p4-notifications";
+    footer.textContent = "View all notifications →";
+    list.appendChild(footer);
+  }
+
+  async function loadHeaderNotifications(context = activeHeaderContext) {
+    const list = document.getElementById("rkNotificationList");
+    if (!list) return;
+
+    if (!context?.session?.user?.id) {
+      headerNotificationRows = [];
+      renderNotificationPanel([], context);
+      return;
+    }
+
+    const db = getClient();
+    if (!db) {
+      list.innerHTML = `<p class="rk-notification-empty">Notifications are unavailable because the database connection is not ready.</p>`;
+      updateNotificationCount([]);
+      return;
+    }
+
+    list.innerHTML = `<p class="rk-notification-empty">Loading your notifications…</p>`;
+    try {
+      const { data, error } = await db
+        .from("notifications")
+        .select("*")
+        .eq("user_id", context.session.user.id)
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw error;
+      headerNotificationRows = Array.isArray(data) ? data : [];
+      renderNotificationPanel(headerNotificationRows.slice(0, 8), context);
+      updateNotificationCount(headerNotificationRows);
+    } catch (error) {
+      console.warn("RK BlogSphere header notifications could not be loaded:", error);
+      list.innerHTML = `<div class="rk-notification-empty"><strong>Notifications unavailable</strong><p>Please try again from My Account.</p><button type="button" class="rk-notification-retry" data-rk-notification-retry>Try again</button></div>`;
+      updateNotificationCount([]);
+    }
+  }
+
+  function setupHeaderTools() {
+    applyDisplayMode(getInitialDisplayMode());
+
+    document.addEventListener("click", async event => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+
+      const modeButton = target.closest("[data-rk-mode-toggle]");
+      if (modeButton) {
+        event.preventDefault();
+        const next = document.documentElement.dataset.rkMode === "dark" ? "light" : "dark";
+        applyDisplayMode(next, true);
+        return;
+      }
+
+      const notificationToggle = target.closest("[data-rk-notification-toggle]");
+      if (notificationToggle) {
+        event.preventDefault();
+        const panel = document.getElementById("rkNotificationPanel");
+        if (!panel) return;
+        const opening = panel.hidden;
+        panel.hidden = !opening;
+        notificationToggle.setAttribute("aria-expanded", String(opening));
+        if (opening) await loadHeaderNotifications();
+        return;
+      }
+
+      const retry = target.closest("[data-rk-notification-retry]");
+      if (retry) {
+        event.preventDefault();
+        await loadHeaderNotifications();
+        return;
+      }
+
+      const readButton = target.closest("[data-rk-read-id]");
+      if (readButton) {
+        event.preventDefault();
+        const row = headerNotificationRows.find(item => String(item.id) === String(readButton.dataset.rkReadId));
+        const userId = activeHeaderContext?.session?.user?.id;
+        const db = getClient();
+        if (!row || !userId || !db) return;
+        readButton.disabled = true;
+        try {
+          const { error } = await db.from("notifications")
+            .update({ is_read: true })
+            .eq("id", row.id)
+            .eq("user_id", userId);
+          if (error) throw error;
+          row.is_read = true;
+          renderNotificationPanel(headerNotificationRows.slice(0, 8), activeHeaderContext);
+          updateNotificationCount(headerNotificationRows);
+        } catch (error) {
+          console.warn("Unable to mark notification as read:", error);
+          readButton.disabled = false;
+          alert("Unable to update this notification. Please try again.");
+        }
+        return;
+      }
+
+      if (!target.closest("#rkNotificationWrap")) {
+        const panel = document.getElementById("rkNotificationPanel");
+        const toggle = document.getElementById("rkNotificationToggle");
+        if (panel && !panel.hidden) panel.hidden = true;
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+
+    document.addEventListener("keydown", event => {
+      if (event.key !== "Escape") return;
+      const panel = document.getElementById("rkNotificationPanel");
+      const toggle = document.getElementById("rkNotificationToggle");
+      if (panel && !panel.hidden) panel.hidden = true;
+      if (toggle) toggle.setAttribute("aria-expanded", "false");
     });
   }
 
@@ -448,6 +680,7 @@
   async function initializeHeader() {
     const mount = createHeader();
     setupMenu();
+    setupHeaderTools();
     setupAuthActions();
 
     let context = { role: "guest", session: null, profile: null };
@@ -457,10 +690,13 @@
       console.warn("RK BlogSphere header account lookup:", error);
     }
 
+    activeHeaderContext = context;
     renderNavigation(context.role);
     renderAuth(context);
     renderFooter(context.role);
     await applySiteSettings();
+    applyDisplayMode(getInitialDisplayMode());
+    await loadHeaderNotifications(context);
 
     const authClient = getClient();
     if (authClient && !window.__rkHeaderAuthListener) {
@@ -471,12 +707,16 @@
           try {
             let next = { role: "guest", session: null, profile: null };
             if (session?.user) next = await getAuthContext();
+            activeHeaderContext = next;
             renderNavigation(next.role);
             renderAuth(next);
+            await loadHeaderNotifications(next);
           } catch (error) {
             console.warn("RK BlogSphere header session refresh failed:", error);
-            renderAuth({ role: "guest", session: null, profile: null });
+            activeHeaderContext = { role: "guest", session: null, profile: null };
+            renderAuth(activeHeaderContext);
             renderNavigation("guest");
+            await loadHeaderNotifications(activeHeaderContext);
           }
         }, 0);
       });
@@ -492,10 +732,13 @@
       role: context.role,
       refresh: async () => {
         const next = await getAuthContext();
+        activeHeaderContext = next;
         renderNavigation(next.role);
         renderAuth(next);
         renderFooter(next.role);
         await applySiteSettings();
+        applyDisplayMode(getInitialDisplayMode());
+        await loadHeaderNotifications(next);
         return next.role;
       }
     };

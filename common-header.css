@@ -526,3 +526,76 @@ body > header.p5-topbar {
 .rk-footer-legal-links a{color:inherit;text-decoration:none;font-size:.94rem;font-weight:600;opacity:.95}
 .rk-footer-legal-links a:hover,.rk-footer-legal-links a:focus{text-decoration:underline;opacity:1}
 @media(max-width:600px){.rk-footer-legal-links{gap:12px 14px}.rk-footer-legal-links a{font-size:.88rem}}
+
+
+/* Header tools: display mode, notifications and clean profile avatar */
+.rk-account-tools { position: relative; gap: 8px; }
+.rk-header-tool {
+  position: relative; min-height: 40px; display: inline-flex; align-items: center; justify-content: center;
+  gap: 7px; padding: 8px 11px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px;
+  color: #f5f7ff; background: rgba(255,255,255,.09); font: inherit; font-size: 12px; font-weight: 800;
+  cursor: pointer; box-shadow: none; transition: background .18s ease, transform .18s ease, border-color .18s ease;
+}
+.rk-header-tool:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.55); transform: translateY(-1px); }
+.rk-tool-icon { display: inline-flex; align-items: center; justify-content: center; font-size: 17px; line-height: 1; }
+.rk-notification-wrap { position: relative; display: inline-flex; }
+.rk-notification-count {
+  position: absolute; top: -5px; right: -5px; min-width: 18px; height: 18px; padding: 0 4px;
+  display: inline-flex; align-items: center; justify-content: center; border: 2px solid #092452;
+  border-radius: 999px; background: #ffb53d; color: #17213a; font-size: 9px; font-weight: 950; line-height: 1;
+}
+.rk-notification-count[hidden] { display: none !important; }
+.rk-notification-panel {
+  position: absolute; z-index: 1200; top: calc(100% + 12px); right: 0; width: min(390px, calc(100vw - 28px));
+  max-height: min(70vh, 560px); overflow: auto; border: 1px solid rgba(125,149,190,.22); border-radius: 20px;
+  background: #fff; color: #17243d; box-shadow: 0 22px 65px rgba(2,12,34,.28); text-align: left;
+}
+.rk-notification-panel[hidden] { display: none !important; }
+.rk-notification-panel-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 15px 17px; background: rgba(255,255,255,.97); border-bottom: 1px solid #e7ebf4; }
+.rk-notification-panel-head strong { font-size: 15px; color: #172b4e; }
+.rk-notification-panel-head span { color: #7a879d; font-size: 11px; font-weight: 700; }
+.rk-notification-list { padding: 7px 12px 12px; }
+.rk-notification-empty { padding: 23px 16px; text-align: center; color: #77849a; font-size: 12px; line-height: 1.6; }
+.rk-notification-empty strong { display: block; color: #1b2c4d; font-size: 14px; }
+.rk-notification-empty p { margin: 7px auto 0; max-width: 270px; color: #75839a; font-size: 12px; }
+.rk-notification-empty-icon { display: block; margin-bottom: 7px; color: #6558dc; font-size: 25px; }
+.rk-notification-signin, .rk-notification-retry { margin-top: 13px; padding: 9px 14px; border: 0; border-radius: 999px; background: linear-gradient(120deg,#4778ed,#7560e8); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+.rk-notification-item { display: grid; grid-template-columns: 9px minmax(0,1fr); gap: 10px; padding: 12px 7px; border-bottom: 1px solid #edf0f6; }
+.rk-notification-item.is-unread { background: linear-gradient(90deg,rgba(91,111,237,.08),transparent); }
+.rk-notification-dot { width: 7px; height: 7px; margin-top: 6px; border-radius: 50%; background: #b9c3d3; }
+.rk-notification-item.is-unread .rk-notification-dot { background: #6c5ce7; box-shadow: 0 0 0 4px rgba(108,92,231,.12); }
+.rk-notification-item-content { min-width: 0; }
+.rk-notification-item-content > strong { display: block; color: #213454; font-size: 12px; line-height: 1.45; }
+.rk-notification-item-content p { margin: 4px 0 5px; color: #66748c; font-size: 11px; line-height: 1.55; overflow-wrap: anywhere; }
+.rk-notification-item-content time { color: #98a2b2; font-size: 10px; }
+.rk-notification-item-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 7px; }
+.rk-notification-item-actions a, .rk-notification-item-actions button { padding: 0; border: 0; background: transparent; color: #5364d8; font-size: 10px; font-weight: 800; text-decoration: none; cursor: pointer; box-shadow: none; }
+.rk-notification-item-actions button:disabled { opacity: .5; }
+.rk-notification-read-state { color: #98a2b2; font-size: 10px; }
+.rk-notification-view-all { display: block; padding: 12px 8px 5px; color: #5263d7 !important; text-align: center; font-size: 11px; font-weight: 850; text-decoration: none; }
+.rk-profile-btn {
+  display: inline-flex !important; align-items: center; justify-content: center; width: 40px; height: 40px; padding: 0 !important;
+  border: 0 !important; border-radius: 50% !important; background: transparent !important; color: #fff !important;
+  box-shadow: none !important; overflow: hidden; text-decoration: none; flex: 0 0 40px;
+}
+.rk-profile-btn:hover { background: transparent !important; border: 0 !important; box-shadow: 0 0 0 3px rgba(255,255,255,.22) !important; transform: none !important; }
+.rk-profile-avatar { display: block; width: 40px !important; height: 40px !important; flex: 0 0 40px !important; border: 0 !important; border-radius: 50% !important; padding: 0 !important; background: #6178df !important; color: #fff !important; object-fit: cover; box-shadow: none !important; }
+.rk-avatar-fallback { display: inline-flex !important; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; }
+
+@media (max-width: 900px) {
+  .rk-account-tools { gap: 6px; }
+  .rk-header-tool { min-height: 37px; padding: 7px 9px; }
+}
+@media (max-width: 680px) {
+  .rk-top-inner { align-items: center !important; }
+  .rk-brand { flex: 0 1 auto; min-width: 0; }
+  .rk-account-tools { flex: 1 1 auto; min-width: 0; justify-content: flex-end !important; gap: 5px; }
+  .rk-auth-area { width: auto !important; gap: 5px !important; }
+  .rk-header-tool { width: 36px; min-width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 50%; }
+  .rk-tool-label { display: none; }
+  .rk-tool-icon { font-size: 17px; }
+  .rk-notification-count { top: -4px; right: -4px; }
+  .rk-profile-btn, .rk-profile-avatar { width: 35px !important; height: 35px !important; flex-basis: 35px !important; }
+  .rk-auth-btn, .rk-logout-btn { min-height: 36px !important; padding: 7px 10px !important; font-size: 11px !important; white-space: nowrap; }
+  .rk-notification-panel { right: -45px; width: min(360px, calc(100vw - 20px)); }
+}

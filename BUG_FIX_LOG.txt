@@ -3,3 +3,8 @@ RK BlogSphere Bug Fix Log
 - common-header.js: capture-phase shared-header auth handler; direct app auth API calls; non-app page fallback; prevents duplicate click handling.
 - app.js: Home public feed now uses exact published status filter (eq); manual Refresh button wired; sign-in waits for session/profile/header refresh before closing modal; improved error visibility and defensive submit-button handling.
 - All other files: merged from uploaded Phase 1 core, Phase 2 all-pages UI, Phase 3 role-panel refinement, Phase 4 writing studio recovery, and supporting page bundles. Existing Supabase config was preserved from the supplied Phase 1 files.
+
+- common-header.js: added persistent light/dark switch; signed-in profile avatar link without a white tile; user-scoped notifications dropdown using the existing notifications table, unread count, mark-as-read, article links and guest sign-in prompt.
+- common-header.css / ios-origin.css: responsive header tool layout, transparent avatar shell, auto-fit logo proportions, and cross-page dark-mode styles.
+- index.html / home-redesign.css: rebuilt Home hero, discovery tools, quick links, article cards and responsive layouts; added unique auth presentation stylesheet.
+- app.js: redesigned existing Sign In / Sign Up modal without changing Supabase authentication methods or signup fields.

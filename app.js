@@ -124,6 +124,7 @@
   function showModal(content) {
     const { modal, modalContent } = getModalElements();
     modalContent.innerHTML = content;
+    modal.classList.toggle('rk-auth-open', Boolean(modalContent.querySelector('.auth-modal')));
     modal.hidden = false;
     modal.style.display = 'flex';
     modal.setAttribute('aria-hidden', 'false');
@@ -134,6 +135,7 @@
     const modalContent = $('modalContent');
     if (!modal) return;
     if (modalContent) modalContent.innerHTML = '';
+    modal.classList.remove('rk-auth-open');
     modal.hidden = true;
     modal.style.display = 'none';
     modal.setAttribute('aria-hidden', 'true');
@@ -231,58 +233,41 @@
     if (existingAuth?.dataset.mode === mode && !$('modal')?.hidden) return;
 
     showModal(`
-      <div class="auth-modal" data-mode="${signup ? 'signup' : 'login'}">
-
-        <h2>${signup ? 'Create Account' : 'Welcome Back'}</h2>
-
-        <form id="authForm">
-
-          ${signup ? `
-            <label>Full Name</label>
-            <input
-              type="text"
-              id="authName"
-              placeholder="Enter your full name"
-              required
-              minlength="2"
-            >
-          ` : ''}
-
-          <label>Email Address</label>
-          <input
-            type="email"
-            id="authEmail"
-            placeholder="Enter your email"
-            required
-          >
-
-          <label>Password</label>
-          <input
-            type="password"
-            id="authPassword"
-            placeholder="Enter password"
-            required
-            minlength="6"
-          >
-
-          <p id="authMessage"></p>
-
-          <button type="submit" id="authSubmit">
-            ${signup ? 'Create Account' : 'Sign In'}
-          </button>
-
-        </form>
-
-        <p>
-          ${signup ? 'Already have an account?' : 'New user?'}
-          <button type="button"
-            data-action="${signup ? 'login' : 'signup'}">
-            ${signup ? 'Sign In' : 'Sign Up'}
-          </button>
-        </p>
-
+      <div class="auth-modal auth-modal-unique" data-mode="${signup ? 'signup' : 'login'}">
+        <aside class="auth-showcase" aria-label="RK BlogSphere community">
+          <div class="auth-showcase-brand"><span class="auth-brand-monogram">RK</span><span>RK <b>BlogSphere</b><small>READ · LEARN · GROW</small></span></div>
+          <div class="auth-showcase-copy">
+            <span class="auth-showcase-kicker">YOUR NEXT CHAPTER STARTS HERE</span>
+            <h3>Every great idea deserves a place to <em>grow.</em></h3>
+            <p>Join readers and creators who turn curiosity into knowledge and knowledge into action.</p>
+          </div>
+          <div class="auth-showcase-points"><span>✦ Discover new perspectives</span><span>✦ Save stories that inspire</span><span>✦ Share what you know</span></div>
+          <div class="auth-showcase-footer">A community built around ideas.</div>
+          <span class="auth-showcase-orb auth-orb-one"></span><span class="auth-showcase-orb auth-orb-two"></span>
+        </aside>
+        <section class="auth-content-panel">
+          <div class="auth-overline"><span></span>${signup ? 'CREATE YOUR ACCOUNT' : 'MEMBER ACCESS'}</div>
+          <h2>${signup ? 'Join the conversation.' : 'Welcome back.'}</h2>
+          <p class="auth-subtitle">${signup ? 'Create your free account and become part of the BlogSphere community.' : 'Sign in to continue reading, saving and sharing ideas.'}</p>
+          <form id="authForm" class="auth-form-unique">
+            ${signup ? `
+              <label for="authName">Full Name</label>
+              <input type="text" id="authName" placeholder="Enter your full name" autocomplete="name" required minlength="2">
+            ` : ''}
+            <label for="authEmail">Email Address</label>
+            <input type="email" id="authEmail" placeholder="you@example.com" autocomplete="email" required>
+            <label for="authPassword">Password</label>
+            <input type="password" id="authPassword" placeholder="Enter your password" autocomplete="${signup ? 'new-password' : 'current-password'}" required minlength="6">
+            <p id="authMessage" class="auth-form-message" aria-live="polite"></p>
+            <button type="submit" id="authSubmit" class="auth-submit-unique">${signup ? 'Create my account' : 'Sign in to BlogSphere'} <span aria-hidden="true">→</span></button>
+          </form>
+          <div class="auth-switch-unique"><span>${signup ? 'Already part of the community?' : 'New to RK BlogSphere?'}</span><button type="button" data-action="${signup ? 'login' : 'signup'}">${signup ? 'Sign In' : 'Create an account'}</button></div>
+          <p class="auth-privacy-note"><span aria-hidden="true">▣</span> Your account details are protected by secure sign-in.</p>
+        </section>
       </div>
     `);
+
+    $('modal')?.classList.add('rk-auth-open');
 
     $('authForm')?.addEventListener('submit', async event => {
       event.preventDefault();

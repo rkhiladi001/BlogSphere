@@ -30,3 +30,24 @@ Supabase
 जाँच सीमाएँ
 -----------
 इस package पर local JavaScript syntax, HTML parsing, CSS brace और ZIP contents checks किए गए हैं। Live Netlify/Supabase login या database query का परीक्षण नहीं किया गया है, इसलिए deploy के बाद वास्तविक account से test करना आवश्यक है।
+
+
+Naye UI aur Header Features
+---------------------------
+1. Shared header me Light/Dark mode button add hai. Mode preference isi browser me save hoti hai aur doosre pages par bhi apply hoti hai.
+2. Home page ko naya editorial-style hero, quick links, article discovery toolbar aur responsive article cards ke saath redesign kiya gaya hai.
+3. Sign In / Sign Up modal ko unique split-panel design diya gaya hai. Supabase ke existing signInWithPassword/signUp flow ko hi use kiya gaya hai.
+4. Header logo ab image ke asli proportions ke hisaab se desktop/mobile par auto-fit hota hai.
+5. Profile avatar ke outer white tile/background ko remove karke transparent circular avatar button diya gaya hai.
+6. Header bell existing `notifications` table se current signed-in user ki notifications dikhati hai. Unread count, Mark Read aur My Account notifications link included hain. Guest users ko sign in prompt dikhega.
+
+Naye/updated assets
+-------------------
+- `home-redesign.css` — Home page aur sign-in/sign-up visual design.
+- `common-header.js` / `common-header.css` — shared mode switch, profile avatar aur notifications bell.
+- `ios-origin.css` — responsive logo sizing aur dark-mode styles.
+- `index.html` / `app.js` — redesigned Home aur authentication modal.
+
+Database note
+-------------
+Koi Supabase schema ya RLS policy change nahi ki gayi. Header bell wahi `notifications` table use karti hai jo My Account page me already read hoti hai. Notifications ki visibility Supabase RLS se current user tak limited rehni chahiye.

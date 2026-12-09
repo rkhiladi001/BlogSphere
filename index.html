@@ -240,6 +240,7 @@ justify-content:center;
 
 </style>
   <link rel="stylesheet" href="ios-origin.css">
+  <link id="rkHomeRedesignStyles" rel="stylesheet" href="home-redesign.css">
 </head>
 
 <body>
@@ -250,128 +251,69 @@ justify-content:center;
 
 <main>
 
-<!-- HERO -->
-
-<section class="hero" id="home">
-
-<div>
-
-<div class="rkb-logo-frame">
-
-<img
-src="rk-blogspheere-logo.png"
-class="rkb-logo-image rkb-hero-logo"
-alt="RK BlogSphere - Create Share Inspire"
-onerror="this.style.display='none'">
-
-</div>
-
-<p class="eyebrow">
-STORIES · IDEAS · KNOWLEDGE
-</p>
-
-<h1>
-Ideas worth<br>
-<span>sharing.</span>
-</h1>
-
-<p>
-Discover stories, knowledge and perspectives
-from the RK BlogSphere community.
-</p>
-
-<a class="btn" href="#feed">
-Explore articles ↓
-</a>
-
-</div>
-
-<div class="heroArt">
-
-<div class="artcard">
-
-<span>✦</span>
-
-<h2>
-Write.<br>
-Share.<br>
-Grow.
-</h2>
-
-<small>CREATE · SHARE · INSPIRE</small>
-
-</div>
-
-</div>
-
+<!-- HOME HERO: RK BlogSphere editorial identity -->
+<section class="rkb-home-hero" id="home" aria-labelledby="home-title">
+  <div class="rkb-home-hero-inner">
+    <div class="rkb-home-copy">
+      <div class="rkb-home-kicker"><span class="rkb-kicker-dot"></span> A SPACE FOR CURIOUS MINDS</div>
+      <div class="rkb-home-brandline">
+        <img src="rk-blogspheere-logo.png" alt="" onerror="this.style.display='none'">
+        <span>RK BlogSphere <small>READ · LEARN · GROW</small></span>
+      </div>
+      <h1 id="home-title">Ideas that move you.<br><span>Stories that stay.</span></h1>
+      <p class="rkb-home-intro">Explore thoughtful articles, fresh perspectives and practical knowledge from a community that loves to learn, create and share.</p>
+      <div class="rkb-home-actions">
+        <a class="rkb-home-primary" href="#feed">Explore latest stories <span aria-hidden="true">↗</span></a>
+        <a class="rkb-home-secondary" href="phase2-articles.html">Browse all articles</a>
+      </div>
+      <div class="rkb-home-values" aria-label="Our community values">
+        <span><b>01</b> Discover ideas</span>
+        <span><b>02</b> Share knowledge</span>
+        <span><b>03</b> Grow together</span>
+      </div>
+    </div>
+    <div class="rkb-home-art" aria-hidden="true">
+      <div class="rkb-art-orbit rkb-art-orbit-one"></div>
+      <div class="rkb-art-orbit rkb-art-orbit-two"></div>
+      <div class="rkb-art-core"><span>RK</span><strong>BlogSphere</strong><small>CREATE · SHARE · INSPIRE</small></div>
+      <div class="rkb-art-note rkb-art-note-top"><span>✦</span><div><b>Ideas</b><small>Start something new</small></div></div>
+      <div class="rkb-art-note rkb-art-note-bottom"><span>↗</span><div><b>Knowledge</b><small>Keep growing every day</small></div></div>
+      <div class="rkb-art-spark rkb-art-spark-one">✧</div>
+      <div class="rkb-art-spark rkb-art-spark-two">✦</div>
+    </div>
+  </div>
+  <div class="rkb-hero-bottomline"><span>READ WITH CURIOSITY</span><span>WRITE WITH PURPOSE</span><span>GROW WITHOUT LIMITS</span></div>
 </section>
 
-<!-- PUBLIC QUICK LINKS -->
-
-<div class="page-links">
-
-<a class="btn secondary" href="phase2-articles.html">
-Explore Articles
-</a>
-
-<a class="btn secondary" href="about.html">
-About Us
-</a>
-
-<a class="btn secondary" href="contact.html">
-Contact Us
-</a>
-
-<a class="btn secondary" href="faq.html">
-FAQ
-</a>
-
-</div>
-
-<!-- ARTICLE SEARCH -->
-
-<section class="toolbar" id="feed">
-
-<input
-id="searchInput"
-placeholder="Search articles…"
-type="search">
-
-<select id="categoryFilter">
-<option value="">All categories</option>
-</select>
-
-<select id="articleSort" aria-label="Sort articles">
-<option value="newest">Newest first</option>
-<option value="oldest">Oldest first</option>
-<option value="title">Article title</option>
-</select>
-
-<button
-id="refreshBtn"
-class="btn secondary"
-type="button">
-Refresh
-</button>
-
+<!-- QUICK LINKS -->
+<section class="rkb-home-links" aria-label="Explore RK BlogSphere">
+  <a href="phase2-articles.html"><span>↗</span><div><strong>Explore Articles</strong><small>Ideas and stories for every day</small></div></a>
+  <a href="about.html"><span>✧</span><div><strong>About the Community</strong><small>What makes BlogSphere different</small></div></a>
+  <a href="contact.html"><span>✉</span><div><strong>Get in Touch</strong><small>Questions, feedback and support</small></div></a>
+  <a href="faq.html"><span>?</span><div><strong>Help Centre</strong><small>Find answers to common questions</small></div></a>
 </section>
 
-<!-- ARTICLE FEED -->
+<!-- ARTICLE DISCOVERY -->
+<section class="rkb-discover-section" id="feed">
+  <div class="rkb-section-heading">
+    <div><span class="rkb-section-eyebrow">FRESH FROM THE COMMUNITY</span><h2>Find your next <span>good read.</span></h2><p>Search the latest published stories and discover a new perspective.</p></div>
+    <a href="phase2-articles.html" class="rkb-view-all">View all articles <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="toolbar rkb-home-toolbar">
+    <label class="rkb-search-field"><span aria-hidden="true">⌕</span><input id="searchInput" placeholder="Search stories, topics and ideas…" type="search" aria-label="Search articles"></label>
+    <select id="categoryFilter" aria-label="Filter articles by category"><option value="">All categories</option></select>
+    <select id="articleSort" aria-label="Sort articles"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Article title</option></select>
+    <button id="refreshBtn" class="rkb-refresh-btn" type="button" aria-label="Refresh articles"><span aria-hidden="true">↻</span> Refresh</button>
+  </div>
+</section>
 
-<section>
-
-<div class="sectionhead">
-
-<h2>Latest stories</h2>
-
-<span id="feedStatus">
-Loading…
-</span>
-
-</div>
-
-<div id="posts" class="posts home-article-grid"></div>
-
+<!-- LATEST ARTICLES -->
+<section class="rkb-latest-section" aria-labelledby="latest-title">
+  <div class="sectionhead rkb-latest-heading">
+    <div><span class="rkb-section-eyebrow">THE LATEST EDITION</span><h2 id="latest-title">Latest stories</h2></div>
+    <span id="feedStatus" aria-live="polite">Loading…</span>
+  </div>
+  <div id="posts" class="posts home-article-grid"></div>
 </section>
 
 <!-- NEWSLETTER -->
@@ -450,22 +392,7 @@ Stay connected with stories and ideas.
 
 <div class="modalcard">
 
-<button
-id="closeModal"
-class="close"
-type="button">
-×
-</button>
-
-<div class="rkb-logo-frame">
-
-<img
-src="rk-blogspheere-logo.png"
-class="rkb-logo-image rkb-auth-logo"
-alt="RK BlogSphere"
-onerror="this.style.display='none'">
-
-</div>
+<button id="closeModal" class="close" type="button" aria-label="Close dialog">×</button>
 
 <div id="modalContent"></div>
 
@@ -491,7 +418,6 @@ onerror="this.style.display='none'">
 
 <script src="scroll-top.js"></script>
 
-<script src="theme-toggle.js"></script>
 
 <script src="reading-progress.js"></script>
 

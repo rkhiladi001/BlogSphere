@@ -198,3 +198,82 @@ h1, h2, h3 { color: #152849; letter-spacing: -.035em; }
 .rk-role-card:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
 .rk-role-card-open{letter-spacing:.2px}
 @media(prefers-reduced-motion:reduce){.rk-role-card,.rk-role-stat{transition:none!important}}
+
+
+/* Auto-fit header brand image: retain its native proportions, never add a white tile. */
+#siteHeader .rk-header-logo-img {
+  display: block !important; width: auto !important; height: auto !important;
+  max-width: min(23vw, 220px) !important; max-height: 92px !important;
+  object-fit: contain !important; object-position: center !important;
+  padding: 0 !important; margin: 0 !important; border: 0 !important; border-radius: 0 !important;
+  background: transparent !important; box-shadow: none !important; filter: drop-shadow(0 6px 12px rgba(0,0,0,.13));
+}
+#siteHeader .rk-brand { min-height: 92px; }
+#siteHeader .rk-profile-btn, #siteHeader .rk-profile-avatar { background: transparent !important; box-shadow: none !important; }
+#siteHeader .rk-profile-avatar { background: #6178df !important; }
+
+/* User-controlled light/dark reading mode (saved locally by the shared header). */
+html[data-rk-mode="light"] { color-scheme: light; }
+html[data-rk-mode="dark"] { color-scheme: dark; }
+html[data-rk-mode="dark"] body {
+  color: #e7edf9 !important;
+  background: radial-gradient(ellipse at 12% 0%, rgba(66,91,185,.16), transparent 34rem),
+             radial-gradient(ellipse at 92% 14%, rgba(117,74,197,.13), transparent 32rem), #0b1220 !important;
+}
+html[data-rk-mode="dark"] main,
+html[data-rk-mode="dark"] .p2-container,
+html[data-rk-mode="dark"] .p3-container,
+html[data-rk-mode="dark"] .p4-container,
+html[data-rk-mode="dark"] .p5-container,
+html[data-rk-mode="dark"] .p6-container,
+html[data-rk-mode="dark"] .rkg-shell { color: #e7edf9 !important; }
+html[data-rk-mode="dark"] h1,
+html[data-rk-mode="dark"] h2,
+html[data-rk-mode="dark"] h3,
+html[data-rk-mode="dark"] h4,
+html[data-rk-mode="dark"] label,
+html[data-rk-mode="dark"] .sectionhead h2 { color: #edf2ff !important; }
+html[data-rk-mode="dark"] p,
+html[data-rk-mode="dark"] li,
+html[data-rk-mode="dark"] .muted,
+html[data-rk-mode="dark"] .p2-muted,
+html[data-rk-mode="dark"] .p4-muted { color: #b6c1d6; }
+html[data-rk-mode="dark"] .p2-card,
+html[data-rk-mode="dark"] .p4-card,
+html[data-rk-mode="dark"] .p4-item,
+html[data-rk-mode="dark"] .p3-related-card,
+html[data-rk-mode="dark"] .p3-comment,
+html[data-rk-mode="dark"] .rkg-upload-panel,
+html[data-rk-mode="dark"] .rkg-image-card,
+html[data-rk-mode="dark"] .writebox,
+html[data-rk-mode="dark"] .dashbox,
+html[data-rk-mode="dark"] .p5-card,
+html[data-rk-mode="dark"] .p6-card,
+html[data-rk-mode="dark"] .modalcard,
+html[data-rk-mode="dark"] .p4-empty { background: #151f32 !important; color: #e7edf9 !important; border-color: #293750 !important; }
+html[data-rk-mode="dark"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-rk-mode="dark"] select,
+html[data-rk-mode="dark"] textarea { color: #edf2ff !important; background: #101a2b !important; border-color: #34445f !important; }
+html[data-rk-mode="dark"] input::placeholder,
+html[data-rk-mode="dark"] textarea::placeholder { color: #8493ad !important; }
+html[data-rk-mode="dark"] .modal { background: rgba(1,5,14,.82) !important; }
+html[data-rk-mode="dark"] .single-post .post-content,
+html[data-rk-mode="dark"] .p3-content { color: #d3deef !important; }
+html[data-rk-mode="dark"] .rk-site-footer { background: linear-gradient(125deg,#050b17,#111f3b 58%,#202d59) !important; }
+html[data-rk-mode="dark"] .rk-notification-panel { background: #121d30 !important; border-color: #33445f; color: #e7edf9; }
+html[data-rk-mode="dark"] .rk-notification-panel-head { background: rgba(18,29,48,.98); border-color: #2b3b55; }
+html[data-rk-mode="dark"] .rk-notification-panel-head strong,
+html[data-rk-mode="dark"] .rk-notification-item-content > strong,
+html[data-rk-mode="dark"] .rk-notification-empty strong { color: #edf2ff; }
+html[data-rk-mode="dark"] .rk-notification-item { border-color: #2a3952; }
+html[data-rk-mode="dark"] .rk-notification-item-content p,
+html[data-rk-mode="dark"] .rk-notification-empty p { color: #aab8cf; }
+
+@media (max-width: 900px) {
+  #siteHeader .rk-header-logo-img { max-width: min(21vw, 180px) !important; max-height: 76px !important; }
+  #siteHeader .rk-brand { min-height: 78px; }
+}
+@media (max-width: 680px) {
+  #siteHeader .rk-header-logo-img { max-width: min(37vw, 138px) !important; max-height: 62px !important; }
+  #siteHeader .rk-brand { min-height: 64px; }
+}
