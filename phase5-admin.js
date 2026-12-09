@@ -172,6 +172,7 @@ async function initialize() {
 
     await loadOverview();
     await loadUsers();
+    await loadUserActivity();
     await loadLogs();
     await loadSettings();
     const requestedSection = location.hash === "#p5-vault" ? "vault" : "";
@@ -274,9 +275,20 @@ function setupEvents() {
   });
   bind("p5UserSearch", "input", renderUsers);
   bind("p5UserRoleFilter", "change", renderUsers);
-  bind("p5RefreshUsers", "click", loadUsers);
+  bind("p5UserStatusFilter", "change", renderUsers);
+  bind("p5RefreshUsers", "click", refreshUserManagement);
   bind("p5ExportUsers", "click", exportUsersCSV);
   bind("p5UserTable", "click", handleUserTableAction);
+  bind("p5UserTable", "change", handleUserTableChange);
+  bind("p5UsersSelectAll", "change", toggleAllVisibleUsers);
+  bind("p5BulkSuspend", "click", () => bulkSetUserStatus("suspended"));
+  bind("p5BulkActivate", "click", () => bulkSetUserStatus("active"));
+  bind("p5InviteUserForm", "submit", inviteUser);
+  bind("p5UserDetail", "submit", event => { if (event.target?.id === "p5UserEditForm") saveUserProfile(event); });
+  bind("p5UserDetail", "click", event => {
+    if (event.target.closest("[data-user-detail-close]")) { const detail = $("p5UserDetail"); if (detail) detail.hidden = true; }
+  });
+  bind("p5UserActivityRefresh", "click", loadUserActivity);
 
   document.querySelectorAll("[data-setting]").forEach(button => {
     button.addEventListener("click", () => saveSetting(button.dataset.setting));
@@ -304,101 +316,337 @@ async function loadOverview() {
   }
 }
 
-/* USERS — Super Admin only. Uses the existing protected Phase 5 RPCs. */
+/* COMPLETE USER MANAGEMENT — all privileged operations use a protected Edge Function */
+
+async function callUserAdmin(action, payload = {}) {
+  const { data, error } = await db.functions.invoke("rk-user-admin", {
+    body: { action, ...payload }
+  });
+  if (error) {
+    let details = "";
+    try {
+      const response = error.context;
+      if (response && typeof response.json === "function") {
+        const body = await response.json();
+        details = body?.error || body?.message || "";
+      }
+    } catch (_) {}
+    throw new Error(details || error.message || "User management service failed.");
+  }
+  if (data?.error) throw new Error(data.error);
+  return data || {};
+}
+
+function userRole(user) {
+  const role = String(user.role || "user").trim().toLowerCase();
+  return role === "user" ? "reader" : (roles.includes(role) ? role : "reader");
+}
+
+function userIsSuspended(user) {
+  if (user.is_suspended === true) return true;
+  if (!user.banned_until) return false;
+  const date = new Date(user.banned_until);
+  return !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
+}
+
+function userStatus(user) {
+  return userIsSuspended(user) ? "suspended" : "active";
+}
+
+async function refreshUserManagement() {
+  await loadUsers();
+  await loadUserActivity();
+}
 
 async function loadUsers() {
+  const table = $("p5UserTable");
+  if (table) table.innerHTML = '<tr><td colspan="9">Loading user accounts from Supabase Auth…</td></tr>';
+  setText("p5UserInfo", "Connecting to the secure user service…");
   try {
-    const userTable = $("p5UserTable");
-    if (userTable) userTable.innerHTML = '<tr><td colspan="7">Loading users...</td></tr>';
-    users = await rpc("p5_get_users") || [];
-    if (!Array.isArray(users)) throw new Error("User service returned an unexpected response.");
+    const result = await callUserAdmin("list_users");
+    users = Array.isArray(result.users) ? result.users : [];
     renderUserStats();
     renderUsers();
     renderAdmins();
-    setText("p5UserInfo", `Loaded ${users.length} member record(s). Role changes are saved through the protected database function.`);
+    setText("p5UserInfo", `Loaded ${users.length} user account(s). Profile and Auth account information are combined from the protected server service.`);
   } catch (error) {
-    const userTable = $("p5UserTable");
-    if (userTable) userTable.innerHTML = `<tr><td colspan="7">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
+    users = [];
+    renderUserStats();
+    if (table) table.innerHTML = `<tr><td colspan="9">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
+    setText("p5UserInfo", `User service setup required: ${error.message}. Run the included SQL and deploy the rk-user-admin Edge Function.`);
     message("User loading error: " + error.message);
   }
 }
 
-function normalizedRole(user) {
-  const role = String(user.role || "user").toLowerCase();
-  return roles.includes(role) ? role : "user";
-}
-
 function renderUserStats() {
-  const count = role => users.filter(user => normalizedRole(user) === role).length;
+  const count = role => users.filter(user => userRole(user) === role).length;
   setText("p5UserTotal", users.length);
-  setText("p5UserReaders", count("reader") + count("user"));
+  setText("p5UserActive", users.filter(user => !userIsSuspended(user)).length);
+  setText("p5UserSuspended", users.filter(userIsSuspended).length);
+  setText("p5UserUnverified", users.filter(user => !user.email_confirmed_at).length);
+  setText("p5UserReaders", count("reader"));
   setText("p5UserContributors", count("contributor"));
   setText("p5UserAuthors", count("author"));
   setText("p5UserEditors", count("editor"));
   setText("p5UserAdmins", count("admin") + count("super_admin"));
 }
 
-function renderUsers() {
+function visibleFilteredUsers() {
   const search = ($("p5UserSearch")?.value || "").toLowerCase().trim();
   const roleFilter = $("p5UserRoleFilter")?.value || "";
-  const filtered = users.filter(user => {
-    const haystack = [user.full_name, user.username, user.email, user.phone, user.bio]
+  const statusFilter = $("p5UserStatusFilter")?.value || "";
+  return users.filter(user => {
+    const haystack = [user.id, user.full_name, user.username, user.email, user.phone, user.bio]
       .map(value => String(value || "").toLowerCase()).join(" ");
-    const role = normalizedRole(user);
-    return (!search || haystack.includes(search)) && (!roleFilter || role === roleFilter);
+    const role = userRole(user);
+    const status = userStatus(user);
+    const verified = !!user.email_confirmed_at;
+    return (!search || haystack.includes(search))
+      && (!roleFilter || role === roleFilter)
+      && (!statusFilter || (statusFilter === "unverified" ? !verified : status === statusFilter));
   });
+}
+
+function renderUsers() {
   const tbody = $("p5UserTable");
   if (!tbody) return;
+  const filtered = visibleFilteredUsers();
+  const selectAll = $("p5UsersSelectAll");
+  if (selectAll) selectAll.checked = false;
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="7">No matching members found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9">No matching user accounts found.</td></tr>';
+    updateSelectedCount();
     return;
   }
   tbody.innerHTML = filtered.map(user => {
-    const role = normalizedRole(user);
-    const roleOptions = roles.map(r => `<option value="${escapeHTML(r)}" ${r === role ? "selected" : ""}>${escapeHTML(r.replaceAll("_", " "))}</option>`).join("");
-    const avatar = user.avatar_url ? `<img class="p5-user-avatar" src="${escapeHTML(user.avatar_url)}" alt="" loading="lazy">` : `<span class="p5-user-avatar p5-user-avatar-fallback">${escapeHTML((user.full_name || user.username || "U").trim().slice(0,1).toUpperCase())}</span>`;
-    return `<tr>
-      <td><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.id || "")}</small></span></div></td>
-      <td>${escapeHTML(user.email || "—")}${user.email_confirmed_at ? '<small class="p5-user-verified">Email confirmed</small>' : ''}</td>
-      <td>${escapeHTML(user.username || "—")}</td>
+    const role = userRole(user);
+    const roleOptions = ["reader", "contributor", "author", "editor", "admin", "super_admin"]
+      .map(item => `<option value="${item}" ${item === role ? "selected" : ""}>${escapeHTML(item.replaceAll("_", " "))}</option>`).join("");
+    const avatar = user.avatar_url
+      ? `<img class="p5-user-avatar" src="${escapeHTML(user.avatar_url)}" alt="" loading="lazy">`
+      : `<span class="p5-user-avatar p5-user-avatar-fallback">${escapeHTML((user.full_name || user.username || "U").trim().slice(0,1).toUpperCase())}</span>`;
+    const suspended = userIsSuspended(user);
+    const verified = !!user.email_confirmed_at;
+    const isSelf = String(user.id) === String(superAdminUserId);
+    return `<tr data-user-row="${escapeHTML(user.id)}">
+      <td><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
+      <td><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td>${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${verified ? "is-verified" : "is-unverified"}">${verified ? "Email verified" : "Email not verified"}</small></td>
       <td>${escapeHTML(user.phone || "—")}</td>
-      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}">${roleOptions}</select></td>
+      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf ? "disabled" : ""}>${roleOptions}</select></td>
+      <td><span class="p5-user-status ${suspended ? "is-suspended" : "is-active"}">${suspended ? "Suspended" : "Active"}</span></td>
+      <td>${escapeHTML(formatDate(user.last_sign_in_at))}</td>
       <td>${escapeHTML(formatDate(user.created_at))}</td>
-      <td><div class="p5-user-actions"><button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View</button><button class="btn" type="button" data-role-save="${escapeHTML(user.id)}">Save role</button></div></td>
+      <td><div class="p5-user-actions">
+        <button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View / Edit</button>
+        <button class="btn" type="button" data-role-save="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>Save Role</button>
+        <button class="btn ${suspended ? "" : "secondary"}" type="button" data-user-action="${suspended ? "activate" : "suspend"}" data-user-id="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>${suspended ? "Activate" : "Suspend"}</button>
+        ${verified ? "" : `<button class="btn secondary" type="button" data-user-action="verify" data-user-id="${escapeHTML(user.id)}">Verify Email</button>`}
+        <button class="btn secondary" type="button" data-user-action="reset" data-user-id="${escapeHTML(user.id)}" ${user.email ? "" : "disabled"}>Send Password Reset</button>
+      </div></td>
     </tr>`;
   }).join("");
+  updateSelectedCount();
 }
 
 function handleUserTableAction(event) {
   const view = event.target.closest("[data-user-view]");
   if (view) { showUserDetails(view.dataset.userView); return; }
-  const save = event.target.closest("[data-role-save]");
-  if (save) updateRole(save.dataset.roleSave);
+  const roleSave = event.target.closest("[data-role-save]");
+  if (roleSave) { updateRole(roleSave.dataset.roleSave); return; }
+  const action = event.target.closest("[data-user-action]");
+  if (!action) return;
+  const id = action.dataset.userId;
+  const actionName = action.dataset.userAction;
+  if (actionName === "suspend") setUserStatus(id, "suspended");
+  if (actionName === "activate") setUserStatus(id, "active");
+  if (actionName === "verify") verifyUserEmail(id);
+  if (actionName === "reset") sendUserPasswordReset(id);
+}
+
+function handleUserTableChange(event) {
+  if (event.target.matches("[data-user-select]")) updateSelectedCount();
+}
+
+function selectedUserIds() {
+  return Array.from(document.querySelectorAll("[data-user-select]:checked"))
+    .map(input => input.dataset.userSelect).filter(Boolean);
+}
+
+function updateSelectedCount() {
+  const count = selectedUserIds().length;
+  setText("p5UsersSelectedCount", `${count} selected`);
+}
+
+function toggleAllVisibleUsers(event) {
+  const checked = !!event.target.checked;
+  const ids = new Set(visibleFilteredUsers().map(user => String(user.id)));
+  document.querySelectorAll("[data-user-select]").forEach(input => {
+    if (ids.has(String(input.dataset.userSelect))) input.checked = checked;
+  });
+  updateSelectedCount();
+}
+
+async function bulkSetUserStatus(status) {
+  const ids = selectedUserIds().filter(id => id !== String(superAdminUserId));
+  if (!ids.length) { message("Select at least one other user first."); return; }
+  const label = status === "suspended" ? "suspend" : "activate";
+  if (!confirm(`${label[0].toUpperCase() + label.slice(1)} ${ids.length} selected account(s)? Super Admin accounts are protected.`)) return;
+  try {
+    message(`Updating ${ids.length} account(s)…`);
+    const result = await callUserAdmin("bulk_status", { user_ids: ids, status });
+    message(`Bulk update finished. Updated: ${result.updated_count ?? 0}; skipped/failed: ${result.failed_count ?? 0}.`);
+    await refreshUserManagement();
+  } catch (error) { message("Bulk update failed: " + error.message); }
 }
 
 function showUserDetails(userId) {
   const user = users.find(item => String(item.id) === String(userId));
-  if (!user) return;
   const detail = $("p5UserDetail");
+  if (!user || !detail) return;
   const fields = [
-    ["Full name", user.full_name], ["Username", user.username], ["Email", user.email],
-    ["Phone", user.phone], ["Role", normalizedRole(user).replaceAll("_", " ")],
-    ["Bio", user.bio], ["Joined", formatDate(user.created_at)],
-    ["Last updated", formatDate(user.updated_at)],
-    ["Email confirmation", user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "Not confirmed / not provided by user service"],
-    ["Account status", user.is_active === false ? "Inactive" : (user.is_active === true ? "Active" : "Not provided by user service")]
+    ["User ID", user.id], ["Email", user.email], ["Role", userRole(user).replaceAll("_", " ")],
+    ["Email verified", user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "No"],
+    ["Account status", userIsSuspended(user) ? "Suspended" : "Active"],
+    ["Last sign-in", formatDate(user.last_sign_in_at)], ["Joined", formatDate(user.created_at)],
+    ["Last updated", formatDate(user.updated_at)]
   ];
-  if (!detail) return;
-  detail.innerHTML = `<div class="p5-user-detail-head"><div><span class="p5-eyebrow">MEMBER PROFILE</span><h3>${escapeHTML(user.full_name || user.username || "Member")}</h3></div><button type="button" class="btn secondary" id="p5UserDetailClose">Close</button></div><dl>${fields.filter(([,value]) => value !== undefined && value !== null && value !== "").map(([label,value]) => `<div><dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd></div>`).join("")}</dl>`;
+  detail.innerHTML = `<div class="p5-user-detail-head"><div><span class="p5-eyebrow">MEMBER PROFILE</span><h3>${escapeHTML(user.full_name || user.username || "Member")}</h3></div><button type="button" class="btn secondary" data-user-detail-close>Close</button></div>
+    <dl>${fields.map(([label,value]) => `<div><dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd></div>`).join("")}</dl>
+    <form id="p5UserEditForm" class="p5-user-edit-form" data-edit-user-id="${escapeHTML(user.id)}">
+      <h4>Edit Profile Details</h4>
+      <label>Full name<input id="p5EditFullName" maxlength="80" value="${escapeHTML(user.full_name || "")}" required></label>
+      <label>Username<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" required pattern="[A-Za-z0-9_]{3,30}" title="3–30 letters, numbers or underscores"></label>
+      <label>Phone<input id="p5EditPhone" maxlength="30" value="${escapeHTML(user.phone || "")}" inputmode="tel"></label>
+      <label class="p5-user-edit-bio">Bio<textarea id="p5EditBio" maxlength="500" rows="3">${escapeHTML(user.bio || "")}</textarea></label>
+      <div class="p5-user-edit-actions"><button class="btn" type="submit">Save Profile</button><button class="btn secondary" type="button" data-user-detail-close>Close</button></div>
+    </form>`;
   detail.hidden = false;
-  $("p5UserDetailClose")?.addEventListener("click", () => { detail.hidden = true; });
   detail.scrollIntoView?.({behavior:"smooth", block:"nearest"});
 }
 
+async function saveUserProfile(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const userId = form.dataset.editUserId;
+  const patch = {
+    user_id: userId,
+    full_name: $("p5EditFullName")?.value.trim() || "",
+    username: $("p5EditUsername")?.value.trim() || "",
+    phone: $("p5EditPhone")?.value.trim() || "",
+    bio: $("p5EditBio")?.value.trim() || ""
+  };
+  if (!patch.full_name) { message("Full name is required."); return; }
+  if (!/^[A-Za-z0-9_]{3,30}$/.test(patch.username)) { message("Username must be 3–30 letters, numbers or underscores."); return; }
+  try {
+    message("Saving user profile…");
+    await callUserAdmin("update_profile", patch);
+    message("User profile updated successfully.");
+    await loadUsers();
+    showUserDetails(userId);
+    await loadUserActivity();
+  } catch (error) { message("Profile update failed: " + error.message); }
+}
+
+async function updateRole(userId) {
+  const select = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!select || !target) return;
+  const newRole = select.value;
+  if (!roles.includes(newRole) || newRole === "user") { message("Choose one of the six supported roles."); return; }
+  if (String(userId) === String(superAdminUserId)) { message("You cannot change your own Super Admin role here."); return; }
+  if (!confirm(`Change ${target.full_name || target.email || "this user"} to ${newRole.replaceAll("_", " ")}?`)) return;
+  try {
+    message("Updating user role securely…");
+    await callUserAdmin("update_role", { user_id: userId, role: newRole });
+    message("User role updated successfully.");
+    await loadUsers(); await loadOverview(); await loadUserActivity(); await loadLogs();
+  } catch (error) { message("Role update failed: " + error.message); console.error(error); }
+}
+
+async function setUserStatus(userId, status) {
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!target) return;
+  if (String(userId) === String(superAdminUserId)) { message("Your own account cannot be suspended from this panel."); return; }
+  const actionLabel = status === "suspended" ? "suspend" : "reactivate";
+  if (!confirm(`${actionLabel[0].toUpperCase() + actionLabel.slice(1)} ${target.full_name || target.email || "this account"}?`)) return;
+  try {
+    message(status === "suspended" ? "Suspending account…" : "Reactivating account…");
+    await callUserAdmin("set_status", { user_id: userId, status });
+    message(status === "suspended" ? "Account suspended. New sign-ins and token refreshes will be blocked; an already-issued access token can remain valid until its expiry." : "Account reactivated.");
+    await loadUsers(); await loadUserActivity();
+  } catch (error) { message("Account status update failed: " + error.message); }
+}
+
+async function verifyUserEmail(userId) {
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!target) return;
+  if (target.email_confirmed_at) { message("This email is already verified."); return; }
+  if (!confirm(`Mark ${target.email || "this user's email"} as verified? Only do this after checking the user's identity.`)) return;
+  try {
+    message("Verifying email address…");
+    await callUserAdmin("verify_email", { user_id: userId });
+    message("Email verification updated.");
+    await loadUsers(); await loadUserActivity();
+  } catch (error) { message("Email verification failed: " + error.message); }
+}
+
+async function sendUserPasswordReset(userId) {
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!target?.email) { message("This account does not have an email address."); return; }
+  if (!confirm(`Send a password reset email to ${target.email}?`)) return;
+  try {
+    message("Requesting password reset email…");
+    const { error } = await db.auth.resetPasswordForEmail(target.email, {
+      redirectTo: `${location.origin}/reset-password.html`
+    });
+    if (error) throw error;
+    message("Password reset request submitted. The email provider may take a short time to deliver it.");
+    await recordClientAudit("password_reset_requested", userId, {email:target.email});
+  } catch (error) { message("Password reset request failed: " + error.message); }
+}
+
+async function recordClientAudit(action, targetUserId, details = {}) {
+  try { await callUserAdmin("record_activity", { activity_action: action, target_user_id: targetUserId, details }); }
+  catch (error) { console.warn("Could not save user activity:", error); }
+}
+
+async function inviteUser(event) {
+  event.preventDefault();
+  const fullName = $("p5InviteName")?.value.trim() || "";
+  const email = $("p5InviteEmail")?.value.trim().toLowerCase() || "";
+  if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Enter a full name and valid email address."); return; }
+  try {
+    message("Sending invitation…");
+    await callUserAdmin("invite_user", { email, full_name: fullName, redirect_to: `${location.origin}/index.html` });
+    $("p5InviteUserForm")?.reset();
+    message(`Invitation sent to ${email}. New members start as Reader.`);
+    await loadUsers(); await loadUserActivity();
+  } catch (error) { message("Invitation failed: " + error.message); }
+}
+
+async function loadUserActivity() {
+  const tbody = $("p5UserActivityTable");
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4">Loading activity…</td></tr>';
+  try {
+    const result = await callUserAdmin("list_activity");
+    const items = Array.isArray(result.activities) ? result.activities : [];
+    if (!tbody) return;
+    tbody.innerHTML = items.length ? items.map(item => `<tr>
+      <td>${escapeHTML(String(item.action || "").replaceAll("_", " "))}</td>
+      <td>${escapeHTML(item.target_user_id || "—")}</td>
+      <td><code>${escapeHTML(JSON.stringify(item.details || {}))}</code></td>
+      <td>${escapeHTML(formatDate(item.created_at))}</td>
+    </tr>`).join("") : '<tr><td colspan="4">No user-management activity recorded yet.</td></tr>';
+  } catch (error) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="4">Activity could not be loaded: ${escapeHTML(error.message)}</td></tr>`;
+  }
+}
+
 function exportUsersCSV() {
-  const columns = ["id", "full_name", "username", "email", "phone", "role", "created_at"];
+  const columns = ["id", "full_name", "username", "email", "phone", "role", "email_confirmed_at", "last_sign_in_at", "created_at", "banned_until"];
   const quote = value => `"${String(value ?? "").replaceAll('"', '""')}"`;
-  const csv = [columns.join(","), ...users.map(user => columns.map(key => quote(key === "role" ? normalizedRole(user) : user[key])).join(","))].join("\r\n");
+  const csv = [columns.join(","), ...users.map(user => columns.map(key => quote(key === "role" ? userRole(user) : user[key])).join(","))].join("\r\n");
   const blob = new Blob(["\ufeff" + csv], {type:"text/csv;charset=utf-8;"});
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -406,49 +654,14 @@ function exportUsersCSV() {
   document.body.appendChild(link); link.click(); link.remove(); URL.revokeObjectURL(url);
 }
 
-async function updateRole(userId) {
-  const select = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
-  if (!select) return;
-  const target = users.find(user => String(user.id) === String(userId));
-  const newRole = select.value;
-  if (!roles.includes(newRole)) { message("Invalid role selected."); return; }
-  if (target?.role === "super_admin" && newRole !== "super_admin") {
-    if (!confirm("This account is a Super Admin. Demoting it can remove its full control. Continue?")) return;
-  } else if (!confirm("Change this member's role to " + newRole.replaceAll("_", " ") + "?")) return;
-  try {
-    message("Updating member role...");
-    await rpc("p5_update_user_role", {p_user_id:userId, p_role:newRole});
-    message("Role updated successfully.");
-    await loadUsers(); await loadOverview(); await loadLogs();
-  } catch (error) {
-    message("Role update failed: " + error.message + ". Check that the existing protected p5_update_user_role RPC permits this role.");
-    console.error(error);
-  }
-}
-
 /* ADMIN LIST */
-
 function renderAdmins() {
-
-  const adminUsers = users.filter(user =>
-    ["admin", "super_admin"].includes(user.role)
-  );
-
+  const adminUsers = users.filter(user => ["admin", "super_admin"].includes(userRole(user)));
   const adminList = $("p5AdminList");
   if (!adminList) return;
-  adminList.innerHTML = adminUsers.length
-    ? adminUsers.map(user => `
-        <div class="p5-system-item">
-          <strong>
-            ${escapeHTML(user.full_name || user.username || "User")}
-          </strong>
-          <br>
-          ${escapeHTML(user.email || "")}
-          <br>
-          Role: ${escapeHTML(user.role)}
-        </div>
-      `).join("")
-    : "<p>No admins found.</p>";
+  adminList.innerHTML = adminUsers.length ? adminUsers.map(user => `
+    <div class="p5-system-item"><strong>${escapeHTML(user.full_name || user.username || "User")}</strong><br>${escapeHTML(user.email || "")}<br>Role: ${escapeHTML(userRole(user))}<br>Status: ${userIsSuspended(user) ? "Suspended" : "Active"}</div>
+  `).join("") : "<p>No admins found.</p>";
 }
 
 /* ARTICLE MANAGEMENT — Super Admin only */

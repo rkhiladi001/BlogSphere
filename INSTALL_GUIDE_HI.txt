@@ -1,35 +1,88 @@
-RK BLOGSPHERE — PHASE 5 NULL TEXTCONTENT ERROR FIX
-=================================================
+RK BLOGSPHERE — COMPLETE USER MANAGEMENT UPDATE
+===============================================
 
-यह अपडेट Super Admin page पर दिख रहे इस error को ठीक करता है:
-Phase 5 error: Cannot set properties of null (setting 'textContent')
+WHAT IS INCLUDED
+----------------
+1. User directory joined with Supabase Auth accounts and public.profiles.
+2. Search by name, email, username, phone or user ID.
+3. Filters for six roles and Active / Suspended / Email Not Verified.
+4. User statistics (total, active, suspended, unverified and role counts).
+5. Invite a new member by email (new invitees start as Reader).
+6. View and edit Full Name, Username, Phone and Bio.
+7. Change role: Reader, Contributor, Author, Editor, Admin, Super Admin.
+8. Suspend / Reactivate Auth accounts (server-side ban/unban). A ban prevents new sign-ins/refreshes; already-issued access tokens remain valid until expiry.
+9. Mark an email as verified (Super Admin action).
+10. Send password-reset email through Supabase Auth.
+11. Select and bulk suspend/reactivate up to 50 selected users.
+12. Export the user directory to CSV.
+13. User Management activity log.
 
-क्या बदला गया:
-- Optional footer year (p5Year) न मिलने पर JavaScript रुकती नहीं है।
-- Overview और User Management counters अब missing HTML elements पर crash नहीं करते।
-- Phase 5 event listeners optional-safe किए गए हैं, ताकि पुराने HTML/cache के कारण पूरा panel बंद न हो।
-- Vault, User Directory और System Status के कुछ optional UI targets पर null guards जोड़े गए हैं।
-- HTML में Phase 5 CSS/JS के लिए version query जोड़ी है ताकि browser पुरानी cached JavaScript न चलाए।
+FILES
+-----
+phase5-admin.html
+phase5-admin.js
+phase5-admin.css
+RK_BlogSphere_User_Management_Setup.sql
+supabase/functions/rk-user-admin/index.ts
 
-कौन-सी files replace करनी हैं:
-1. phase5-admin.html
-2. phase5-admin.js
-3. phase5-admin.css
+INSTALLATION — DO IN THIS ORDER
+--------------------------------
+A. DATABASE
+1. Open Supabase Dashboard > SQL Editor > New query.
+2. Open RK_BlogSphere_User_Management_Setup.sql from this ZIP.
+3. Copy the complete SQL and Run it once.
+4. Confirm the query finishes successfully. It adds the optional phone column if missing,
+   updates the profiles.role check constraint to allow the six current roles plus legacy
+   'user', and creates the private activity-log table. It does not delete posts or accounts.
 
-INSTALL:
-1. अपनी मौजूदा website project folder का backup रखें।
-2. ZIP extract करें।
-3. इन तीन files को project के उसी root folder में replace/merge करें जहाँ आपकी मौजूदा phase5-admin.html है।
-4. config.js, common-header.js, common-header.css, style.css, footer या Supabase files को replace/delete न करें।
-5. पूरा मौजूदा website project Netlify पर redeploy करें; केवल यह changed-files ZIP Netlify पर अलग site की तरह deploy न करें।
-6. Browser में RK BlogSphere खोलें और hard refresh करें। Android Chrome में page reload करें; जरूरत पड़े तो site cache clear करके दोबारा खोलें।
+B. EDGE FUNCTION (REQUIRED FOR REAL USER ACTIONS)
+1. Supabase Dashboard > Edge Functions > Deploy a new function.
+2. Function name: rk-user-admin
+3. Paste the complete code from supabase/functions/rk-user-admin/index.ts and deploy.
+4. In Edge Function Secrets, set:
+   - SUPABASE_URL = https://YOUR_PROJECT.supabase.co
+   - SUPABASE_ANON_KEY = your existing public/anon key, OR use
+     SUPABASE_PUBLISHABLE_KEY = your sb_publishable_... key
+   - SUPABASE_SERVICE_ROLE_KEY = your server-side service_role key, OR use
+     SUPABASE_SECRET_KEY = your sb_secret_... key
+5. Use the service_role / secret key ONLY in Edge Function Secrets. Never put it in
+   config.js, HTML, browser JavaScript, GitHub public files or Netlify frontend variables.
+6. Leave JWT verification enabled (the default). The function verifies the caller's
+   signed-in user and independently checks profiles.role = 'super_admin' before actions.
 
-SUPABASE:
-- इस fix में कोई SQL नहीं है।
-- Existing Supabase project, tables और data को नहीं बदला गया है।
-- यह frontend null-reference / cached-script issue का fix है।
+C. WEBSITE FILES
+1. Extract this ZIP.
+2. Replace only these three files in the Netlify website project root:
+   - phase5-admin.html
+   - phase5-admin.js
+   - phase5-admin.css
+3. Add the `supabase/functions/rk-user-admin/index.ts` file to your Supabase function
+   project if using the CLI workflow. Do not upload it to the public Netlify root.
+4. Keep config.js, common-header.js, common-header.css, app.js and all other pages unchanged.
+5. Redeploy the full existing website project to Netlify.
 
-TEST STATUS:
-- phase5-admin.js: Node syntax check passed.
-- ZIP integrity: checked.
-- Live Netlify/Supabase account testing इस package में नहीं की गई है।
+D. AUTH URL FOR PASSWORD RESET / INVITES
+1. Supabase Dashboard > Authentication > URL Configuration.
+2. Add https://rkblogsphere.netlify.app/reset-password.html to Redirect URLs if that
+   page exists in your current website. If your reset page has a different filename,
+   update the redirect URL in phase5-admin.js to match it.
+3. Ensure the Invite User email template and Password Recovery email template are enabled.
+
+IMPORTANT SAFETY BEHAVIOUR
+--------------------------
+- Only a Super Admin can call the function; Admin/Editor accounts are rejected server-side.
+- Your own account cannot be role-changed or suspended from this panel.
+- Super Admin accounts cannot be suspended by this user-management action. Supabase access tokens are stateless and an already-issued token can remain valid until expiry even after a ban; the ban blocks new sign-ins and refreshes.
+- The last Super Admin cannot be demoted.
+- Permanent delete is intentionally not provided. The base BlogSphere schema uses
+  cascading foreign keys from profiles to posts/comments, so deleting an Auth user can
+  permanently delete authored content. Suspend/reactivate instead to preserve history.
+- Password reset is a Supabase Auth email request; actual delivery depends on the project's
+  configured email provider/templates and the allowed redirect URL.
+- Email verification should only be marked manually after checking the member's identity.
+
+TESTING LIMITS
+--------------
+JavaScript syntax and ZIP integrity are checked during package creation. I cannot run
+this against your private live Supabase project from here. After deployment, test with
+one separate non-admin test account before changing real members' roles/statuses.
