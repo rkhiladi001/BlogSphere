@@ -1,88 +1,90 @@
-RK BLOGSPHERE — COMPLETE USER MANAGEMENT UPDATE
-===============================================
+RK BLOGSPHERE — USER MANAGEMENT COMPLETE REBUILD
+=================================================
 
-WHAT IS INCLUDED
-----------------
-1. User directory joined with Supabase Auth accounts and public.profiles.
-2. Search by name, email, username, phone or user ID.
-3. Filters for six roles and Active / Suspended / Email Not Verified.
-4. User statistics (total, active, suspended, unverified and role counts).
-5. Invite a new member by email (new invitees start as Reader).
-6. View and edit Full Name, Username, Phone and Bio.
-7. Change role: Reader, Contributor, Author, Editor, Admin, Super Admin.
-8. Suspend / Reactivate Auth accounts (server-side ban/unban). A ban prevents new sign-ins/refreshes; already-issued access tokens remain valid until expiry.
-9. Mark an email as verified (Super Admin action).
-10. Send password-reset email through Supabase Auth.
-11. Select and bulk suspend/reactivate up to 50 selected users.
-12. Export the user directory to CSV.
-13. User Management activity log.
+यह update सिर्फ Super Admin के User Management हिस्से को rebuild करता है। Existing Home, Articles, Dashboard, Header/Footer, config.js, Supabase project और बाकी pages को नहीं बदलता। User Management अब अलग सुरक्षित page `phase5-users.html` पर खुलेगा।
 
-FILES
------
-phase5-admin.html
-phase5-admin.js
-phase5-admin.css
-RK_BlogSphere_User_Management_Setup.sql
-supabase/functions/rk-user-admin/index.ts
+PACKAGE FILES
+-------------
+- phase5-admin.html         User Management menu को नए page से जोड़ता है।
+- phase5-admin.js           Menu/shortcut navigation patch; बाकी Super Admin modules रखे गए हैं।
+- phase5-users.html         नया User Management page.
+- phase5-users.css          नया responsive UI.
+- phase5-users.js           Supabase Auth session + protected Edge Function client.
+- RK_BlogSphere_User_Management_Rebuild_Setup.sql  Database/security migration.
+- supabase/functions/rk-user-admin/index.ts        Protected server-side Auth actions.
 
-INSTALLATION — DO IN THIS ORDER
---------------------------------
-A. DATABASE
-1. Open Supabase Dashboard > SQL Editor > New query.
-2. Open RK_BlogSphere_User_Management_Setup.sql from this ZIP.
-3. Copy the complete SQL and Run it once.
-4. Confirm the query finishes successfully. It adds the optional phone column if missing,
-   updates the profiles.role check constraint to allow the six current roles plus legacy
-   'user', and creates the private activity-log table. It does not delete posts or accounts.
+FEATURES
+--------
+1. User directory from Supabase Auth + profiles.
+2. Search: name, email, username, phone और UUID.
+3. Filter: Reader, Contributor, Author, Editor, Admin, Super Admin; Active, Suspended, Unverified.
+4. Overview counts: Total, Active, Suspended, Unverified, Readers, Writers & Staff.
+5. Invite a user by email (new users start as Reader).
+6. View/Edit Full Name, Username, Phone and Bio.
+7. Change role across six roles.
+8. Suspend / Reactivate account (protected Auth Admin API).
+9. Mark email verified after identity checking.
+10. Send password-reset email.
+11. Bulk suspend / activate up to 50 selected accounts.
+12. CSV export and management activity log.
+13. Every private read/action is protected by server-side Super Admin validation.
+14. Defensive element access in JS; missing optional element will not cause a `textContent of null` crash.
 
-B. EDGE FUNCTION (REQUIRED FOR REAL USER ACTIONS)
-1. Supabase Dashboard > Edge Functions > Deploy a new function.
-2. Function name: rk-user-admin
-3. Paste the complete code from supabase/functions/rk-user-admin/index.ts and deploy.
-4. In Edge Function Secrets, set:
-   - SUPABASE_URL = https://YOUR_PROJECT.supabase.co
-   - SUPABASE_ANON_KEY = your existing public/anon key, OR use
-     SUPABASE_PUBLISHABLE_KEY = your sb_publishable_... key
-   - SUPABASE_SERVICE_ROLE_KEY = your server-side service_role key, OR use
-     SUPABASE_SECRET_KEY = your sb_secret_... key
-5. Use the service_role / secret key ONLY in Edge Function Secrets. Never put it in
-   config.js, HTML, browser JavaScript, GitHub public files or Netlify frontend variables.
-6. Leave JWT verification enabled (the default). The function verifies the caller's
-   signed-in user and independently checks profiles.role = 'super_admin' before actions.
+INSTALL IN THIS ORDER
+---------------------
+A) DATABASE SQL
+1. Supabase Dashboard > SQL Editor > New Query.
+2. Open `RK_BlogSphere_User_Management_Rebuild_Setup.sql` from this package.
+3. Copy all SQL and Run once.
+4. Confirm final role counts and profile policy rows are returned.
+5. This migration keeps legacy `user` role valid. Panel displays it as Reader; it does NOT force-update existing `user` rows.
 
-C. WEBSITE FILES
-1. Extract this ZIP.
-2. Replace only these three files in the Netlify website project root:
+B) UPDATE EDGE FUNCTION (REQUIRED)
+1. Supabase Dashboard > Edge Functions > `rk-user-admin`.
+2. Replace its full source with `supabase/functions/rk-user-admin/index.ts` from this ZIP and Deploy/Save a new version.
+3. Keep JWT verification enabled.
+4. Check Function Secrets: `SUPABASE_URL`, `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` or `SUPABASE_SECRET_KEY`.
+5. Secret/service-role key stays only in Edge Function Secrets. Never put it in config.js, HTML, browser JS, GitHub frontend files or Netlify public variables.
+6. The SQL migration repairs `rkb_guard_profile_role_change` so a signed-in Super Admin OR the server-only service_role request can change roles. Regular authenticated users and SQL editor requests without the required Super Admin JWT remain blocked.
+
+C) WEBSITE FILES
+1. Make a backup of the website project first.
+2. Extract ZIP and merge files into the same website project root.
+3. Replace these two existing files:
    - phase5-admin.html
    - phase5-admin.js
-   - phase5-admin.css
-3. Add the `supabase/functions/rk-user-admin/index.ts` file to your Supabase function
-   project if using the CLI workflow. Do not upload it to the public Netlify root.
-4. Keep config.js, common-header.js, common-header.css, app.js and all other pages unchanged.
-5. Redeploy the full existing website project to Netlify.
+4. Add these three new files to the same root:
+   - phase5-users.html
+   - phase5-users.css
+   - phase5-users.js
+5. Keep existing `config.js`, `style.css`, `common-header.js`, `common-header.css`, `app.js`, image assets and all other pages as they are.
+6. Deploy the FULL existing website project to Netlify. Do not upload the Edge Function source into the public site root.
 
-D. AUTH URL FOR PASSWORD RESET / INVITES
-1. Supabase Dashboard > Authentication > URL Configuration.
-2. Add https://rkblogsphere.netlify.app/reset-password.html to Redirect URLs if that
-   page exists in your current website. If your reset page has a different filename,
-   update the redirect URL in phase5-admin.js to match it.
-3. Ensure the Invite User email template and Password Recovery email template are enabled.
+D) TEST
+1. Login with Super Admin account.
+2. Open Super Admin > User Management.
+3. Confirm total users appear.
+4. First test role change and suspend/reactivate using a separate non-admin test account.
+5. Test invite/password reset only after Supabase Auth email templates and redirect URLs are configured.
 
-IMPORTANT SAFETY BEHAVIOUR
---------------------------
-- Only a Super Admin can call the function; Admin/Editor accounts are rejected server-side.
-- Your own account cannot be role-changed or suspended from this panel.
-- Super Admin accounts cannot be suspended by this user-management action. Supabase access tokens are stateless and an already-issued token can remain valid until expiry even after a ban; the ban blocks new sign-ins and refreshes.
-- The last Super Admin cannot be demoted.
-- Permanent delete is intentionally not provided. The base BlogSphere schema uses
-  cascading foreign keys from profiles to posts/comments, so deleting an Auth user can
-  permanently delete authored content. Suspend/reactivate instead to preserve history.
-- Password reset is a Supabase Auth email request; actual delivery depends on the project's
-  configured email provider/templates and the allowed redirect URL.
-- Email verification should only be marked manually after checking the member's identity.
+SECURITY / DATA NOTES
+---------------------
+- Admin, Editor and regular users cannot read this full private user directory from the new page or invoke its Edge Function. The function checks the signed-in Auth user and `profiles.role = super_admin` on every request.
+- Existing `user` rows remain valid and appear as Reader. They are not converted by SQL because the installed profile role trigger previously blocked direct SQL updates.
+- The current schema cascades profile deletion to posts/comments. Permanent delete is deliberately not included; suspend/reactivate preserves authored content and discussion history.
+- The Super Admin's own role/status cannot be changed from this panel; the last Super Admin cannot be demoted; Super Admin accounts cannot be suspended.
+- Supabase Auth suspension blocks new sign-ins and refreshes, but an already-issued access token can remain valid until expiry.
+- Email verification is a sensitive action. Only mark verified after independently checking the user's identity.
+- Password reset depends on configured Supabase email delivery and the allowed URL `https://rkblogsphere.netlify.app/reset-password.html` (change the page name if your existing reset page is different).
+- This package cannot access/test your private live Supabase project. SQL must be run and Edge Function redeployed by you; verify with test users before managing real accounts.
 
-TESTING LIMITS
---------------
-JavaScript syntax and ZIP integrity are checked during package creation. I cannot run
-this against your private live Supabase project from here. After deployment, test with
-one separate non-admin test account before changing real members' roles/statuses.
+ROLE MEANINGS
+-------------
+Reader: read/like/comment/bookmark and own account.
+Contributor: Reader + create drafts/submit articles for review.
+Author: Contributor + own article workflow.
+Editor: editorial moderation and categories.
+Admin: limited site administration/editorial controls, no private user directory or role control.
+Super Admin: full management, including this user directory and role assignment.
+
+Note: This SQL migration adds Contributor to the existing database article workflow. Frontend role-page visibility still follows your separately installed role-workspace update; this package intentionally avoids replacing `app.js` and `common-header.js` to prevent unrelated site changes.

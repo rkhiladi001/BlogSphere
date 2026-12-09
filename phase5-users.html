@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>User Management | RK BlogSphere</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="phase5-admin.css">
+  <link rel="stylesheet" href="phase5-users.css?v=20261209-rebuild1">
+</head>
+<body>
+  <header class="topbar p5-topbar">
+    <a class="brand p5-brand" href="index.html" aria-label="RK BlogSphere home">
+      <img src="rk-blogsphere-logo.svg" alt="RK BlogSphere logo"><span>RK BlogSphere</span>
+    </a>
+    <nav aria-label="Page navigation">
+      <a href="index.html">Home</a>
+      <a href="dashboard.html">Dashboard</a>
+      <a href="phase5-admin.html">Super Admin</a>
+      <a href="phase5-users.html" aria-current="page">User Management</a>
+    </nav>
+  </header>
+
+  <main class="um-shell">
+    <section class="um-hero">
+      <div>
+        <p class="um-kicker">SUPER ADMIN • MEMBER OPERATIONS</p>
+        <h1>User Management</h1>
+        <p>Manage member profiles, roles, account access and security from one protected workspace.</p>
+      </div>
+      <div class="um-hero-actions">
+        <a class="um-btn um-btn-light" href="phase5-admin.html">← Back to Super Admin</a>
+        <button class="um-btn um-btn-light" id="umRefresh" type="button">↻ Refresh</button>
+      </div>
+    </section>
+
+    <div id="umStatus" class="um-status" role="status" aria-live="polite">Checking secure access…</div>
+
+    <div id="umApp" hidden>
+      <section class="um-stat-grid" aria-label="User statistics">
+        <article class="um-stat"><span>Total Members</span><strong id="umTotal">0</strong><small>Auth accounts</small></article>
+        <article class="um-stat"><span>Active</span><strong id="umActive">0</strong><small>Can sign in</small></article>
+        <article class="um-stat"><span>Suspended</span><strong id="umSuspended">0</strong><small>Sign-in blocked</small></article>
+        <article class="um-stat"><span>Email Unverified</span><strong id="umUnverified">0</strong><small>Awaiting confirmation</small></article>
+        <article class="um-stat"><span>Readers</span><strong id="umReaders">0</strong><small>Including legacy users</small></article>
+        <article class="um-stat"><span>Writers & Staff</span><strong id="umWriters">0</strong><small>Contributor to Super Admin</small></article>
+      </section>
+
+      <section class="um-card um-invite-card">
+        <div class="um-card-heading">
+          <div><span class="um-kicker">ADD A MEMBER</span><h2>Invite User</h2><p>Send an invitation by email. New invited accounts start with the Reader role.</p></div>
+        </div>
+        <form id="umInviteForm" class="um-invite-form">
+          <label>Full name<input id="umInviteName" maxlength="80" autocomplete="name" required placeholder="Member full name"></label>
+          <label>Email address<input id="umInviteEmail" maxlength="254" type="email" autocomplete="email" required placeholder="name@example.com"></label>
+          <button class="um-btn um-btn-primary" type="submit">Send invitation</button>
+        </form>
+      </section>
+
+      <section class="um-card">
+        <div class="um-card-heading um-directory-heading">
+          <div><span class="um-kicker">MEMBER DIRECTORY</span><h2>All Users</h2><p>Search, filter and manage accounts. Private account details are available only to Super Admin.</p></div>
+          <button class="um-btn um-btn-outline" id="umExport" type="button">↓ Export CSV</button>
+        </div>
+        <div class="um-filters">
+          <label class="um-search">Search<input id="umSearch" type="search" placeholder="Name, email, username, phone or ID"></label>
+          <label>Role<select id="umRoleFilter"><option value="">All roles</option><option value="reader">Reader</option><option value="contributor">Contributor</option><option value="author">Author</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
+          <label>Status<select id="umStatusFilter"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="unverified">Email unverified</option></select></label>
+        </div>
+        <div class="um-bulkbar">
+          <label class="um-check"><input type="checkbox" id="umSelectAll"> Select visible users</label>
+          <span id="umSelectedCount">0 selected</span>
+          <div class="um-bulk-actions">
+            <button class="um-btn um-btn-outline" id="umBulkSuspend" type="button">Suspend selected</button>
+            <button class="um-btn um-btn-outline" id="umBulkActivate" type="button">Activate selected</button>
+          </div>
+        </div>
+        <div class="um-table-wrap">
+          <table class="um-table">
+            <thead><tr><th>Select</th><th>Member</th><th>Email</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Joined</th><th>Actions</th></tr></thead>
+            <tbody id="umUserRows"><tr><td colspan="8">Loading user accounts…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="um-table-foot"><span id="umResultCount">0 members</span><span>Use View / Edit for complete profile details.</span></div>
+      </section>
+
+      <section class="um-card">
+        <div class="um-card-heading"><div><span class="um-kicker">SECURITY HISTORY</span><h2>Management Activity</h2><p>Changes made through this protected User Management service.</p></div><button class="um-btn um-btn-outline" id="umRefreshActivity" type="button">Refresh activity</button></div>
+        <div class="um-table-wrap">
+          <table class="um-table um-activity-table"><thead><tr><th>Action</th><th>Target member</th><th>Details</th><th>Date / Time</th></tr></thead><tbody id="umActivityRows"><tr><td colspan="4">Activity will appear here.</td></tr></tbody></table>
+        </div>
+      </section>
+
+      <section class="um-card um-roles-card">
+        <div class="um-card-heading"><div><span class="um-kicker">ACCESS MODEL</span><h2>Roles & Permissions</h2><p>Role names shown in this panel. Legacy database role <code>user</code> is displayed as Reader.</p></div></div>
+        <div class="um-role-grid">
+          <article><strong>Reader</strong><p>Read published articles, comment, like, bookmark and manage own account.</p></article>
+          <article><strong>Contributor</strong><p>Reader features plus create drafts and submit articles for review.</p></article>
+          <article><strong>Author</strong><p>Contributor features plus manage own article workflow and performance.</p></article>
+          <article><strong>Editor</strong><p>Review, approve, publish and moderate content; manage categories.</p></article>
+          <article><strong>Admin</strong><p>Approved administrative and editorial controls. No full private user directory or role management.</p></article>
+          <article><strong>Super Admin</strong><p>Full site governance, user management, role assignment, settings and system access.</p></article>
+        </div>
+      </section>
+      <p class="um-security-note"><strong>Safety:</strong> Permanent account deletion is intentionally not offered. Your current BlogSphere schema links authored posts and comments to profiles with cascading deletes; suspend/reactivate preserves those records. A suspension blocks new sign-ins/token refreshes, but an already-issued access token can remain valid until expiry.</p>
+    </div>
+  </main>
+
+  <div id="umDrawer" class="um-overlay" hidden>
+    <section class="um-drawer" role="dialog" aria-modal="true" aria-labelledby="umDrawerTitle">
+      <div class="um-drawer-heading"><div><span class="um-kicker">MEMBER PROFILE</span><h2 id="umDrawerTitle">View / Edit User</h2></div><button class="um-close" id="umDrawerClose" type="button" aria-label="Close">×</button></div>
+      <div id="umDrawerContent"></div>
+    </section>
+  </div>
+
+  <footer><p>© <span id="umYear"></span> RK BlogSphere</p></footer>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="phase5-users.js?v=20261209-rebuild1"></script>
+</body>
+</html>
