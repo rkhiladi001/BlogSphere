@@ -618,23 +618,35 @@
     }).filter(item => item && item.text).slice(0, 30);
   }
 
+  let runningMessageSource = DEFAULT_TICKER_ITEMS;
+  let runningMessageResizeObserver = null;
+  let runningMessageResizeFrame = 0;
+  let runningMessageMeasure = null;
+
   function renderRunningMessageBar(raw) {
     const bar = document.getElementById("rkRunningMessageBar");
     const track = document.getElementById("rkRunningMessageTrack");
-    if (!bar || !track) return;
+    const viewport = bar?.querySelector(".rk-running-message-viewport");
+    if (!bar || !track || !viewport) return;
 
+    // Keep the source so the marquee can rebuild cleanly when the viewport changes.
+    runningMessageSource = raw;
     const messages = normalizeRunningMessages(raw);
     track.replaceChildren();
+
     if (!messages.length) {
       bar.hidden = true;
+      track.style.removeProperty("--rk-running-message-distance");
+      track.style.removeProperty("--rk-running-message-duration");
       return;
     }
 
-    const makeGroup = (duplicate = false) => {
+    const makeGroup = (decorative = false) => {
       const group = document.createElement("div");
       group.className = "rk-running-message-group";
-      if (duplicate) group.setAttribute("aria-hidden", "true");
-      messages.forEach((item, index) => {
+      if (decorative) group.setAttribute("aria-hidden", "true");
+
+      messages.forEach(item => {
         const node = item.url ? document.createElement("a") : document.createElement("span");
         node.className = "rk-running-message-item";
         node.textContent = item.text;
@@ -644,9 +656,10 @@
             node.target = "_blank";
             node.rel = "noopener noreferrer";
           }
-          if (duplicate) node.tabIndex = -1;
+          if (decorative) node.tabIndex = -1;
         }
         group.appendChild(node);
+
         const separator = document.createElement("span");
         separator.className = "rk-running-message-separator";
         separator.textContent = "✦";
@@ -656,12 +669,71 @@
       return group;
     };
 
-    track.appendChild(makeGroup(false));
-    track.appendChild(makeGroup(true));
-    const totalCharacters = messages.reduce((sum, item) => sum + item.text.length, 0);
-    const duration = Math.max(24, Math.min(70, Math.round(totalCharacters * 0.42)));
-    track.style.setProperty("--rk-running-message-duration", `${duration}s`);
+    // One cycle contains enough repeated text to cover wide screens and short notices.
+    // A second identical cycle follows it so the animation loops without a blank gap.
+    const cycle = document.createElement("div");
+    cycle.className = "rk-running-message-cycle";
+    cycle.appendChild(makeGroup(false));
+    track.appendChild(cycle);
     bar.hidden = false;
+
+    const markDecorative = node => {
+      node.setAttribute("aria-hidden", "true");
+      node.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
+    };
+
+    const measureAndBuild = () => {
+      if (!bar.isConnected || bar.hidden) return;
+      const availableWidth = Math.max(180, viewport.clientWidth || bar.clientWidth || window.innerWidth);
+      const baseGroup = cycle.firstElementChild;
+      if (!baseGroup) return;
+
+      // Rebuild the cycle: retain one keyboard-accessible group and add visual repeats only.
+      cycle.replaceChildren(makeGroup(false));
+      let cycleWidth = cycle.getBoundingClientRect().width;
+      let safety = 0;
+      while (cycleWidth < availableWidth * 1.35 && safety < 12) {
+        const extra = makeGroup(true);
+        cycle.appendChild(extra);
+        cycleWidth = cycle.getBoundingClientRect().width;
+        safety += 1;
+      }
+
+      track.querySelectorAll(":scope > .rk-running-message-cycle").forEach((item, index) => {
+        if (index > 0) item.remove();
+      });
+      const duplicate = cycle.cloneNode(true);
+      markDecorative(duplicate);
+      track.appendChild(duplicate);
+
+      // Move exactly one cycle width per loop, rather than assuming the track is 50% wide.
+      cycleWidth = cycle.getBoundingClientRect().width;
+      const pixelsPerSecond = 48;
+      const duration = Math.max(12, Math.min(90, cycleWidth / pixelsPerSecond));
+      track.style.setProperty("--rk-running-message-distance", `${cycleWidth}px`);
+      track.style.setProperty("--rk-running-message-duration", `${duration}s`);
+    };
+
+    // Wait one frame so fonts/layout have measurable dimensions before setting the travel distance.
+    runningMessageMeasure = measureAndBuild;
+    window.requestAnimationFrame(measureAndBuild);
+
+    if (typeof ResizeObserver === "function") {
+      if (!runningMessageResizeObserver) {
+        runningMessageResizeObserver = new ResizeObserver(() => {
+          if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
+          runningMessageResizeFrame = requestAnimationFrame(() => {
+            runningMessageResizeFrame = 0;
+            runningMessageMeasure?.();
+          });
+        });
+      }
+      runningMessageResizeObserver.disconnect();
+      runningMessageResizeObserver.observe(viewport);
+    } else if (!window.__rkTickerResizeBound) {
+      window.__rkTickerResizeBound = true;
+      window.addEventListener("resize", () => runningMessageMeasure?.(), { passive: true });
+    }
   }
 
   async function applySiteSettings() {
