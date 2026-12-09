@@ -674,7 +674,7 @@ body > header.p5-topbar {
   margin: 0 !important;
   padding: 0 !important;
   animation: rk-running-message-scroll var(--rk-running-message-duration, 36s) linear infinite;
-  animation-play-state: running;
+  animation-play-state: running !important;
   transform: translate3d(0,0,0);
   backface-visibility: hidden;
   will-change: transform;
@@ -732,9 +732,6 @@ body > header.p5-topbar {
   font-size: 13px !important;
   line-height: 1 !important;
 }
-.rk-site-header #rkRunningMessageBar:focus-within .rk-running-message-track {
-  animation-play-state: paused !important;
-}
 @keyframes rk-running-message-scroll {
   from { transform: translate3d(0,0,0); }
   to { transform: translate3d(-50%,0,0); }
@@ -778,6 +775,9 @@ body > header.p5-topbar {
 }
 @media (prefers-reduced-motion: reduce) {
   .rk-site-header #rkRunningMessageBar .rk-running-message-track {
-    animation-duration: 90s !important;
+    animation-duration: 110s !important;
   }
 }
+
+/* Authentication modal must always remain above the shared header/ticker. */
+#modal.rk-auth-open { position: fixed !important; inset: 0 !important; z-index: 2147483000 !important; }

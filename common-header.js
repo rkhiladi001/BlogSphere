@@ -183,8 +183,8 @@
       </section>
     `;
     document.body.prepend(mount);
-    // Render a safe default immediately; the saved Super Admin messages replace it once settings load.
-    renderRunningMessageBar(DEFAULT_TICKER_ITEMS);
+    // Ticker rendering is deliberately deferred and isolated from authentication setup.
+    // A layout/animation issue must never prevent the Sign In controls from initializing.
     if (!document.getElementById("rkIOSOriginStyles")) {
       const themeLink = document.createElement("link");
       themeLink.id = "rkIOSOriginStyles";
@@ -505,12 +505,12 @@
         try {
           if (action === 'login') {
             if (typeof window.BLOGSPHERE.openLogin === 'function') {
-              window.BLOGSPHERE.openLogin();
+              await window.BLOGSPHERE.openLogin();
               return;
             }
           } else if (action === 'signup') {
             if (typeof window.BLOGSPHERE.openSignup === 'function') {
-              window.BLOGSPHERE.openSignup();
+              await window.BLOGSPHERE.openSignup();
               return;
             }
           } else if (action === 'logout') {
@@ -618,12 +618,7 @@
     }).filter(item => item && item.text).slice(0, 30);
   }
 
-  let runningMessageResizeObserver = null;
-  let runningMessageResizeFrame = 0;
-  let runningMessageLastWidth = 0;
-  let runningMessageRenderToken = 0;
   let runningMessageSignature = "";
-  let runningMessageRebuild = null;
 
   function renderRunningMessageBar(raw) {
     const bar = document.getElementById("rkRunningMessageBar");
@@ -637,133 +632,72 @@
       runningMessageSignature = "";
       bar.hidden = true;
       track.replaceChildren();
-      track.style.removeProperty("--rk-running-message-duration");
       return;
     }
 
-    // Do not rebuild an unchanged marquee: this prevents animation jumps when
-    // site settings refresh or authentication state changes.
-    const alreadyBuilt = track.children.length === 2;
     bar.hidden = false;
-    if (signature === runningMessageSignature && alreadyBuilt) {
-      attachTickerResizeObserver(viewport);
-      return;
-    }
+    if (signature === runningMessageSignature && track.children.length === 2) return;
     runningMessageSignature = signature;
 
-    const token = ++runningMessageRenderToken;
-    const makeGroup = (decorative = false) => {
-      const group = document.createElement("div");
-      group.className = "rk-running-message-group";
-      if (decorative) group.setAttribute("aria-hidden", "true");
+    const makeCycle = () => {
+      const cycle = document.createElement("div");
+      cycle.className = "rk-running-message-cycle";
 
-      messages.forEach(item => {
-        const node = item.url ? document.createElement("a") : document.createElement("span");
-        node.className = "rk-running-message-item";
-        node.textContent = item.text;
-        if (item.url) {
-          node.href = item.url;
-          if (new URL(item.url).origin !== location.origin) {
-            node.target = "_blank";
-            node.rel = "noopener noreferrer";
+      // Repeat enough copies to make the loop longer than typical mobile/desktop viewports.
+      const estimatedMessageWidth = Math.max(160, messages.reduce((sum, item) => sum + (item.text.length * 7.5) + 70, 0));
+      const viewportWidth = Math.max(320, window.innerWidth || 360);
+      const repetitions = Math.max(6, Math.min(24, Math.ceil((viewportWidth * 1.35) / estimatedMessageWidth) + 2));
+
+      for (let copy = 0; copy < repetitions; copy += 1) {
+        messages.forEach((item) => {
+          const node = item.url ? document.createElement("a") : document.createElement("span");
+          node.className = "rk-running-message-item";
+          node.textContent = item.text;
+          if (item.url) {
+            node.href = item.url;
+            try {
+              if (new URL(item.url, location.href).origin !== location.origin) {
+                node.target = "_blank";
+                node.rel = "noopener noreferrer";
+              }
+            } catch (_) { /* Keep invalid optional links as plain text. */ }
           }
-          if (decorative) node.tabIndex = -1;
-        }
-        group.appendChild(node);
+          cycle.appendChild(node);
 
-        const separator = document.createElement("span");
-        separator.className = "rk-running-message-separator";
-        separator.textContent = "✦";
-        separator.setAttribute("aria-hidden", "true");
-        group.appendChild(separator);
-      });
-      return group;
-    };
-
-    const scheduleBuild = () => {
-      if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
-      runningMessageResizeFrame = requestAnimationFrame(() => {
-        runningMessageResizeFrame = 0;
-        if (token !== runningMessageRenderToken || !bar.isConnected || bar.hidden) return;
-
-        const availableWidth = Math.max(220, Math.round(viewport.getBoundingClientRect().width));
-        if (!availableWidth) return;
-
-        // Keep exactly two identical cycles. CSS moves the track by -50%,
-        // which is precisely one cycle, so the loop has no blank gap or reset jump.
-        const cycle = document.createElement("div");
-        cycle.className = "rk-running-message-cycle";
-        cycle.appendChild(makeGroup(false));
-        track.style.animation = "none";
-        track.replaceChildren(cycle);
-        void track.offsetWidth;
-
-        let cycleWidth = Math.ceil(cycle.getBoundingClientRect().width);
-        const targetWidth = availableWidth + Math.max(120, Math.round(availableWidth * 0.18));
-        let safety = 0;
-        while (cycleWidth < targetWidth && safety < 48) {
-          const extraGroup = makeGroup(true);
-          cycle.appendChild(extraGroup);
-          const nextWidth = Math.ceil(cycle.getBoundingClientRect().width);
-          if (nextWidth <= cycleWidth) break;
-          cycleWidth = nextWidth;
-          safety += 1;
-        }
-
-        const duplicate = cycle.cloneNode(true);
-        duplicate.setAttribute("aria-hidden", "true");
-        duplicate.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
-        track.appendChild(duplicate);
-
-        // 42 px/sec gives a calm, readable pace on desktop and mobile.
-        const duration = Math.max(18, Math.min(120, cycleWidth / 42));
-        track.style.setProperty("--rk-running-message-duration", `${duration}s`);
-        track.style.animation = "";
-        runningMessageLastWidth = availableWidth;
-      });
-    };
-
-    runningMessageLastWidth = Math.round(viewport.getBoundingClientRect().width || 0);
-    attachTickerResizeObserver(viewport, scheduleBuild);
-    // Wait for web fonts and the first layout; this avoids measuring fallback fonts.
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(scheduleBuild).catch(scheduleBuild);
-    } else {
-      scheduleBuild();
-    }
-  }
-
-  function attachTickerResizeObserver(viewport, buildCallback) {
-    if (buildCallback) runningMessageRebuild = buildCallback;
-
-    if (typeof ResizeObserver !== "function") {
-      if (!window.__rkTickerResizeBound) {
-        window.__rkTickerResizeBound = true;
-        window.addEventListener("resize", () => {
-          const width = Math.round(viewport?.getBoundingClientRect().width || 0);
-          if (!width || Math.abs(width - runningMessageLastWidth) < 24) return;
-          runningMessageLastWidth = width;
-          runningMessageRebuild?.();
-        }, { passive: true });
-      }
-      return;
-    }
-
-    if (!runningMessageResizeObserver) {
-      runningMessageResizeObserver = new ResizeObserver(entries => {
-        const width = Math.round(entries[0]?.contentRect?.width || 0);
-        if (!width || Math.abs(width - runningMessageLastWidth) < 24) return;
-        runningMessageLastWidth = width;
-        if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
-        runningMessageResizeFrame = requestAnimationFrame(() => {
-          runningMessageResizeFrame = 0;
-          runningMessageRebuild?.();
+          const separator = document.createElement("span");
+          separator.className = "rk-running-message-separator";
+          separator.textContent = "✦";
+          separator.setAttribute("aria-hidden", "true");
+          cycle.appendChild(separator);
         });
-      });
-    }
+      }
+      return cycle;
+    };
 
-    runningMessageResizeObserver.disconnect();
-    runningMessageResizeObserver.observe(viewport);
+    try {
+      const firstCycle = makeCycle();
+      const secondCycle = firstCycle.cloneNode(true);
+      secondCycle.setAttribute("aria-hidden", "true");
+      secondCycle.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
+
+      track.style.animation = "none";
+      track.replaceChildren(firstCycle, secondCycle);
+      const cycleWidth = Math.max(firstCycle.scrollWidth, Math.ceil(firstCycle.getBoundingClientRect().width));
+      const duration = Math.max(22, Math.min(110, cycleWidth / 62));
+      track.style.setProperty("--rk-running-message-duration", `${duration}s`);
+      // Force one style calculation, then start one continuous CSS animation.
+      void track.offsetWidth;
+      track.style.animation = "rk-running-message-scroll var(--rk-running-message-duration) linear infinite";
+    } catch (error) {
+      // Preserve a visible, readable announcement even if animation support fails.
+      track.replaceChildren();
+      const fallback = document.createElement("span");
+      fallback.className = "rk-running-message-item";
+      fallback.textContent = messages.map(item => item.text).join("   •   ");
+      track.appendChild(fallback);
+      track.style.animation = "none";
+      console.warn("RK BlogSphere ticker animation fallback:", error);
+    }
   }
 
   async function applySiteSettings() {
@@ -852,11 +786,15 @@
       if (textColor) document.body.style.color = textColor;
 
       // If the setting is absent, keep the default announcement. An explicit empty list hides the bar.
-      renderRunningMessageBar(
-        Object.prototype.hasOwnProperty.call(settings, "header_ticker_items")
-          ? settings.header_ticker_items
-          : DEFAULT_TICKER_ITEMS
-      );
+      try {
+        renderRunningMessageBar(
+          Object.prototype.hasOwnProperty.call(settings, "header_ticker_items")
+            ? settings.header_ticker_items
+            : DEFAULT_TICKER_ITEMS
+        );
+      } catch (tickerError) {
+        console.warn("RK BlogSphere announcement rendering failed; keeping header/auth active:", tickerError);
+      }
       renderPublicLinks(settings.public_links || []);
     } catch (error) {
       console.warn("RK BlogSphere site settings could not be loaded:", error);
@@ -864,10 +802,13 @@
   }
 
   async function initializeHeader() {
+    // Register authentication controls first. Visual header/ticker code must not block Sign In.
+    setupAuthActions();
     const mount = createHeader();
     setupMenu();
     setupHeaderTools();
-    setupAuthActions();
+    try { renderRunningMessageBar(DEFAULT_TICKER_ITEMS); }
+    catch (tickerError) { console.warn("RK BlogSphere ticker could not initialize:", tickerError); }
 
     let context = { role: "guest", session: null, profile: null };
     try {
