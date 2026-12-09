@@ -62,12 +62,30 @@ function escapeHTML(value) {
 }
 
 function message(text) {
+  if (!statusBox) {
+    console.error("[RK BlogSphere Phase 5]", text);
+    return;
+  }
   statusBox.hidden = false;
-  statusBox.textContent = text;
+  statusBox.textContent = String(text ?? "");
 }
 
 function hideMessage() {
-  statusBox.hidden = true;
+  if (statusBox) statusBox.hidden = true;
+}
+
+// Some deployments may still have an older Phase 5 HTML page cached.
+// Never let a missing optional element stop the whole Super Admin panel.
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = String(value ?? "");
+  return element;
+}
+
+function bind(id, eventName, handler) {
+  const element = $(id);
+  if (element) element.addEventListener(eventName, handler);
+  return element;
 }
 
 function formatDate(value) {
@@ -118,7 +136,7 @@ async function initialize() {
     const activeSession = await readSuperAdminSession();
 
     if (!activeSession) {
-      appBox.hidden = true;
+      if (appBox) appBox.hidden = true;
       message("Please log in first. Return to the homepage and sign in.");
       return;
     }
@@ -136,15 +154,16 @@ async function initialize() {
     const isSuperAdmin = normalizedRole === "super_admin" || normalizedRole === "superadmin";
 
     if (!isSuperAdmin) {
-      appBox.hidden = true;
+      if (appBox) appBox.hidden = true;
       message("Access denied. Super Admin permission is required.");
       return;
     }
 
-    appBox.hidden = false;
+    if (appBox) appBox.hidden = false;
     hideMessage();
 
-    $("p5Year").textContent = new Date().getFullYear();
+    // Footer year is optional on older copies of phase5-admin.html.
+    setText("p5Year", new Date().getFullYear());
 
     setupNavigation();
     setupEvents();
@@ -159,7 +178,7 @@ async function initialize() {
     if (requestedSection) document.querySelector('[data-section="vault"]')?.click();
 
   } catch (error) {
-    appBox.hidden = true;
+    if (appBox) appBox.hidden = true;
     message("Phase 5 error: " + error.message);
     console.error(error);
   }
@@ -196,74 +215,71 @@ function setupNavigation() {
 /* EVENTS */
 
 function setupEvents() {
+  bind("p5RefreshOverview", "click", loadOverview);
 
-  $("p5RefreshOverview").addEventListener("click", loadOverview);
+  bind("p5RefreshArticles", "click", loadArticles);
+  bind("p5ArticleSearch", "input", renderArticles);
+  bind("p5ArticleStatusFilter", "change", renderArticles);
+  bind("p5AddArticle", "click", () => openArticleEditor(null));
+  bind("p5ArticleForm", "submit", saveArticle);
+  bind("p5ArticleCancel", "click", closeArticleEditor);
+  bind("p5ArticleCancelBottom", "click", closeArticleEditor);
+  bind("p5ArticleTable", "click", handleArticleAction);
+  bind("p5ArticleCategoryForm", "submit", createArticleCategory);
+  bind("p5ArticleCategoryList", "click", handleArticleCategoryAction);
 
-  $("p5RefreshArticles").addEventListener("click", loadArticles);
-  $("p5ArticleSearch").addEventListener("input", renderArticles);
-  $("p5ArticleStatusFilter").addEventListener("change", renderArticles);
-  $("p5AddArticle").addEventListener("click", () => openArticleEditor(null));
-  $("p5ArticleForm").addEventListener("submit", saveArticle);
-  $("p5ArticleCancel").addEventListener("click", closeArticleEditor);
-  $("p5ArticleCancelBottom").addEventListener("click", closeArticleEditor);
-  $("p5ArticleTable").addEventListener("click", handleArticleAction);
-  $("p5ArticleCategoryForm").addEventListener("submit", createArticleCategory);
-  $("p5ArticleCategoryList").addEventListener("click", handleArticleCategoryAction);
-
-  $("p5RefreshLogs").addEventListener("click", loadLogs);
-
-  $("p5CheckSystem").addEventListener("click", checkSystem);
-
-  $("p5LoadSettings").addEventListener("click", loadSettings);
-  $("p5UploadLogo").addEventListener("click", uploadLogo);
-  $("p5SaveTheme").addEventListener("click", saveTheme);
-  $("p5SaveColors").addEventListener("click", saveColors);
-  $("p5AddPublicLink").addEventListener("click", addPublicLink);
-  $("p5SavePublicLinks").addEventListener("click", savePublicLinks);
-  $("p5PublicLinksList").addEventListener("click", event => {
+  bind("p5RefreshLogs", "click", loadLogs);
+  bind("p5CheckSystem", "click", checkSystem);
+  bind("p5LoadSettings", "click", loadSettings);
+  bind("p5UploadLogo", "click", uploadLogo);
+  bind("p5SaveTheme", "click", saveTheme);
+  bind("p5SaveColors", "click", saveColors);
+  bind("p5AddPublicLink", "click", addPublicLink);
+  bind("p5SavePublicLinks", "click", savePublicLinks);
+  bind("p5PublicLinksList", "click", event => {
     const button = event.target.closest("[data-public-link-remove]");
     if (!button) return;
     publicLinks.splice(Number(button.dataset.publicLinkRemove), 1);
     renderPublicLinksEditor();
   });
-  $("p5AddTickerItem").addEventListener("click", addTickerItem);
-  $("p5SaveTickerItems").addEventListener("click", saveTickerItems);
-  $("p5TickerItemsList").addEventListener("click", event => {
+  bind("p5AddTickerItem", "click", addTickerItem);
+  bind("p5SaveTickerItems", "click", saveTickerItems);
+  bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
     if (!button) return;
     headerTickerItems.splice(Number(button.dataset.tickerRemove), 1);
     renderTickerItemsEditor();
   });
+
   setupVaultPinInputs();
-  $("p5VaultLegacyToggle").addEventListener("click", () => {
+  bind("p5VaultLegacyToggle", "click", () => {
     const wrap = $("p5VaultLegacyWrap");
+    if (!wrap) return;
     const open = wrap.hidden;
     wrap.hidden = !open;
-    $("p5VaultLegacyToggle").setAttribute("aria-expanded", String(open));
-    if (open) $("p5VaultLegacyPassphrase").focus();
+    const toggle = $("p5VaultLegacyToggle");
+    toggle?.setAttribute("aria-expanded", String(open));
+    if (open) $("p5VaultLegacyPassphrase")?.focus();
   });
-  $("p5VaultUnlock").addEventListener("click", unlockVault);
-  $("p5VaultLock").addEventListener("click", lockVault);
-  $("p5VaultAdd").addEventListener("click", addVaultRecord);
-  $("p5VaultUploadZip").addEventListener("click", uploadVaultZip);
-  $("p5VaultRefresh").addEventListener("click", () => { loadVaultRecords(); loadVaultFiles(); });
-  $("p5VaultRecords").addEventListener("click", handleVaultRecordAction);
-  $("p5VaultFiles").addEventListener("click", handleVaultFileAction);
+  bind("p5VaultUnlock", "click", unlockVault);
+  bind("p5VaultLock", "click", lockVault);
+  bind("p5VaultAdd", "click", addVaultRecord);
+  bind("p5VaultUploadZip", "click", uploadVaultZip);
+  bind("p5VaultRefresh", "click", () => { loadVaultRecords(); loadVaultFiles(); });
+  bind("p5VaultRecords", "click", handleVaultRecordAction);
+  bind("p5VaultFiles", "click", handleVaultFileAction);
 
-  $("p5OpenUsers").addEventListener("click", () => {
-    document.querySelector('[data-section="users"]').click();
+  bind("p5OpenUsers", "click", () => {
+    document.querySelector('[data-section="users"]')?.click();
   });
-
-  $("p5UserSearch").addEventListener("input", renderUsers);
-  $("p5UserRoleFilter").addEventListener("change", renderUsers);
-  $("p5RefreshUsers").addEventListener("click", loadUsers);
-  $("p5ExportUsers").addEventListener("click", exportUsersCSV);
-  $("p5UserTable").addEventListener("click", handleUserTableAction);
+  bind("p5UserSearch", "input", renderUsers);
+  bind("p5UserRoleFilter", "change", renderUsers);
+  bind("p5RefreshUsers", "click", loadUsers);
+  bind("p5ExportUsers", "click", exportUsersCSV);
+  bind("p5UserTable", "click", handleUserTableAction);
 
   document.querySelectorAll("[data-setting]").forEach(button => {
-    button.addEventListener("click", () => {
-      saveSetting(button.dataset.setting);
-    });
+    button.addEventListener("click", () => saveSetting(button.dataset.setting));
   });
 }
 
@@ -275,13 +291,13 @@ async function loadOverview() {
 
     overview = data || {};
 
-    $("p5UsersCount").textContent = overview.users ?? 0;
-    $("p5PostsCount").textContent = overview.posts ?? 0;
-    $("p5PublishedCount").textContent = overview.published_posts ?? 0;
-    $("p5PendingCount").textContent = overview.pending_posts ?? 0;
-    $("p5CategoriesCount").textContent = overview.categories ?? 0;
-    $("p5CommentsCount").textContent = overview.comments ?? 0;
-    $("p5AdminsCount").textContent = overview.admins ?? 0;
+    setText("p5UsersCount", overview.users ?? 0);
+    setText("p5PostsCount", overview.posts ?? 0);
+    setText("p5PublishedCount", overview.published_posts ?? 0);
+    setText("p5PendingCount", overview.pending_posts ?? 0);
+    setText("p5CategoriesCount", overview.categories ?? 0);
+    setText("p5CommentsCount", overview.comments ?? 0);
+    setText("p5AdminsCount", overview.admins ?? 0);
 
   } catch (error) {
     message("Overview error: " + error.message);
@@ -292,15 +308,17 @@ async function loadOverview() {
 
 async function loadUsers() {
   try {
-    $("p5UserTable").innerHTML = '<tr><td colspan="7">Loading users...</td></tr>';
+    const userTable = $("p5UserTable");
+    if (userTable) userTable.innerHTML = '<tr><td colspan="7">Loading users...</td></tr>';
     users = await rpc("p5_get_users") || [];
     if (!Array.isArray(users)) throw new Error("User service returned an unexpected response.");
     renderUserStats();
     renderUsers();
     renderAdmins();
-    $("p5UserInfo").textContent = `Loaded ${users.length} member record(s). Role changes are saved through the protected database function.`;
+    setText("p5UserInfo", `Loaded ${users.length} member record(s). Role changes are saved through the protected database function.`);
   } catch (error) {
-    $("p5UserTable").innerHTML = `<tr><td colspan="7">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
+    const userTable = $("p5UserTable");
+    if (userTable) userTable.innerHTML = `<tr><td colspan="7">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
     message("User loading error: " + error.message);
   }
 }
@@ -312,17 +330,17 @@ function normalizedRole(user) {
 
 function renderUserStats() {
   const count = role => users.filter(user => normalizedRole(user) === role).length;
-  $("p5UserTotal").textContent = users.length;
-  $("p5UserReaders").textContent = count("reader") + count("user");
-  $("p5UserContributors").textContent = count("contributor");
-  $("p5UserAuthors").textContent = count("author");
-  $("p5UserEditors").textContent = count("editor");
-  $("p5UserAdmins").textContent = count("admin") + count("super_admin");
+  setText("p5UserTotal", users.length);
+  setText("p5UserReaders", count("reader") + count("user"));
+  setText("p5UserContributors", count("contributor"));
+  setText("p5UserAuthors", count("author"));
+  setText("p5UserEditors", count("editor"));
+  setText("p5UserAdmins", count("admin") + count("super_admin"));
 }
 
 function renderUsers() {
-  const search = $("p5UserSearch").value.toLowerCase().trim();
-  const roleFilter = $("p5UserRoleFilter").value;
+  const search = ($("p5UserSearch")?.value || "").toLowerCase().trim();
+  const roleFilter = $("p5UserRoleFilter")?.value || "";
   const filtered = users.filter(user => {
     const haystack = [user.full_name, user.username, user.email, user.phone, user.bio]
       .map(value => String(value || "").toLowerCase()).join(" ");
@@ -330,6 +348,7 @@ function renderUsers() {
     return (!search || haystack.includes(search)) && (!roleFilter || role === roleFilter);
   });
   const tbody = $("p5UserTable");
+  if (!tbody) return;
   if (!filtered.length) {
     tbody.innerHTML = '<tr><td colspan="7">No matching members found.</td></tr>';
     return;
@@ -369,10 +388,11 @@ function showUserDetails(userId) {
     ["Email confirmation", user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "Not confirmed / not provided by user service"],
     ["Account status", user.is_active === false ? "Inactive" : (user.is_active === true ? "Active" : "Not provided by user service")]
   ];
+  if (!detail) return;
   detail.innerHTML = `<div class="p5-user-detail-head"><div><span class="p5-eyebrow">MEMBER PROFILE</span><h3>${escapeHTML(user.full_name || user.username || "Member")}</h3></div><button type="button" class="btn secondary" id="p5UserDetailClose">Close</button></div><dl>${fields.filter(([,value]) => value !== undefined && value !== null && value !== "").map(([label,value]) => `<div><dt>${escapeHTML(label)}</dt><dd>${escapeHTML(value)}</dd></div>`).join("")}</dl>`;
   detail.hidden = false;
-  $("p5UserDetailClose").addEventListener("click", () => { detail.hidden = true; });
-  detail.scrollIntoView({behavior:"smooth", block:"nearest"});
+  $("p5UserDetailClose")?.addEventListener("click", () => { detail.hidden = true; });
+  detail.scrollIntoView?.({behavior:"smooth", block:"nearest"});
 }
 
 function exportUsersCSV() {
@@ -414,7 +434,9 @@ function renderAdmins() {
     ["admin", "super_admin"].includes(user.role)
   );
 
-  $("p5AdminList").innerHTML = adminUsers.length
+  const adminList = $("p5AdminList");
+  if (!adminList) return;
+  adminList.innerHTML = adminUsers.length
     ? adminUsers.map(user => `
         <div class="p5-system-item">
           <strong>
@@ -516,13 +538,14 @@ function renderArticles() {
   });
 
   const count = status => articles.filter(post => post.status === status).length;
-  $("p5ArticleTotalCount").textContent = articles.length;
-  $("p5ArticlePublishedCount").textContent = count("published");
-  $("p5ArticlePendingCount").textContent = count("pending");
-  $("p5ArticleDraftCount").textContent = count("draft");
-  $("p5ArticleFeaturedCount").textContent = articles.filter(post => post.featured).length;
+  setText("p5ArticleTotalCount", articles.length);
+  setText("p5ArticlePublishedCount", count("published"));
+  setText("p5ArticlePendingCount", count("pending"));
+  setText("p5ArticleDraftCount", count("draft"));
+  setText("p5ArticleFeaturedCount", articles.filter(post => post.featured).length);
 
   const tbody = $("p5ArticleTable");
+  if (!tbody) return;
   if (!filtered.length) {
     tbody.innerHTML = `<tr><td colspan="7">${articles.length ? "No articles match this search/filter." : "No articles found."}</td></tr>`;
     return;
@@ -579,7 +602,7 @@ function openArticleEditor(post = null) {
   const editor = $("p5ArticleEditor");
   $("p5ArticleForm").reset();
   $("p5ArticleId").value = post?.id || "";
-  $("p5ArticleEditorTitle").textContent = post ? "Edit article" : "Create new article";
+  setText("p5ArticleEditorTitle", post ? "Edit article" : "Create new article");
   $("p5ArticleTitle").value = post?.title || "";
   $("p5ArticleSlug").value = post?.slug || "";
   $("p5ArticleExcerpt").value = post?.excerpt || "";
@@ -991,11 +1014,15 @@ function vaultStatus(text, isError = false) {
 }
 
 function setVaultUnlocked(unlocked) {
-  $("p5VaultUnlockCard").hidden = unlocked;
-  $("p5VaultWorkspace").hidden = !unlocked;
+  const unlockCard = $("p5VaultUnlockCard");
+  const workspace = $("p5VaultWorkspace");
+  if (unlockCard) unlockCard.hidden = unlocked;
+  if (workspace) workspace.hidden = !unlocked;
   if (!unlocked) {
-    $("p5VaultRecords").innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private records.</p>';
-    $("p5VaultFiles").innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private source files.</p>';
+    const records = $("p5VaultRecords");
+    const files = $("p5VaultFiles");
+    if (records) records.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private records.</p>';
+    if (files) files.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private source files.</p>';
   }
 }
 
@@ -1182,7 +1209,7 @@ async function loadVaultRecords() {
         <div class="p5-vault-reveal" data-vault-details="${escapeHTML(record.id)}" hidden></div>
       </article>`).join("") : '<p class="p5-muted">No saved credentials yet. Add your first website account above.</p>';
   } catch (e) {
-    $("p5VaultRecords").textContent = "Could not load private records: " + e.message + ". Run the included PRIVATE_VAULT_SETUP.sql in Supabase.";
+    setText("p5VaultRecords", "Could not load private records: " + e.message + ". Run the included PRIVATE_VAULT_SETUP.sql in Supabase.");
   }
 }
 
@@ -1272,7 +1299,7 @@ async function loadVaultFiles() {
     if (error) throw error;
     $("p5VaultFiles").innerHTML = data?.length ? data.map(file => `
       <article class="p5-vault-file"><div><strong>${escapeHTML(file.file_name)}</strong><span>${readableFileSize(file.file_size)} · ${escapeHTML(formatDate(file.created_at))}</span></div><div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-file-download="${escapeHTML(file.id)}">Decrypt &amp; Download</button><button class="p5-remove-link" type="button" data-vault-file-delete="${escapeHTML(file.id)}">Delete</button></div></article>`).join("") : '<p class="p5-muted">No source ZIP files uploaded yet.</p>';
-  } catch (e) { $("p5VaultFiles").textContent = "Could not load source ZIP list: " + e.message; }
+  } catch (e) { setText("p5VaultFiles", "Could not load source ZIP list: " + e.message); }
 }
 
 async function handleVaultFileAction(event) {
@@ -1403,7 +1430,7 @@ async function saveSetting(key) {
 async function checkSystem() {
 
   const resultBox = $("p5SystemResults");
-
+  if (!resultBox) { message("System status area is missing from this page. Refresh with the latest phase5-admin.html."); return; }
   resultBox.innerHTML = "Checking system...";
 
   try {
@@ -1437,7 +1464,7 @@ async function checkSystem() {
 db.auth.onAuthStateChange((event, session) => {
 
   if (event === "SIGNED_OUT" || !session) {
-    appBox.hidden = true;
+    if (appBox) appBox.hidden = true;
     message("You are signed out. Please log in again.");
   }
 

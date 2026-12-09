@@ -1,38 +1,35 @@
-RK BLOGSPHERE — SUPER ADMIN USER MANAGEMENT UPDATE
-===================================================
+RK BLOGSPHERE — PHASE 5 NULL TEXTCONTENT ERROR FIX
+=================================================
 
-IS UPDATE MEIN
-- Super Admin ke User Management section mein member directory.
-- Name, email, username, phone, profile photo aur joined date display.
-- Search + role filter (Reader, Contributor, Author, Editor, Admin, Super Admin; legacy User records bhi supported).
-- Member profile details panel.
-- Role update existing protected p5_update_user_role RPC ke through.
-- Member counts by role.
-- User list CSV export.
-- Existing Article Management, header, footer, settings, private vault aur baaki pages ko touch nahi kiya.
+यह अपडेट Super Admin page पर दिख रहे इस error को ठीक करता है:
+Phase 5 error: Cannot set properties of null (setting 'textContent')
 
-FILES
-- phase5-admin.html
-- phase5-admin.js
-- phase5-admin.css
+क्या बदला गया:
+- Optional footer year (p5Year) न मिलने पर JavaScript रुकती नहीं है।
+- Overview और User Management counters अब missing HTML elements पर crash नहीं करते।
+- Phase 5 event listeners optional-safe किए गए हैं, ताकि पुराने HTML/cache के कारण पूरा panel बंद न हो।
+- Vault, User Directory और System Status के कुछ optional UI targets पर null guards जोड़े गए हैं।
+- HTML में Phase 5 CSS/JS के लिए version query जोड़ी है ताकि browser पुरानी cached JavaScript न चलाए।
 
-INSTALLATION (IMPORTANT)
-1. Existing website project ka backup rakhein.
-2. ZIP extract karein.
-3. In 3 files ko apne existing Netlify project root mein same naam se replace karein.
-4. Baaki website files delete/replace na karein. Header/Footer files ko na chhedein.
-5. Netlify par poora existing website project deploy karein.
-6. Super Admin account se sign in karke phase5-admin.html open karein; User Management section mein Refresh Users dabayein.
+कौन-सी files replace करनी हैं:
+1. phase5-admin.html
+2. phase5-admin.js
+3. phase5-admin.css
 
-SUPABASE / SECURITY
-- Is package mein koi SQL migration nahi hai; existing Supabase tables/database ko change nahi kiya gaya.
-- User directory existing protected RPC p5_get_users ko call karti hai.
-- Role updates existing protected RPC p5_update_user_role ko call karte hain.
-- Dono RPCs ko database par Super Admin-only access enforce karna chahiye. Frontend page guard akela security nahi hai.
-- Agar RPC missing/permission denied error aaye, Supabase SQL Editor mein existing functions aur grants verify karne honge. Error ka exact text share karein; bina current policies/schema inspect kiye broad permissions na lagayein.
-- Account suspend/activate, Auth email verification, password reset aur Auth user deletion is UI mein jaan-boojhkar enable nahi kiye gaye: in actions ke liye secure server-side Supabase Auth Admin Edge Function aur audit logging chahiye. Browser mein service_role key kabhi na daalein.
+INSTALL:
+1. अपनी मौजूदा website project folder का backup रखें।
+2. ZIP extract करें।
+3. इन तीन files को project के उसी root folder में replace/merge करें जहाँ आपकी मौजूदा phase5-admin.html है।
+4. config.js, common-header.js, common-header.css, style.css, footer या Supabase files को replace/delete न करें।
+5. पूरा मौजूदा website project Netlify पर redeploy करें; केवल यह changed-files ZIP Netlify पर अलग site की तरह deploy न करें।
+6. Browser में RK BlogSphere खोलें और hard refresh करें। Android Chrome में page reload करें; जरूरत पड़े तो site cache clear करके दोबारा खोलें।
 
-TESTING
-- JavaScript syntax check pass.
-- HTML duplicate-ID check pass.
-- Live Netlify deployment, actual Supabase RPC execution aur multiple-role account testing nahi ki gayi.
+SUPABASE:
+- इस fix में कोई SQL नहीं है।
+- Existing Supabase project, tables और data को नहीं बदला गया है।
+- यह frontend null-reference / cached-script issue का fix है।
+
+TEST STATUS:
+- phase5-admin.js: Node syntax check passed.
+- ZIP integrity: checked.
+- Live Netlify/Supabase account testing इस package में नहीं की गई है।
