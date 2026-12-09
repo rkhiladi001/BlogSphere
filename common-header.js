@@ -618,10 +618,12 @@
     }).filter(item => item && item.text).slice(0, 30);
   }
 
-  let runningMessageSource = DEFAULT_TICKER_ITEMS;
   let runningMessageResizeObserver = null;
   let runningMessageResizeFrame = 0;
-  let runningMessageMeasure = null;
+  let runningMessageLastWidth = 0;
+  let runningMessageRenderToken = 0;
+  let runningMessageSignature = "";
+  let runningMessageRebuild = null;
 
   function renderRunningMessageBar(raw) {
     const bar = document.getElementById("rkRunningMessageBar");
@@ -629,18 +631,27 @@
     const viewport = bar?.querySelector(".rk-running-message-viewport");
     if (!bar || !track || !viewport) return;
 
-    // Keep the source so the marquee can rebuild cleanly when the viewport changes.
-    runningMessageSource = raw;
     const messages = normalizeRunningMessages(raw);
-    track.replaceChildren();
-
+    const signature = JSON.stringify(messages);
     if (!messages.length) {
+      runningMessageSignature = "";
       bar.hidden = true;
-      track.style.removeProperty("--rk-running-message-distance");
+      track.replaceChildren();
       track.style.removeProperty("--rk-running-message-duration");
       return;
     }
 
+    // Do not rebuild an unchanged marquee: this prevents animation jumps when
+    // site settings refresh or authentication state changes.
+    const alreadyBuilt = track.children.length === 2;
+    bar.hidden = false;
+    if (signature === runningMessageSignature && alreadyBuilt) {
+      attachTickerResizeObserver(viewport);
+      return;
+    }
+    runningMessageSignature = signature;
+
+    const token = ++runningMessageRenderToken;
     const makeGroup = (decorative = false) => {
       const group = document.createElement("div");
       group.className = "rk-running-message-group";
@@ -669,71 +680,90 @@
       return group;
     };
 
-    // One cycle contains enough repeated text to cover wide screens and short notices.
-    // A second identical cycle follows it so the animation loops without a blank gap.
-    const cycle = document.createElement("div");
-    cycle.className = "rk-running-message-cycle";
-    cycle.appendChild(makeGroup(false));
-    track.appendChild(cycle);
-    bar.hidden = false;
+    const scheduleBuild = () => {
+      if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
+      runningMessageResizeFrame = requestAnimationFrame(() => {
+        runningMessageResizeFrame = 0;
+        if (token !== runningMessageRenderToken || !bar.isConnected || bar.hidden) return;
 
-    const markDecorative = node => {
-      node.setAttribute("aria-hidden", "true");
-      node.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
-    };
+        const availableWidth = Math.max(220, Math.round(viewport.getBoundingClientRect().width));
+        if (!availableWidth) return;
 
-    const measureAndBuild = () => {
-      if (!bar.isConnected || bar.hidden) return;
-      const availableWidth = Math.max(180, viewport.clientWidth || bar.clientWidth || window.innerWidth);
-      const baseGroup = cycle.firstElementChild;
-      if (!baseGroup) return;
+        // Keep exactly two identical cycles. CSS moves the track by -50%,
+        // which is precisely one cycle, so the loop has no blank gap or reset jump.
+        const cycle = document.createElement("div");
+        cycle.className = "rk-running-message-cycle";
+        cycle.appendChild(makeGroup(false));
+        track.style.animation = "none";
+        track.replaceChildren(cycle);
+        void track.offsetWidth;
 
-      // Rebuild the cycle: retain one keyboard-accessible group and add visual repeats only.
-      cycle.replaceChildren(makeGroup(false));
-      let cycleWidth = cycle.getBoundingClientRect().width;
-      let safety = 0;
-      while (cycleWidth < availableWidth * 1.35 && safety < 12) {
-        const extra = makeGroup(true);
-        cycle.appendChild(extra);
-        cycleWidth = cycle.getBoundingClientRect().width;
-        safety += 1;
-      }
+        let cycleWidth = Math.ceil(cycle.getBoundingClientRect().width);
+        const targetWidth = availableWidth + Math.max(120, Math.round(availableWidth * 0.18));
+        let safety = 0;
+        while (cycleWidth < targetWidth && safety < 48) {
+          const extraGroup = makeGroup(true);
+          cycle.appendChild(extraGroup);
+          const nextWidth = Math.ceil(cycle.getBoundingClientRect().width);
+          if (nextWidth <= cycleWidth) break;
+          cycleWidth = nextWidth;
+          safety += 1;
+        }
 
-      track.querySelectorAll(":scope > .rk-running-message-cycle").forEach((item, index) => {
-        if (index > 0) item.remove();
+        const duplicate = cycle.cloneNode(true);
+        duplicate.setAttribute("aria-hidden", "true");
+        duplicate.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
+        track.appendChild(duplicate);
+
+        // 42 px/sec gives a calm, readable pace on desktop and mobile.
+        const duration = Math.max(18, Math.min(120, cycleWidth / 42));
+        track.style.setProperty("--rk-running-message-duration", `${duration}s`);
+        track.style.animation = "";
+        runningMessageLastWidth = availableWidth;
       });
-      const duplicate = cycle.cloneNode(true);
-      markDecorative(duplicate);
-      track.appendChild(duplicate);
-
-      // Move exactly one cycle width per loop, rather than assuming the track is 50% wide.
-      cycleWidth = cycle.getBoundingClientRect().width;
-      const pixelsPerSecond = 48;
-      const duration = Math.max(12, Math.min(90, cycleWidth / pixelsPerSecond));
-      track.style.setProperty("--rk-running-message-distance", `${cycleWidth}px`);
-      track.style.setProperty("--rk-running-message-duration", `${duration}s`);
     };
 
-    // Wait one frame so fonts/layout have measurable dimensions before setting the travel distance.
-    runningMessageMeasure = measureAndBuild;
-    window.requestAnimationFrame(measureAndBuild);
-
-    if (typeof ResizeObserver === "function") {
-      if (!runningMessageResizeObserver) {
-        runningMessageResizeObserver = new ResizeObserver(() => {
-          if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
-          runningMessageResizeFrame = requestAnimationFrame(() => {
-            runningMessageResizeFrame = 0;
-            runningMessageMeasure?.();
-          });
-        });
-      }
-      runningMessageResizeObserver.disconnect();
-      runningMessageResizeObserver.observe(viewport);
-    } else if (!window.__rkTickerResizeBound) {
-      window.__rkTickerResizeBound = true;
-      window.addEventListener("resize", () => runningMessageMeasure?.(), { passive: true });
+    runningMessageLastWidth = Math.round(viewport.getBoundingClientRect().width || 0);
+    attachTickerResizeObserver(viewport, scheduleBuild);
+    // Wait for web fonts and the first layout; this avoids measuring fallback fonts.
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(scheduleBuild).catch(scheduleBuild);
+    } else {
+      scheduleBuild();
     }
+  }
+
+  function attachTickerResizeObserver(viewport, buildCallback) {
+    if (buildCallback) runningMessageRebuild = buildCallback;
+
+    if (typeof ResizeObserver !== "function") {
+      if (!window.__rkTickerResizeBound) {
+        window.__rkTickerResizeBound = true;
+        window.addEventListener("resize", () => {
+          const width = Math.round(viewport?.getBoundingClientRect().width || 0);
+          if (!width || Math.abs(width - runningMessageLastWidth) < 24) return;
+          runningMessageLastWidth = width;
+          runningMessageRebuild?.();
+        }, { passive: true });
+      }
+      return;
+    }
+
+    if (!runningMessageResizeObserver) {
+      runningMessageResizeObserver = new ResizeObserver(entries => {
+        const width = Math.round(entries[0]?.contentRect?.width || 0);
+        if (!width || Math.abs(width - runningMessageLastWidth) < 24) return;
+        runningMessageLastWidth = width;
+        if (runningMessageResizeFrame) cancelAnimationFrame(runningMessageResizeFrame);
+        runningMessageResizeFrame = requestAnimationFrame(() => {
+          runningMessageResizeFrame = 0;
+          runningMessageRebuild?.();
+        });
+      });
+    }
+
+    runningMessageResizeObserver.disconnect();
+    runningMessageResizeObserver.observe(viewport);
   }
 
   async function applySiteSettings() {

@@ -601,126 +601,183 @@ body > header.p5-topbar {
 }
 
 
-/* Running message / announcement strip — reliable, responsive marquee. */
-.rk-running-message-bar {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  min-height: 44px;
-  display: flex;
-  align-items: stretch;
-  overflow: hidden;
-  color: #fff;
-  background: linear-gradient(100deg, #071a3a 0%, #0b3f82 48%, #123d78 100%);
-  border-top: 1px solid rgba(255,255,255,.16);
-  border-bottom: 3px solid #ff9a16;
-  box-sizing: border-box;
-}
-.rk-running-message-bar[hidden] { display: none !important; }
-.rk-running-message-label {
-  position: relative;
-  z-index: 2;
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-width: 104px;
-  padding: 0 16px;
-  color: #17243d;
-  background: linear-gradient(135deg, #ffb52e, #ffe08b);
-  font-size: 11px;
-  font-weight: 950;
-  letter-spacing: .55px;
-  text-transform: uppercase;
-  box-shadow: 5px 0 14px rgba(0,0,0,.2);
-  box-sizing: border-box;
-}
-.rk-running-message-viewport {
-  position: relative;
-  min-width: 0;
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  overflow: hidden;
+/* RK BlogSphere running announcement bar — fixed-height, seamless marquee. */
+.rk-site-header #rkRunningMessageBar {
+  position: relative !important;
+  z-index: 3 !important;
+  display: flex !important;
+  flex: 0 0 46px !important;
+  align-items: stretch !important;
+  width: 100% !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  max-height: 46px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
   isolation: isolate;
-}
-.rk-running-message-track {
-  display: flex;
-  align-items: center;
-  flex: 0 0 auto;
-  width: max-content;
-  max-width: none;
-  animation: rk-running-message-scroll var(--rk-running-message-duration, 28s) linear infinite;
-  will-change: transform;
-  transform: translate3d(0,0,0);
-}
-.rk-running-message-cycle {
-  display: flex;
-  flex: 0 0 auto;
-  width: max-content;
-  max-width: none;
-}
-.rk-running-message-bar:hover .rk-running-message-track,
-.rk-running-message-bar:focus-within .rk-running-message-track {
-  animation-play-state: paused;
-}
-.rk-running-message-group {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 24px;
-  padding: 0 19px;
-  white-space: nowrap;
-  box-sizing: border-box;
-}
-.rk-running-message-item {
-  display: inline-block;
-  flex: 0 0 auto;
-  max-width: none;
+  box-sizing: border-box !important;
   color: #fff !important;
-  font-size: 13px;
-  line-height: 41px;
-  font-weight: 800;
-  letter-spacing: .12px;
-  text-decoration: none;
-  white-space: nowrap;
+  background: linear-gradient(100deg, #071a3a 0%, #0b3f82 48%, #123d78 100%) !important;
+  border: 0 !important;
+  border-top: 1px solid rgba(255,255,255,.18) !important;
+  border-bottom: 3px solid #ff9a16 !important;
 }
-a.rk-running-message-item:hover { color: #ffe08b !important; text-decoration: underline; }
-.rk-running-message-separator { flex: 0 0 auto; color: #ffbf46; font-size: 13px; }
+.rk-site-header #rkRunningMessageBar[hidden] { display: none !important; }
+.rk-site-header #rkRunningMessageBar .rk-running-message-label {
+  position: relative !important;
+  z-index: 2 !important;
+  display: inline-flex !important;
+  flex: 0 0 108px !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 7px !important;
+  width: 108px !important;
+  min-width: 108px !important;
+  max-width: 108px !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  color: #17243d !important;
+  background: linear-gradient(135deg, #ffb52e, #ffe08b) !important;
+  box-shadow: 5px 0 14px rgba(0,0,0,.2) !important;
+  font-size: 11px !important;
+  font-weight: 950 !important;
+  line-height: 1 !important;
+  letter-spacing: .55px !important;
+  text-transform: uppercase !important;
+  white-space: nowrap !important;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-viewport {
+  position: relative !important;
+  display: block !important;
+  flex: 1 1 auto !important;
+  width: 0 !important;
+  min-width: 0 !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+  contain: layout paint !important;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-track {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  animation: rk-running-message-scroll var(--rk-running-message-duration, 36s) linear infinite;
+  animation-play-state: running;
+  transform: translate3d(0,0,0);
+  backface-visibility: hidden;
+  will-change: transform;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-cycle {
+  display: flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  max-width: none !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-group {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  gap: 24px !important;
+  width: max-content !important;
+  min-width: max-content !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 20px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-item {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  max-width: none !important;
+  height: 43px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  color: #fff !important;
+  font-family: inherit !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  line-height: 43px !important;
+  letter-spacing: .12px !important;
+  text-decoration: none !important;
+  white-space: nowrap !important;
+}
+.rk-site-header #rkRunningMessageBar a.rk-running-message-item:hover {
+  color: #ffe08b !important;
+  text-decoration: underline !important;
+}
+.rk-site-header #rkRunningMessageBar .rk-running-message-separator {
+  display: inline-flex !important;
+  flex: 0 0 auto !important;
+  align-items: center !important;
+  color: #ffbf46 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+.rk-site-header #rkRunningMessageBar:focus-within .rk-running-message-track {
+  animation-play-state: paused !important;
+}
 @keyframes rk-running-message-scroll {
   from { transform: translate3d(0,0,0); }
-  to { transform: translate3d(calc(0px - var(--rk-running-message-distance, 50%)),0,0); }
+  to { transform: translate3d(-50%,0,0); }
 }
 @media (max-width: 680px) {
-  .rk-running-message-bar { min-height: 42px; }
-  .rk-running-message-label { min-width: 78px; gap: 4px; padding: 0 9px; font-size: 9px; letter-spacing: .3px; }
-  .rk-running-message-group { gap: 17px; padding: 0 13px; }
-  .rk-running-message-item { font-size: 12px; line-height: 39px; }
-  .rk-running-message-separator { font-size: 11px; }
+  .rk-site-header #rkRunningMessageBar {
+    flex-basis: 43px !important;
+    height: 43px !important;
+    min-height: 43px !important;
+    max-height: 43px !important;
+  }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-label {
+    flex-basis: 82px !important;
+    width: 82px !important;
+    min-width: 82px !important;
+    max-width: 82px !important;
+    height: 40px !important;
+    gap: 4px !important;
+    padding: 0 7px !important;
+    font-size: 9px !important;
+    letter-spacing: .25px !important;
+  }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-viewport,
+  .rk-site-header #rkRunningMessageBar .rk-running-message-track,
+  .rk-site-header #rkRunningMessageBar .rk-running-message-cycle,
+  .rk-site-header #rkRunningMessageBar .rk-running-message-group,
+  .rk-site-header #rkRunningMessageBar .rk-running-message-item { height: 40px !important; }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-group { gap: 16px !important; padding: 0 13px !important; }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-item { font-size: 12px !important; line-height: 40px !important; }
 }
 @media (max-width: 360px) {
-  .rk-running-message-label { min-width: 68px; padding: 0 7px; font-size: 8px; }
-  .rk-running-message-group { gap: 14px; padding: 0 10px; }
-  .rk-running-message-item { font-size: 11px; }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-label {
+    flex-basis: 72px !important;
+    width: 72px !important;
+    min-width: 72px !important;
+    max-width: 72px !important;
+    font-size: 8px !important;
+  }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-group { gap: 13px !important; padding: 0 10px !important; }
+  .rk-site-header #rkRunningMessageBar .rk-running-message-item { font-size: 11px !important; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rk-running-message-track {
-    animation: none !important;
-    transform: none !important;
-    width: 100%;
-    max-width: 100%;
+  .rk-site-header #rkRunningMessageBar .rk-running-message-track {
+    animation-duration: 90s !important;
   }
-  .rk-running-message-track > .rk-running-message-cycle > .rk-running-message-group:not(:first-child),
-  .rk-running-message-track > .rk-running-message-cycle[aria-hidden="true"] { display: none !important; }
-  .rk-running-message-cycle { width: 100%; max-width: 100%; }
-  .rk-running-message-group:first-child {
-    width: 100%;
-    max-width: 100%;
-    flex-wrap: wrap;
-    white-space: normal;
-    gap: 6px 12px;
-    padding: 7px 12px;
-  }
-  .rk-running-message-item { line-height: 1.4; white-space: normal; }
 }
