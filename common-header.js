@@ -20,7 +20,7 @@
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
@@ -33,7 +33,7 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
@@ -41,8 +41,8 @@
     "phase6-analytics.html": ["super_admin"]
   };
 
-  const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
-  const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
+  const DEFAULT_LOGO = "rk-blogsphere-logo.svg";
+  const DEFAULT_FOOTER_LOGO = "rk-blogsphere-logo.svg";
   const MODE_STORAGE_KEY = "rkb_ui_mode";
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
@@ -96,8 +96,10 @@
   }
 
   function normalizeRole(role) {
-    if (role === "reader") return "user";
-    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, role) ? role : "user";
+    const normalized = String(role || "user").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (normalized === "reader" || normalized === "member") return "user";
+    if (normalized === "superadmin") return "super_admin";
+    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, normalized) ? normalized : "user";
   }
 
   async function getAuthContext() {
@@ -120,10 +122,25 @@
       console.warn("RK BlogSphere profile lookup:", error);
     }
 
+    let roleValue = profile?.role || null;
+    if (!roleValue && typeof db.rpc === "function") {
+      try {
+        const roleResult = await db.rpc("current_user_role");
+        if (!roleResult.error) {
+          const value = roleResult.data;
+          roleValue = typeof value === "string" ? value : (Array.isArray(value)
+            ? value[0]?.role || value[0]?.current_user_role
+            : value?.role || value?.current_user_role);
+        }
+      } catch (roleError) {
+        console.warn("RK BlogSphere role helper lookup:", roleError);
+      }
+    }
+
     return {
-      role: normalizeRole(profile?.role),
+      role: normalizeRole(roleValue),
       session,
-      profile
+      profile: profile ? { ...profile, role: normalizeRole(profile.role || roleValue) } : null
     };
   }
 
@@ -541,21 +558,28 @@
     heading.textContent = "Useful Website Links";
     section.appendChild(heading);
 
+    const grid = document.createElement("div");
+    grid.className = "rk-public-links-grid";
     links.forEach(item => {
-      if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
-      try {
-        // Do not turn internal site pages into footer navigation buttons.
-        if (new URL(item.url, location.href).hostname === location.hostname) return;
-      } catch { return; }
+      if (!item?.title || !item?.url) return;
+      let parsed;
+      try { parsed = new URL(item.url, location.href); } catch { return; }
+      if (!['http:', 'https:'].includes(parsed.protocol) || parsed.hostname === location.hostname) return;
       const link = document.createElement("a");
+      link.className = "rk-public-link-card";
       link.textContent = item.title;
-      link.href = item.url;
+      link.href = parsed.href;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      section.appendChild(link);
+      const arrow = document.createElement("span");
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = "↗";
+      link.appendChild(arrow);
+      grid.appendChild(link);
     });
+    section.appendChild(grid);
 
-    if (section.querySelector("a")) {
+    if (grid.children.length) {
       const footer = document.getElementById("rkSiteFooter");
       if (footer) {
         section.classList.add("rk-footer-public-links");
@@ -703,7 +727,9 @@
     }
 
     const allowedRoles = PAGE_ACCESS[currentPage()];
-    if (allowedRoles && !allowedRoles.includes(context.role)) {
+    // Let guests reach the Dashboard login prompt. Enforce role access only
+    // after a real session has been identified; Readers have their own panel.
+    if (allowedRoles && context.session && !allowedRoles.includes(context.role)) {
       location.replace("index.html");
       return;
     }

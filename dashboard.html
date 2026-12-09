@@ -23,12 +23,13 @@ margin-bottom:25px;
 </style>
   <link rel="stylesheet" href="common-header.css">
   <link rel="stylesheet" href="ios-origin.css">
+  <link rel="stylesheet" href="dashboard-fixes.css">
 </head>
 <body>
 
 <header class="topbar">
 <a class="brand" href="index.html">
-<img src="rk-blogspheere-logo.png"
+<img src="rk-blogsphere-logo.svg"
 alt="RK BlogSphere"
 class="rkb-logo-image rkb-header-logo">
 </a>
@@ -55,11 +56,15 @@ class="rkb-logo-image rkb-header-logo">
 
   <section id="rolePanel" class="rk-role-dashboard" hidden aria-live="polite"></section>
 
-  <div id="dashboardWelcome">
+  <div id="dashboardWelcome" aria-live="polite">
     <h2>Welcome to RK BlogSphere</h2>
-    <p>Please sign in to access your dashboard.</p>
-    <button type="button" onclick="BLOGSPHERE.openLogin()">Sign In</button>
+    <p id="dashboardAuthMessage">Checking your account session…</p>
+    <div class="dashboard-welcome-actions">
+      <button type="button" data-dashboard-login>Sign In</button>
+      <button type="button" class="dashboard-refresh-btn" id="dashboardRefreshSession">Refresh Session</button>
+    </div>
   </div>
+  <p id="dashboardSessionStatus" class="dashboard-session-status" role="status" aria-live="polite"></p>
 
   <div id="writerArea" hidden>
     <section class="dashboard-section" id="write-section">
@@ -115,7 +120,7 @@ class="rkb-logo-image rkb-header-logo">
 <button id="closeModal" class="close">×</button>
 
 <div class="rkb-logo-frame">
-<img src="rk-blogspheere-logo.png"
+<img src="rk-blogsphere-logo.svg"
 class="rkb-logo-image rkb-auth-logo"
 alt="RK BlogSphere">
 </div>
@@ -127,8 +132,9 @@ alt="RK BlogSphere">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 
-<script src="common-header.js"></script>
 <script src="app.js"></script>
+<script src="common-header.js"></script>
+<script src="dashboard-boot.js"></script>
 
 </body>
 </html>

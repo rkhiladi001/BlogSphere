@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="180" viewBox="0 0 640 180" role="img" aria-labelledby="title desc">
+<title id="title">RK BlogSphere</title><desc id="desc">RK BlogSphere — Read, Learn, Grow</desc>
+<defs>
+  <linearGradient id="mark" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7867ff"/><stop offset=".55" stop-color="#27a8c7"/><stop offset="1" stop-color="#24b69a"/></linearGradient>
+  <linearGradient id="word" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dce7ff"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="7" stdDeviation="7" flood-color="#071633" flood-opacity=".28"/></filter>
+</defs>
+<g filter="url(#shadow)">
+  <rect x="8" y="12" width="150" height="150" rx="38" fill="#0b1c43" stroke="#8d9cff" stroke-opacity=".72" stroke-width="3"/>
+  <circle cx="83" cy="87" r="57" fill="url(#mark)"/>
+  <path d="M42 55h14v27l25-27h18L71 85l29 34H81L56 89v30H42z" fill="#fff" opacity=".98"/>
+  <path d="M106 57h14v47q0 17-17 17h-5v-13h4q4 0 4-5z" fill="#ffe08a"/>
+  <circle cx="125" cy="47" r="8" fill="#ffb746"/>
+</g>
+<g font-family="Arial,Helvetica,sans-serif">
+  <text x="184" y="86" font-size="55" font-weight="900" letter-spacing="-1.8" fill="url(#word)">RK <tspan fill="#9ec2ff">BlogSphere</tspan></text>
+  <rect x="186" y="105" width="365" height="3" rx="1.5" fill="#ffb746"/>
+  <text x="188" y="137" font-size="19" font-weight="700" letter-spacing="5.5" fill="#d9e5ff">READ  ·  LEARN  ·  GROW</text>
+</g>
+</svg>

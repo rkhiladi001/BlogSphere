@@ -16,8 +16,8 @@
 
 <header class="topbar p5-topbar">
 
-<a class="brand" href="index.html">
-RK <span>BlogSphere</span>
+<a class="brand p5-brand" href="index.html" aria-label="RK BlogSphere home">
+<img src="rk-blogsphere-logo.svg" alt="RK BlogSphere logo"><span>RK BlogSphere</span>
 </a>
 
 <nav>
@@ -75,6 +75,10 @@ Audit Logs
 
 <button data-section="settings" class="p5-nav">
 Website Settings
+</button>
+
+<button data-section="vault" class="p5-nav">
+🔐 Private Vault
 </button>
 
 <button data-section="system" class="p5-nav">
@@ -336,8 +340,16 @@ Save Contact Email
 
 <div class="p5-setting"><h3>Website Logo Upload</h3><p>Upload PNG, JPG, SVG or WebP (max 2 MB). Uses Supabase Storage bucket <code>rk-website-assets</code>.</p><input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button class="btn" id="p5UploadLogo" type="button">Upload Logo</button><div id="p5LogoPreview"></div></div>
 <div class="p5-setting"><h3>Website Colors</h3><label>Header color <input type="color" id="p5HeaderColor" value="#111827"></label><label>Footer color <input type="color" id="p5FooterColor" value="#111827"></label><label>Text color <input type="color" id="p5TextColor" value="#172033"></label><label>Page background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label><label>Primary color <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label><button class="btn" id="p5SaveColors" type="button">Save Website Colors</button></div>
-<div class="p5-setting"><h3>Public Website Links</h3><p>Links yahan save karne par sabhi visitors/users ko dikh sakte hain.</p><textarea id="p5PublicLinks" rows="5" placeholder='[{"title":"Example","url":"https://example.com"}]'></textarea><button class="btn" id="p5SavePublicLinks" type="button">Save Public Links</button></div>
-<div class="p5-setting"><h3>Super Admin Private Website Vault</h3><p>Private credentials (ID/password) ko secure RLS protected table mein store karne ke liye SQL setup required hai. Avoid reusing passwords.</p><input id="p5VaultTitle" placeholder="Website / Account name"><input id="p5VaultUrl" placeholder="Website URL"><input id="p5VaultLogin" placeholder="Login ID / Email"><input id="p5VaultPassword" type="password" placeholder="Password"><textarea id="p5VaultNotes" placeholder="Private notes"></textarea><button class="btn" id="p5VaultAdd" type="button">Save Private Record</button><div id="p5VaultRecords"></div></div>
+<section class="p5-link-manager p5-setting" aria-labelledby="p5UsefulLinksTitle">
+  <div class="p5-vault-heading"><div><span class="p5-eyebrow">SHARED RESOURCES</span><h3 id="p5UsefulLinksTitle">Useful Website Links</h3><p>These links appear in the public website footer for all visitors.</p></div><span class="p5-section-icon">↗</span></div>
+  <div class="p5-link-entry-grid">
+    <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
+    <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+    <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
+  </div>
+  <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
+  <div class="p5-link-save-row"><small>Review the titles and URLs before publishing.</small><button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button></div>
+</section>
 <div class="p5-setting"><h3>Website UI Design</h3><p>Choose one of 10 design themes. The theme is saved as a website setting.</p><div id="p5ThemeGrid" class="p5-theme-grid"></div><button class="btn" id="p5SaveTheme" type="button">Save UI Design</button></div>
 
 <button
@@ -346,6 +358,42 @@ class="btn secondary">
 Load Saved Settings
 </button>
 
+</section>
+
+<!-- PRIVATE VAULT: Super Admin only; encrypted credentials and source archives -->
+<section id="p5-vault" class="p5-section p5-vault-section" hidden>
+  <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN ONLY · ENCRYPTED</span><h2>Private Website Vault</h2><p>Keep website access details and source-code ZIP archives in a private, encrypted workspace.</p></div><span class="p5-vault-lock" aria-hidden="true">🔐</span></div>
+  <div class="p5-vault-security-note"><strong>Privacy protection</strong><span>Credential data and ZIP contents are encrypted in this browser before upload. Your vault passphrase is never saved to Supabase or browser storage. Keep a secure copy of it; it cannot be recovered.</span></div>
+  <section id="p5VaultUnlockCard" class="p5-vault-card p5-vault-unlock">
+    <h3>Unlock your vault</h3><p>Choose a strong private passphrase on first use. Use the same passphrase each time you unlock this vault.</p>
+    <label for="p5VaultPassphrase">Vault passphrase</label><input id="p5VaultPassphrase" type="password" minlength="12" autocomplete="new-password" placeholder="Use at least 12 characters">
+    <div class="p5-vault-actions"><button class="btn" id="p5VaultUnlock" type="button">Create / Unlock Vault</button></div>
+    <p id="p5VaultStatus" class="p5-vault-status" role="status" aria-live="polite">Vault is locked.</p>
+  </section>
+  <div id="p5VaultWorkspace" hidden>
+    <div class="p5-vault-workspace-head"><div><strong>Vault unlocked</strong><span>Your encrypted records are available for this session only.</span></div><button class="btn secondary" id="p5VaultLock" type="button">Lock Vault</button></div>
+    <p id="p5VaultWorkspaceStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
+    <div class="p5-vault-columns">
+      <section class="p5-vault-card">
+        <span class="p5-eyebrow">WEBSITE ACCESS</span><h3>Add Website Credentials</h3>
+        <label for="p5VaultTitle">Website / Account Name</label><input id="p5VaultTitle" maxlength="100" placeholder="Website or hosting account name">
+        <label for="p5VaultUrl">Website URL</label><input id="p5VaultUrl" type="url" inputmode="url" placeholder="https://example.com">
+        <label for="p5VaultLogin">Login ID / Email</label><input id="p5VaultLogin" autocomplete="off" placeholder="Private login ID or email">
+        <label for="p5VaultPassword">Password</label><input id="p5VaultPassword" type="password" autocomplete="new-password" placeholder="Private password">
+        <label for="p5VaultNotes">Private Notes (optional)</label><textarea id="p5VaultNotes" rows="3" placeholder="Hosting plan, renewal note, etc."></textarea>
+        <button class="btn" id="p5VaultAdd" type="button">Encrypt &amp; Save Credentials</button>
+      </section>
+      <section class="p5-vault-card">
+        <span class="p5-eyebrow">SOURCE ARCHIVE</span><h3>Store Website Source ZIP</h3>
+        <p>ZIP files are encrypted in your browser before they are uploaded to the private vault bucket.</p>
+        <label for="p5VaultZip">Choose source-code ZIP</label><input id="p5VaultZip" type="file" accept=".zip,application/zip,application/x-zip-compressed">
+        <button class="btn" id="p5VaultUploadZip" type="button">Encrypt &amp; Upload ZIP</button>
+        <p class="p5-vault-helper">Maximum file size: 100 MB. ZIP is downloaded only after unlocking your vault.</p>
+      </section>
+    </div>
+    <section class="p5-vault-card p5-vault-records-card"><div class="p5-records-heading"><div><span class="p5-eyebrow">PRIVATE RECORDS</span><h3>Saved Website Credentials</h3></div><button class="btn secondary" id="p5VaultRefresh" type="button">Refresh</button></div><div id="p5VaultRecords" class="p5-vault-record-list"><p class="p5-muted">No saved credentials.</p></div></section>
+    <section class="p5-vault-card p5-vault-records-card"><div class="p5-records-heading"><div><span class="p5-eyebrow">ENCRYPTED FILES</span><h3>Website Source ZIP Archives</h3></div><span class="p5-private-tag">PRIVATE</span></div><div id="p5VaultFiles" class="p5-vault-file-list"><p class="p5-muted">No source ZIP files uploaded.</p></div></section>
+  </div>
 </section>
 
 <!-- SYSTEM -->

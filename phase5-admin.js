@@ -28,6 +28,12 @@ let users = [];
 let logs = [];
 let overview = {};
 let settings = {};
+let publicLinks = [];
+let vaultKey = null;
+let vaultControl = null;
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+const VAULT_CHECK_TEXT = "RK_BLOGSPHERE_PRIVATE_VAULT_UNLOCK_V1";
 
 const roles = [
   "user",
@@ -80,16 +86,30 @@ async function rpc(name, args = {}) {
 
 /* AUTH AND SUPER ADMIN CHECK */
 
+async function readSuperAdminSession() {
+  let lastError = null;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      const result = await db.auth.getSession();
+      if (result.error) throw result.error;
+      if (result.data?.session?.user) return result.data.session;
+    } catch (error) {
+      lastError = error;
+      console.warn(`Super Admin session check attempt ${attempt + 1} failed:`, error);
+    }
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  if (lastError) throw lastError;
+  return null;
+}
+
 async function initialize() {
   try {
     message("Checking login and Super Admin permissions...");
 
-    const { data: sessionData, error: sessionError } =
-      await db.auth.getSession();
+    const activeSession = await readSuperAdminSession();
 
-    if (sessionError) throw sessionError;
-
-    if (!sessionData.session) {
+    if (!activeSession) {
       appBox.hidden = true;
       message("Please log in first. Return to the homepage and sign in.");
       return;
@@ -98,11 +118,12 @@ async function initialize() {
     const { data: currentProfile, error: profileError } = await db
       .from("profiles")
       .select("role")
-      .eq("id", sessionData.session.user.id)
+      .eq("id", activeSession.user.id)
       .maybeSingle();
 
     if (profileError) throw profileError;
-    const isSuperAdmin = currentProfile?.role === "super_admin";
+    const normalizedRole = String(currentProfile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const isSuperAdmin = normalizedRole === "super_admin" || normalizedRole === "superadmin";
 
     if (!isSuperAdmin) {
       appBox.hidden = true;
@@ -118,11 +139,14 @@ async function initialize() {
     setupNavigation();
     setupEvents();
     setupThemePicker();
+    setVaultUnlocked(false);
 
     await loadOverview();
     await loadUsers();
     await loadLogs();
     await loadSettings();
+    const requestedSection = location.hash === "#p5-vault" ? "vault" : "";
+    if (requestedSection) document.querySelector('[data-section="vault"]')?.click();
 
   } catch (error) {
     appBox.hidden = true;
@@ -152,9 +176,8 @@ function setupNavigation() {
 
       if (target) target.hidden = false;
 
-      if (section === "admins") {
-        renderAdmins();
-      }
+      if (section === "admins") renderAdmins();
+      if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); }
     });
   });
 }
@@ -172,7 +195,22 @@ function setupEvents() {
   $("p5LoadSettings").addEventListener("click", loadSettings);
   $("p5UploadLogo").addEventListener("click", uploadLogo);
   $("p5SaveTheme").addEventListener("click", saveTheme);
-  $("p5SaveColors").addEventListener("click",saveColors);$("p5SavePublicLinks").addEventListener("click",savePublicLinks);$("p5VaultAdd").addEventListener("click",addVaultRecord);
+  $("p5SaveColors").addEventListener("click", saveColors);
+  $("p5AddPublicLink").addEventListener("click", addPublicLink);
+  $("p5SavePublicLinks").addEventListener("click", savePublicLinks);
+  $("p5PublicLinksList").addEventListener("click", event => {
+    const button = event.target.closest("[data-public-link-remove]");
+    if (!button) return;
+    publicLinks.splice(Number(button.dataset.publicLinkRemove), 1);
+    renderPublicLinksEditor();
+  });
+  $("p5VaultUnlock").addEventListener("click", unlockVault);
+  $("p5VaultLock").addEventListener("click", lockVault);
+  $("p5VaultAdd").addEventListener("click", addVaultRecord);
+  $("p5VaultUploadZip").addEventListener("click", uploadVaultZip);
+  $("p5VaultRefresh").addEventListener("click", () => { loadVaultRecords(); loadVaultFiles(); });
+  $("p5VaultRecords").addEventListener("click", handleVaultRecordAction);
+  $("p5VaultFiles").addEventListener("click", handleVaultFileAction);
 
   $("p5OpenUsers").addEventListener("click", () => {
     document.querySelector('[data-section="users"]').click();
@@ -406,20 +444,350 @@ async function saveColors(){
   }catch(e){message("Color save error: "+e.message);}
 }
 
-async function savePublicLinks(){
-  try{
-    const raw=$("p5PublicLinks").value;
-    const links=JSON.parse(raw);
-    if(!Array.isArray(links))throw Error("Links must be a JSON array");
-    for(const x of links){
-      if(!x.title||!x.url||!/^https?:\/\//i.test(x.url))throw Error("Each link needs title and valid HTTP(S) URL");
-    }
-    await saveSiteSetting("public_links",links);
-    message("Public links saved.");
-  }catch(e){message("Public links error: "+e.message);}
+function normalizePublicLinks(value) {
+  let list = value;
+  if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
+  if (!Array.isArray(list)) return [];
+  return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
 }
-async function loadVaultRecords(){try{const {data,error}=await db.from("super_admin_vault").select("id,title,url,login_id,password_value,notes,created_at").order("created_at",{ascending:false});if(error)throw error;$("p5VaultRecords").innerHTML=(data||[]).map(r=>`<div class="p5-setting"><b>${escapeHTML(r.title)}</b><p><a href="${escapeHTML(r.url||"#")}" target="_blank" rel="noopener noreferrer">${escapeHTML(r.url||"")}</a></p><p>Login: ${escapeHTML(r.login_id||"")}</p><p>Password: <code>${escapeHTML(r.password_value||"")}</code></p><p>${escapeHTML(r.notes||"")}</p><button type="button" data-vault-delete="${r.id}">Delete</button></div>`).join("");$("p5VaultRecords").querySelectorAll("[data-vault-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this record?"))return;const {error}=await db.from("super_admin_vault").delete().eq("id",b.dataset.vaultDelete);if(error)message(error.message);else loadVaultRecords();});}catch(e){$("p5VaultRecords").textContent="Vault setup not completed: "+e.message;}}
-async function addVaultRecord(){try{const title=$("p5VaultTitle").value.trim(),url=$("p5VaultUrl").value.trim(),login=$("p5VaultLogin").value.trim(),password=$("p5VaultPassword").value,notes=$("p5VaultNotes").value.trim();if(!title||!url)throw Error("Title and URL required");const {error}=await db.from("super_admin_vault").insert({title,url,login_id:login,password_value:password,notes});if(error)throw error;$("p5VaultTitle").value=$("p5VaultUrl").value=$("p5VaultLogin").value=$("p5VaultPassword").value=$("p5VaultNotes").value="";message("Private record saved.");loadVaultRecords();}catch(e){message("Vault save failed: "+e.message+" (SQL migration/RLS required)");}}
+
+function renderPublicLinksEditor() {
+  const host = $("p5PublicLinksList");
+  if (!host) return;
+  if (!publicLinks.length) {
+    host.innerHTML = '<p class="p5-muted">No public links added yet. Add a title and website URL above.</p>';
+    return;
+  }
+  host.innerHTML = publicLinks.map((item, index) => `
+    <article class="p5-public-link-row">
+      <div class="p5-public-link-number">${index + 1}</div>
+      <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
+      <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
+    </article>`).join("");
+}
+
+function addPublicLink() {
+  const title = $("p5PublicLinkTitle").value.trim();
+  const urlText = $("p5PublicLinkUrl").value.trim();
+  if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
+  let url;
+  try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
+  if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
+  publicLinks.push({ title, url: url.href });
+  $("p5PublicLinkTitle").value = "";
+  $("p5PublicLinkUrl").value = "";
+  renderPublicLinksEditor();
+  message("Link added to the list. Press Save Useful Links to publish it.");
+}
+
+async function savePublicLinks() {
+  try {
+    await saveSiteSetting("public_links", publicLinks);
+    message("Useful website links saved. They will appear in the public website footer.");
+  } catch (e) { message("Useful links save failed: " + e.message); }
+}
+
+function randomBytes(length) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function bytesToBase64(value) {
+  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function deriveVaultKey(passphrase, salt) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    material,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"]
+  );
+}
+
+async function encryptVaultBytes(bytes, key) {
+  const iv = randomBytes(12);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+  return { iv: bytesToBase64(iv), ciphertext: encrypted };
+}
+
+async function decryptVaultBytes(ciphertext, ivValue, key) {
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(ivValue) }, key, ciphertext);
+}
+
+function vaultStatus(text, isError = false) {
+  [$("p5VaultStatus"), $("p5VaultWorkspaceStatus")].filter(Boolean).forEach(node => {
+    node.textContent = text;
+    node.classList.toggle("is-error", isError);
+  });
+}
+
+function setVaultUnlocked(unlocked) {
+  $("p5VaultUnlockCard").hidden = unlocked;
+  $("p5VaultWorkspace").hidden = !unlocked;
+  if (!unlocked) {
+    $("p5VaultRecords").innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private records.</p>';
+    $("p5VaultFiles").innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private source files.</p>';
+  }
+}
+
+async function unlockVault() {
+  const passphrase = $("p5VaultPassphrase").value;
+  if (!passphrase || passphrase.length < 12) { vaultStatus("Use a strong passphrase with at least 12 characters.", true); return; }
+  if (!window.crypto?.subtle) { vaultStatus("This browser does not support secure Web Crypto. Open the HTTPS website in an updated browser.", true); return; }
+  try {
+    vaultStatus("Verifying vault passphrase…");
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const user = sessionData?.session?.user;
+    if (!user) throw new Error("Your Supabase session has expired. Sign in again.");
+    const { data: profile, error: profileError } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+    if (profileError) throw profileError;
+    const role = String(profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (!(["super_admin", "superadmin"].includes(role))) throw new Error("Super Admin role is required to unlock this vault.");
+
+    const { data: control, error } = await db.from("super_admin_vault_control").select("owner_id,salt,check_iv,check_ciphertext").eq("owner_id", user.id).maybeSingle();
+    if (error) throw error;
+    if (!control) {
+      const salt = randomBytes(16);
+      const key = await deriveVaultKey(passphrase, salt);
+      const { iv, ciphertext } = await encryptVaultBytes(encoder.encode(VAULT_CHECK_TEXT), key);
+      const { error: insertError } = await db.from("super_admin_vault_control").insert({
+        owner_id: user.id,
+        salt: bytesToBase64(salt),
+        check_iv: iv,
+        check_ciphertext: bytesToBase64(ciphertext)
+      });
+      if (insertError) throw insertError;
+      vaultControl = { owner_id: user.id, salt: bytesToBase64(salt), check_iv: iv, check_ciphertext: bytesToBase64(ciphertext) };
+      vaultKey = key;
+      vaultStatus("Private vault created and unlocked. Keep your passphrase safe; it cannot be recovered.");
+    } else {
+      const key = await deriveVaultKey(passphrase, base64ToBytes(control.salt));
+      const plain = await decryptVaultBytes(base64ToBytes(control.check_ciphertext), control.check_iv, key);
+      if (decoder.decode(plain) !== VAULT_CHECK_TEXT) throw new Error("Incorrect vault passphrase.");
+      vaultControl = control;
+      vaultKey = key;
+      vaultStatus("Vault unlocked successfully.");
+    }
+    $("p5VaultPassphrase").value = "";
+    setVaultUnlocked(true);
+    await Promise.all([loadVaultRecords(), loadVaultFiles()]);
+  } catch (e) {
+    vaultKey = null;
+    vaultControl = null;
+    setVaultUnlocked(false);
+    vaultStatus("Vault unlock failed: " + e.message, true);
+  }
+}
+
+function lockVault() {
+  vaultKey = null;
+  vaultControl = null;
+  ["p5VaultPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip"].forEach(id => {
+    const field = $(id);
+    if (field) field.value = "";
+  });
+  setVaultUnlocked(false);
+  vaultStatus("Vault locked. Encrypted records remain stored safely.");
+}
+
+function requireUnlockedVault() {
+  if (!vaultKey || !vaultControl) throw new Error("Unlock the Private Vault first.");
+}
+
+function validWebsiteUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error("Enter a valid website URL starting with https://."); }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP or HTTPS URLs are allowed.");
+  return url.href;
+}
+
+async function addVaultRecord() {
+  try {
+    requireUnlockedVault();
+    const title = $("p5VaultTitle").value.trim();
+    const url = validWebsiteUrl($("p5VaultUrl").value.trim());
+    const loginId = $("p5VaultLogin").value.trim();
+    const password = $("p5VaultPassword").value;
+    const notes = $("p5VaultNotes").value.trim();
+    if (!title || !loginId || !password) throw new Error("Website name, login ID and password are required.");
+    const payload = { loginId, password, notes };
+    const { iv, ciphertext } = await encryptVaultBytes(encoder.encode(JSON.stringify(payload)), vaultKey);
+    const { data: sessionData } = await db.auth.getSession();
+    const { error } = await db.from("super_admin_vault_records").insert({
+      owner_id: sessionData.session.user.id,
+      title,
+      url,
+      iv,
+      encrypted_payload: bytesToBase64(ciphertext)
+    });
+    if (error) throw error;
+    ["p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes"].forEach(id => { $(id).value = ""; });
+    vaultStatus("Credentials encrypted and saved.");
+    await loadVaultRecords();
+  } catch (e) { vaultStatus("Could not save credentials: " + e.message, true); }
+}
+
+async function loadVaultRecords() {
+  if (!vaultKey) return;
+  try {
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    if (!ownerId) throw new Error("Please sign in again.");
+    const { data, error } = await db.from("super_admin_vault_records")
+      .select("id,owner_id,title,url,iv,encrypted_payload,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false });
+    if (error) throw error;
+    const host = $("p5VaultRecords");
+    host.innerHTML = data?.length ? data.map(record => `
+      <article class="p5-vault-record" data-vault-record="${escapeHTML(record.id)}">
+        <div class="p5-vault-record-top"><div><strong>${escapeHTML(record.title)}</strong><a href="${escapeHTML(record.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(record.url)} ↗</a></div><span class="p5-private-tag">ENCRYPTED</span></div>
+        <div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-reveal="${escapeHTML(record.id)}">Unlock Details</button><button class="p5-remove-link" type="button" data-vault-delete="${escapeHTML(record.id)}">Delete</button></div>
+        <div class="p5-vault-reveal" data-vault-details="${escapeHTML(record.id)}" hidden></div>
+      </article>`).join("") : '<p class="p5-muted">No saved credentials yet. Add your first website account above.</p>';
+  } catch (e) {
+    $("p5VaultRecords").textContent = "Could not load private records: " + e.message + ". Run the included PRIVATE_VAULT_SETUP.sql in Supabase.";
+  }
+}
+
+async function handleVaultRecordAction(event) {
+  const reveal = event.target.closest("[data-vault-reveal]");
+  if (reveal) {
+    const id = reveal.dataset.vaultReveal;
+    const detail = document.querySelector(`[data-vault-details="${CSS.escape(id)}"]`);
+    if (!detail) return;
+    if (!detail.hidden) { detail.hidden = true; detail.innerHTML = ""; reveal.textContent = "Unlock Details"; return; }
+    try {
+      requireUnlockedVault();
+      const { data, error } = await db.from("super_admin_vault_records").select("iv,encrypted_payload").eq("id", id).single();
+      if (error) throw error;
+      const plain = await decryptVaultBytes(base64ToBytes(data.encrypted_payload), data.iv, vaultKey);
+      const payload = JSON.parse(decoder.decode(plain));
+      detail.innerHTML = `<div class="p5-vault-detail-row"><span>Login ID</span><strong>${escapeHTML(payload.loginId)}</strong><button type="button" data-vault-copy="${escapeHTML(payload.loginId)}">Copy</button></div><div class="p5-vault-detail-row"><span>Password</span><strong class="p5-vault-password">${escapeHTML(payload.password)}</strong><button type="button" data-vault-copy="${escapeHTML(payload.password)}">Copy</button></div>${payload.notes ? `<p class="p5-vault-notes">${escapeHTML(payload.notes)}</p>` : ""}`;
+      detail.hidden = false;
+      reveal.textContent = "Hide Details";
+    } catch (e) { vaultStatus("Could not decrypt this record: " + e.message, true); }
+    return;
+  }
+  const copy = event.target.closest("[data-vault-copy]");
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.vaultCopy || ""); vaultStatus("Copied to clipboard. Clear it after use."); }
+    catch { vaultStatus("Clipboard copy was blocked by your browser. Select and copy the text manually.", true); }
+    return;
+  }
+  const remove = event.target.closest("[data-vault-delete]");
+  if (remove) {
+    const id = remove.dataset.vaultDelete;
+    if (!confirm("Delete this encrypted credential record permanently?")) return;
+    const { error } = await db.from("super_admin_vault_records").delete().eq("id", id);
+    if (error) vaultStatus("Delete failed: " + error.message, true);
+    else { vaultStatus("Credential record deleted."); await loadVaultRecords(); }
+  }
+}
+
+async function uploadVaultZip() {
+  try {
+    requireUnlockedVault();
+    const file = $("p5VaultZip").files?.[0];
+    if (!file) throw new Error("Choose a ZIP file first.");
+    if (!file.name.toLowerCase().endsWith(".zip")) throw new Error("Only .zip source archives are accepted.");
+    if (file.size > 100 * 1024 * 1024) throw new Error("ZIP file must be 100 MB or smaller.");
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    if (!ownerId) throw new Error("Please sign in again.");
+    vaultStatus("Encrypting source ZIP in this browser…");
+    const { iv, ciphertext } = await encryptVaultBytes(await file.arrayBuffer(), vaultKey);
+    const path = `${ownerId}/${crypto.randomUUID()}.rkvault`;
+    const encryptedBlob = new Blob([ciphertext], { type: "application/octet-stream" });
+    const { error: uploadError } = await db.storage.from("rk-super-admin-vault").upload(path, encryptedBlob, {
+      contentType: "application/octet-stream", upsert: false
+    });
+    if (uploadError) throw uploadError;
+    const { error: insertError } = await db.from("super_admin_vault_files").insert({
+      owner_id: ownerId, storage_path: path, file_name: file.name, file_size: file.size, iv
+    });
+    if (insertError) {
+      await db.storage.from("rk-super-admin-vault").remove([path]);
+      throw insertError;
+    }
+    $("p5VaultZip").value = "";
+    vaultStatus("Source ZIP encrypted and uploaded to private storage.");
+    await loadVaultFiles();
+  } catch (e) { vaultStatus("ZIP upload failed: " + e.message + ". Confirm the SQL migration and private bucket policies are installed.", true); }
+}
+
+function readableFileSize(bytes) {
+  const size = Number(bytes || 0);
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+async function loadVaultFiles() {
+  if (!vaultKey) return;
+  try {
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    const { data, error } = await db.from("super_admin_vault_files")
+      .select("id,owner_id,storage_path,file_name,file_size,iv,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false });
+    if (error) throw error;
+    $("p5VaultFiles").innerHTML = data?.length ? data.map(file => `
+      <article class="p5-vault-file"><div><strong>${escapeHTML(file.file_name)}</strong><span>${readableFileSize(file.file_size)} · ${escapeHTML(formatDate(file.created_at))}</span></div><div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-file-download="${escapeHTML(file.id)}">Decrypt &amp; Download</button><button class="p5-remove-link" type="button" data-vault-file-delete="${escapeHTML(file.id)}">Delete</button></div></article>`).join("") : '<p class="p5-muted">No source ZIP files uploaded yet.</p>';
+  } catch (e) { $("p5VaultFiles").textContent = "Could not load source ZIP list: " + e.message; }
+}
+
+async function handleVaultFileAction(event) {
+  const download = event.target.closest("[data-vault-file-download]");
+  if (download) {
+    try {
+      requireUnlockedVault();
+      download.disabled = true;
+      const { data: meta, error } = await db.from("super_admin_vault_files").select("storage_path,file_name,iv").eq("id", download.dataset.vaultFileDownload).single();
+      if (error) throw error;
+      const { data: encryptedBlob, error: fileError } = await db.storage.from("rk-super-admin-vault").download(meta.storage_path);
+      if (fileError) throw fileError;
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), meta.iv, vaultKey);
+      const url = URL.createObjectURL(new Blob([plain], { type: "application/zip" }));
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = meta.file_name; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      vaultStatus("ZIP decrypted and downloaded. Store it in a safe location.");
+    } catch (e) { vaultStatus("Download/decryption failed: " + e.message, true); }
+    finally { download.disabled = false; }
+    return;
+  }
+  const remove = event.target.closest("[data-vault-file-delete]");
+  if (remove) {
+    if (!confirm("Delete this encrypted source ZIP permanently?")) return;
+    const { data: meta, error } = await db.from("super_admin_vault_files").select("storage_path").eq("id", remove.dataset.vaultFileDelete).single();
+    if (error) { vaultStatus(error.message, true); return; }
+    const { error: storageError } = await db.storage.from("rk-super-admin-vault").remove([meta.storage_path]);
+    if (storageError) { vaultStatus("Storage delete failed: " + storageError.message, true); return; }
+    const { error: rowError } = await db.from("super_admin_vault_files").delete().eq("id", remove.dataset.vaultFileDelete);
+    if (rowError) vaultStatus("File metadata delete failed: " + rowError.message, true);
+    else { vaultStatus("Source ZIP deleted."); await loadVaultFiles(); }
+  }
+}
 
 function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}
 async function saveTheme(){const chosen=document.querySelector('input[name="rkTheme"]:checked');if(!chosen){message("Choose a design first.");return;}try{message("Saving UI theme...");await saveSiteSetting("ui_theme",chosen.value);message("Theme saved. It will be applied on supported pages.");}catch(e){message("Theme save failed: "+e.message);}}
@@ -455,11 +823,9 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    let links=settings.public_links||[];
-    if(typeof links==="string"){try{links=JSON.parse(links||"[]");}catch{links=[];}}
-    $("p5PublicLinks").value=JSON.stringify(links,null,2);
+    publicLinks = normalizePublicLinks(settings.public_links || []);
+    renderPublicLinksEditor();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
-    loadVaultRecords();
 
   } catch (error) {
     message("Settings error: " + error.message);

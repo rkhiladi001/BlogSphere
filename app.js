@@ -17,7 +17,8 @@
     userPosts: [],
     allUsers: [],
     moderationPosts: [],
-    initialized: false
+    initialized: false,
+    authVersion: 0
   };
 
   // SECURITY: Escape HTML output
@@ -32,24 +33,36 @@
   }
 
   // USER PERMISSIONS
+  // Normalize role labels returned from older profile rows (e.g. "Super Admin").
+  function normalizeRole(value) {
+    const role = String(value || 'user').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (role === 'reader' || role === 'member') return 'user';
+    if (role === 'superadmin') return 'super_admin';
+    return ['user','contributor','author','editor','admin','super_admin'].includes(role) ? role : 'user';
+  }
+
+  function currentRole() {
+    return normalizeRole(state.profile?.role || 'user');
+  }
+
   function isLoggedIn() {
     return !!state.session?.user;
   }
 
   function isSuperAdmin() {
-    return state.profile?.role === 'super_admin';
+    return currentRole() === 'super_admin';
   }
 
   function isAdmin() {
-    return ['admin', 'super_admin'].includes(state.profile?.role);
+    return ['admin', 'super_admin'].includes(currentRole());
   }
 
   function isReader() {
-    return isLoggedIn() && ['user', 'reader'].includes(state.profile?.role || 'user');
+    return isLoggedIn() && currentRole() === 'user';
   }
 
   function isEditor() {
-    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+    return ['editor', 'admin', 'super_admin'].includes(currentRole());
   }
 
   function canModeratePosts() {
@@ -57,12 +70,11 @@
   }
 
   function canManageCategories() {
-    return ['editor', 'admin', 'super_admin'].includes(state.profile?.role);
+    return ['editor', 'admin', 'super_admin'].includes(currentRole());
   }
 
   function isWriter() {
-    return ['contributor', 'author', 'editor', 'admin', 'super_admin']
-      .includes(state.profile?.role);
+    return ['contributor', 'author', 'editor', 'admin', 'super_admin'].includes(currentRole());
   }
 
   // MESSAGES
@@ -255,28 +267,60 @@
     location.reload();
   }
 
+  // Read the user's role from the existing SECURITY DEFINER helper when a
+  // profile row is temporarily unavailable through normal profile SELECT RLS.
+  async function readCurrentUserRole() {
+    if (!state.db?.rpc) return null;
+    try {
+      const { data, error } = await state.db.rpc('current_user_role');
+      if (error) throw error;
+      if (typeof data === 'string') return data;
+      if (Array.isArray(data)) return data[0]?.role || data[0]?.current_user_role || null;
+      return data?.role || data?.current_user_role || null;
+    } catch (error) {
+      console.warn('Role helper fallback was unavailable:', error);
+      return null;
+    }
+  }
+
   // LOAD USER PROFILE
+  // A missing/temporarily unreadable profile must not erase a valid Supabase session.
+  // In that case the existing current_user_role() helper is tried before safe Reader fallback.
   async function loadProfile() {
-    if (!state.session?.user || !state.db) return;
+    const user = state.session?.user;
+    if (!user || !state.db) return;
 
     try {
       const { data, error } = await state.db
         .from('profiles')
         .select('*')
-        .eq('id', state.session.user.id)
+        .eq('id', user.id)
         .maybeSingle();
 
       if (error) throw error;
 
-      state.profile = data || null;
-
-      if (!state.profile) {
-        console.warn('User profile not found.');
-      }
-
+      const helperRole = data?.role ? null : await readCurrentUserRole();
+      const nextProfile = data ? { ...data, role: normalizeRole(data.role || helperRole) } : {
+        id: user.id,
+        email: user.email || '',
+        full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
+        username: user.user_metadata?.username || '',
+        role: normalizeRole(helperRole || 'user')
+      };
+      if (state.session?.user?.id !== user.id) return;
+      state.profile = nextProfile;
+      if (!data && !helperRole) console.warn('User profile row and role helper were unavailable; displaying the safe Reader dashboard.');
     } catch (error) {
       console.error('Profile loading error:', error);
-      state.profile = null;
+      const helperRole = await readCurrentUserRole();
+      if (state.session?.user?.id !== user.id) return;
+      state.profile = {
+        id: user.id,
+        email: user.email || '',
+        full_name: user.user_metadata?.full_name || user.user_metadata?.name || '',
+        username: user.user_metadata?.username || '',
+        role: normalizeRole(helperRole || 'user')
+      };
     }
 
     renderAuth();
@@ -538,10 +582,15 @@
     }
 
     const logo = $('siteLogo');
+    const configuredLogo = settings.site_logo_url || settings.logo_url;
 
-    if (logo && settings.logo_url) {
-      logo.src = settings.logo_url;
+    if (logo && configuredLogo) {
+      logo.src = configuredLogo;
       logo.hidden = false;
+      logo.onerror = () => {
+        logo.onerror = null;
+        logo.src = 'rk-blogsphere-logo.svg';
+      };
     }
   }
 
@@ -603,84 +652,65 @@
     const host = $('posts');
     if (!host) return;
 
-    // Retry client initialization instead of silently leaving the Home feed blank.
     if (!state.db && !initializeSupabase()) {
-      const cfgError = 'Supabase is not connected. Check config.js and confirm that the Supabase JavaScript library loaded.';
-      host.innerHTML = `
-        <div class="home-feed-error" role="status">
-          <strong>Articles could not be connected.</strong>
-          <p>${esc(cfgError)}</p>
-          <p>Check your connection, then use the Refresh button above.</p>
-        </div>`;
+      const cfgError = 'Supabase connection is unavailable. Check config.js and the Supabase JavaScript CDN script.';
+      host.innerHTML = `<div class="home-feed-error" role="alert"><strong>Articles could not be connected.</strong><p>${esc(cfgError)}</p><p>After restoring the connection, press Refresh.</p></div>`;
       setStatus('Database connection unavailable.');
       return;
     }
 
-    setStatus('Loading published articles...');
+    setStatus('Loading published articles…');
     host.innerHTML = '<div class="home-article-loading" role="status">Loading published articles…</div>';
 
     const sort = $('articleSort')?.value || 'newest';
-    const search = $('searchInput')?.value.trim();
-    const category = $('categoryFilter')?.value;
+    const search = $('searchInput')?.value?.trim() || '';
+    const category = $('categoryFilter')?.value || '';
 
-    const makeFeedQuery = (caseInsensitiveStatus = false) => {
-      let query = state.db
-        .from('posts')
-        .select('*');
-
-      // The Home page must only request public, published content.
-      query = caseInsensitiveStatus
-        ? query.ilike('status', 'published')
-        : query.eq('status', 'published');
-
+    const makeFeedQuery = statusValue => {
+      let query = state.db.from('posts').select('*').eq('status', statusValue);
       if (search) query = query.ilike('title', `%${search}%`);
       if (category) query = query.eq('category_id', category);
-
       if (sort === 'oldest') query = query.order('created_at', { ascending: true });
       else if (sort === 'title') query = query.order('title', { ascending: true });
       else query = query.order('created_at', { ascending: false });
-
-      return query;
+      return query.limit(60);
     };
 
     try {
-      let result = await makeFeedQuery(false);
-
-      if (result.error) throw result.error;
-
-      // Accommodate legacy TEXT status values such as "Published" while still
-      // filtering strictly to the word "published". If status is an ENUM,
-      // Postgres may reject ILIKE; in that case the exact query above remains valid.
-      if (!Array.isArray(result.data) || result.data.length === 0) {
-        try {
-          const alternate = await makeFeedQuery(true);
-          if (!alternate.error && Array.isArray(alternate.data) && alternate.data.length) {
-            result = alternate;
-          }
-        } catch (_) {
-          // Keep the successful exact-match result; do not expose non-published posts.
+      // Exact equality is compatible with TEXT and PostgreSQL ENUM status columns.
+      // Only published variants are requested; draft/pending rows are never fetched.
+      const statusValues = ['published', 'Published', 'PUBLISHED'];
+      let rows = [];
+      let succeeded = false;
+      const errors = [];
+      for (const statusValue of statusValues) {
+        const result = await makeFeedQuery(statusValue);
+        if (result.error) {
+          errors.push(result.error);
+          continue;
+        }
+        succeeded = true;
+        if (Array.isArray(result.data) && result.data.length) {
+          rows = result.data;
+          break;
         }
       }
+      if (!succeeded) throw errors[0] || new Error('The posts query did not complete.');
 
-      state.posts = Array.isArray(result.data) ? result.data : [];
+      state.posts = rows;
       renderPosts();
-      setStatus(
-        state.posts.length
-          ? `${state.posts.length} published article${state.posts.length === 1 ? '' : 's'} found.`
-          : 'No published articles are currently visible.'
-      );
+      if (rows.length) {
+        setStatus(`${rows.length} published article${rows.length === 1 ? '' : 's'} loaded.`);
+      } else {
+        setStatus('No published articles are visible yet. Check post status and public read access.');
+      }
     } catch (error) {
       console.error('Home articles query failed:', error);
-      const detail = [error?.message, error?.details, error?.hint]
+      const detail = [error?.message, error?.details, error?.hint, error?.code]
         .filter(Boolean).map(String).join(' — ');
-      host.innerHTML = `
-        <div class="home-feed-error" role="alert">
-          <strong>Unable to load articles</strong>
-          <p>The Home page could not read published posts from Supabase.</p>
-          <small>${esc(detail || 'Unknown database error')}</small>
-          <p>Check the posts table, the published status value, and the public SELECT policy (RLS). Then press Refresh.</p>
-        </div>`;
-      setStatus('Article loading failed.');
+      host.innerHTML = `<div class="home-feed-error" role="alert"><strong>Unable to load articles</strong><p>Supabase could not read published rows from <code>posts</code>.</p><small>${esc(detail || 'Unknown database error')}</small><p>Check that the <code>posts</code> table has a <code>status</code> column, that an article is published, and that the public SELECT policy permits published posts only.</p><button type="button" class="home-feed-retry" id="homeFeedRetry">Try again</button></div>`;
+      $('homeFeedRetry')?.addEventListener('click', loadPosts);
+      setStatus('Article loading failed. See the error shown below.');
     }
   }
 
@@ -719,7 +749,7 @@
             <button class="home-article-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
             <p class="home-article-excerpt">${esc(post.excerpt || 'Read this article on RK BlogSphere.')}</p>
             <div class="home-article-meta">
-              <span class="home-article-brand"><img src="rk-blogspheere-logo.png" alt="" loading="lazy"> RK BlogSphere</span>
+              <span class="home-article-brand"><img src="rk-blogsphere-logo.svg" alt="" loading="lazy"> RK BlogSphere</span>
               <span>${esc(post.author_name || 'Author')}</span>
               <span>${formatDate(post.created_at)}</span>
             </div>
@@ -1548,6 +1578,7 @@
       ],
       super_admin: [
         { title: 'Super Admin Center', text: 'Manage users, roles, website settings and system controls.', href: 'phase5-admin.html', icon: '👑' },
+        { title: 'Private Vault', text: 'Open your encrypted website credentials and source-code archive vault.', href: 'phase5-admin.html#p5-vault', icon: '🔐' },
         { title: 'Website Analytics', text: 'Review content and site-wide statistics.', href: 'phase6-analytics.html', icon: '📊' },
         { title: 'User & Role Management', text: 'Manage Reader, Contributor, Author, Editor and Admin access.', href: 'phase5-admin.html', icon: '👥' },
         { title: 'Article Moderation', text: 'Review pending articles and maintain content quality.', href: 'dashboard.html#review-section', icon: '🛡️' },
@@ -1563,8 +1594,9 @@
     if (!host) return;
     if (!isLoggedIn()) { host.hidden = true; host.innerHTML = ''; return; }
 
-    const rawRole = state.profile?.role || 'user';
-    const role = rawRole === 'reader' ? 'user' : rawRole;
+    // Use the same normalized role used by permission checks. This prevents
+    // labels such as "Super Admin" or "super-admin" falling back to Reader.
+    const role = currentRole();
     const roleNames = { user: 'Reader', contributor: 'Contributor', author: 'Author', editor: 'Editor', admin: 'Admin', super_admin: 'Super Admin' };
     const myPosts = state.userPosts || [];
     const counts = {
@@ -1651,6 +1683,8 @@
     const dashboardWelcome = $('dashboardWelcome');
 
     if (dashboardWelcome) dashboardWelcome.hidden = isLoggedIn();
+    const rolePanel = $('rolePanel');
+    if (rolePanel && !isLoggedIn()) { rolePanel.hidden = true; rolePanel.innerHTML = ''; }
     if (adminArea) adminArea.hidden = !canManageCategories();
     if (superAdminArea) superAdminArea.hidden = !isSuperAdmin();
     if (writerArea) writerArea.hidden = !isWriter();
@@ -1685,7 +1719,7 @@
       const target = event.target.closest('button, [data-action]');
       if (!target) return;
 
-      if (target.closest('#dashboardWelcome')) {
+      if (target.closest('[data-dashboard-login]') || (target.closest('#dashboardWelcome') && target.dataset.action === 'login')) {
         openAuthModal('login');
         return;
       }
@@ -1820,7 +1854,8 @@
 
   // AUTH STATE
   async function handleAuthState(session) {
-    state.session = session;
+    const version = ++state.authVersion;
+    state.session = session || null;
 
     if (session?.user) {
       await loadProfile();
@@ -1830,19 +1865,17 @@
       state.allUsers = [];
     }
 
+    // Ignore an older profile request if a newer auth event arrived meanwhile.
+    if (version !== state.authVersion) return;
+
     renderAuth();
     setupPageAccess();
 
-    // Keep the shared two-row header in sync with the current user's role/profile.
     if (window.RK_HEADER?.refresh) {
-      try {
-        await window.RK_HEADER.refresh();
-      } catch (headerError) {
-        console.warn('RK BlogSphere header refresh failed:', headerError);
-      }
+      try { await window.RK_HEADER.refresh(); }
+      catch (headerError) { console.warn('RK BlogSphere header refresh failed:', headerError); }
     }
 
-    // Return users to Gallery after signing in from its download control.
     if (session?.user) {
       try {
         const destination = localStorage.getItem('rkb_after_login');
@@ -1857,6 +1890,26 @@
         console.warn('Post-login redirect could not be completed:', redirectError);
       }
     }
+  }
+
+  // Read the current session with a short retry. This handles the first page
+  // load immediately after the dedicated auth page redirects back to Dashboard.
+  async function readCurrentSession() {
+    if (!state.db) return null;
+    let lastError = null;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      try {
+        const { data, error } = await state.db.auth.getSession();
+        if (error) throw error;
+        if (data?.session?.user) return data.session;
+      } catch (error) {
+        lastError = error;
+        console.warn(`Session read attempt ${attempt + 1} failed:`, error);
+      }
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250));
+    }
+    if (lastError) throw lastError;
+    return null;
   }
 
   // INITIALIZE APPLICATION
@@ -1881,19 +1934,8 @@
     }
 
     try {
-      const { data, error } = await state.db.auth.getSession();
-
-      if (error) throw error;
-
-      await handleAuthState(data.session);
-
-      // Support Sign In / Sign Up buttons clicked from pages without app.js.
-      const requestedAuth = new URLSearchParams(location.search).get('auth');
-      if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
-        openAuthModal(requestedAuth);
-        history.replaceState({}, '', location.pathname);
-      }
-
+      // Subscribe first so SIGNED_IN/TOKEN_REFRESHED events cannot be missed
+      // while the Dashboard is fetching its initial session.
       state.db.auth.onAuthStateChange((_event, session) => {
         setTimeout(() => {
           handleAuthState(session).catch(error => {
@@ -1901,6 +1943,16 @@
           });
         }, 0);
       });
+
+      const session = await readCurrentSession();
+      await handleAuthState(session);
+
+      // Support legacy auth links and keep the requested destination intact.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (!session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
 
       await Promise.all([
         loadSettings(),
@@ -1916,8 +1968,7 @@
         year.textContent = new Date().getFullYear();
       }
 
-      setStatus('');
-
+      // Keep the published-article result/error message visible after initialization.
       console.log('RK BlogSphere initialized successfully.');
 
     } catch (error) {
@@ -1931,6 +1982,12 @@
   window.BLOGSPHERE = {
     openLogin: () => openAuthModal('login'),
     openSignup: () => openAuthModal('signup'),
+    refreshSession: async () => {
+      if (!state.db && !initializeSupabase()) return false;
+      const session = await readCurrentSession();
+      await handleAuthState(session);
+      return Boolean(session?.user);
+    },
     openProfile,
     logout,
     closeModal,
