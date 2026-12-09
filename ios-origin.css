@@ -31,12 +31,12 @@ body {
   background: linear-gradient(118deg, #071a3c 0%, #102f67 54%, #2454a2 100%) !important;
   border-bottom: 1px solid rgba(255,255,255,.14) !important;
 }
-.rk-top-inner { min-height: 116px; padding: 8px 0; }
+.rk-top-inner { min-height: 148px; padding: 9px 0; }
 .rk-brand { gap: 17px; }
 #siteHeader .rk-header-logo-img {
-  width: clamp(138px, 18vw, 218px) !important;
-  height: clamp(66px, 8vw, 104px) !important;
-  max-width: 34vw;
+  width: 252px !important;
+  height: 142px !important;
+  max-width: 40vw;
   object-fit: contain !important;
   background: transparent !important;
   padding: 0 !important;

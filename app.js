@@ -220,9 +220,13 @@
 
   // AUTH MODAL
   function openAuthModal(mode = 'login') {
-    // Always open the sign-in UI first. A temporary Supabase/config loading
-    // problem must not make the Login button appear broken.
+    // The Dashboard button can be clicked before init() finishes; initialize here too.
     if (!state.db) initializeSupabase();
+
+    if (!state.db) {
+      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
+      return;
+    }
 
     const signup = mode === 'signup';
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
@@ -284,11 +288,6 @@
       }
 
       try {
-        // Initialize/check Supabase only when the visitor submits the form.
-        if (!state.db && !initializeSupabase()) {
-          throw new Error('Login form is open, but Supabase is not configured. Check config.js and the Supabase JS script.');
-        }
-
         let result;
 
         if (signup) {

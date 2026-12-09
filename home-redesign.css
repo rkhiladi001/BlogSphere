@@ -221,13 +221,3 @@ html[data-rk-mode="dark"] .auth-form-unique input { color:#edf2ff!important;back
 @media(prefers-reduced-motion:reduce) {
   .rkb-home-links a,.home-article-card,.home-article-cover,.rkb-home-primary,.rkb-home-secondary { transition:none!important; }
 }
-
-
-/* Feed loading and database diagnostics */
-.home-article-loading,.home-feed-error{grid-column:1/-1;padding:28px;border:1px solid rgba(114,128,170,.2);border-radius:18px;background:rgba(255,255,255,.92);color:#53617b;text-align:center;line-height:1.7}
-.home-feed-error{border-color:rgba(220,80,99,.28);background:#fffafa}
-.home-feed-error strong{display:block;margin-bottom:7px;color:#8c293b;font-size:15px}
-.home-feed-error p{margin:6px 0;font-size:12px}
-.home-feed-error small{display:block;margin:10px auto;padding:10px;border-radius:9px;background:#f7eef0;color:#863949;text-align:left;overflow-wrap:anywhere;font-size:10px}
-html[data-rk-mode="dark"] .home-article-loading,html[data-rk-mode="dark"] .home-feed-error{background:#14233a;color:#d0d9ed;border-color:#344761}
-html[data-rk-mode="dark"] .home-feed-error strong,html[data-rk-mode="dark"] .home-feed-error small{color:#ffb8c3}

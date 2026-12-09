@@ -1,0 +1,14 @@
+{
+  "project": "RK BlogSphere",
+  "source_base": "RK_BlogSphere_Before_QR_Login.zip (complete Phase 1-6 archive)",
+  "overlays": [
+    "RK_BlogSphere_Final_UI_Upgrade.zip",
+    "RK_BlogSphere_Phase5_Null_TextContent_Fix.zip (phase5-admin.css)",
+    "RK_BlogSphere_User_Management_Complete_Rebuild.zip"
+  ],
+  "supabase_project_url": "https://zyajlhvpccoftutarkot.supabase.co",
+  "edge_function": "supabase/functions/rk-user-admin/index.ts",
+  "edge_function_jwt_verification": true,
+  "live_supabase_tested": false,
+  "live_netlify_tested": false
+}

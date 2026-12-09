@@ -46,7 +46,6 @@
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
   const DEFAULT_FOOTER_LOGO = "rk-blogspheere-logo.png";
   const MODE_STORAGE_KEY = "rkb_ui_mode";
-  const DEFAULT_TICKER_ITEMS = [{ text: "Welcome to RK BlogSphere • Read • Learn • Grow", url: "" }];
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
   let headerNotificationRows = [];
@@ -174,17 +173,8 @@
           <nav id="rkNavigation" class="rk-navigation" aria-label="Page links"></nav>
         </div>
       </header>
-
-      <section id="rkRunningMessageBar" class="rk-running-message-bar" role="region" aria-label="Running website announcements" hidden>
-        <span class="rk-running-message-label"><span aria-hidden="true">📢</span> <span>Updates</span></span>
-        <div class="rk-running-message-viewport">
-          <div id="rkRunningMessageTrack" class="rk-running-message-track"></div>
-        </div>
-      </section>
     `;
     document.body.prepend(mount);
-    // Ticker rendering is deliberately deferred and isolated from authentication setup.
-    // A layout/animation issue must never prevent the Sign In controls from initializing.
     if (!document.getElementById("rkIOSOriginStyles")) {
       const themeLink = document.createElement("link");
       themeLink.id = "rkIOSOriginStyles";
@@ -505,12 +495,12 @@
         try {
           if (action === 'login') {
             if (typeof window.BLOGSPHERE.openLogin === 'function') {
-              await window.BLOGSPHERE.openLogin();
+              window.BLOGSPHERE.openLogin();
               return;
             }
           } else if (action === 'signup') {
             if (typeof window.BLOGSPHERE.openSignup === 'function') {
-              await window.BLOGSPHERE.openSignup();
+              window.BLOGSPHERE.openSignup();
               return;
             }
           } else if (action === 'logout') {
@@ -595,108 +585,6 @@
       } else {
         document.body.appendChild(section);
       }
-    }
-  }
-
-  function normalizeRunningMessages(raw) {
-    let rows = raw;
-    if (typeof rows === "string") {
-      try { rows = JSON.parse(rows || "[]"); } catch { rows = []; }
-    }
-    if (!Array.isArray(rows)) return [];
-    return rows.map(item => {
-      if (typeof item === "string") return { text: item.trim(), url: "" };
-      if (!item || typeof item.text !== "string") return null;
-      let url = "";
-      if (typeof item.url === "string" && item.url.trim()) {
-        try {
-          const parsed = new URL(item.url.trim(), location.href);
-          if (["http:", "https:"].includes(parsed.protocol)) url = parsed.href;
-        } catch { /* Invalid optional links are displayed as plain text. */ }
-      }
-      return { text: item.text.trim(), url };
-    }).filter(item => item && item.text).slice(0, 30);
-  }
-
-  let runningMessageSignature = "";
-
-  function renderRunningMessageBar(raw) {
-    const bar = document.getElementById("rkRunningMessageBar");
-    const track = document.getElementById("rkRunningMessageTrack");
-    const viewport = bar?.querySelector(".rk-running-message-viewport");
-    if (!bar || !track || !viewport) return;
-
-    const messages = normalizeRunningMessages(raw);
-    const signature = JSON.stringify(messages);
-    if (!messages.length) {
-      runningMessageSignature = "";
-      bar.hidden = true;
-      track.replaceChildren();
-      return;
-    }
-
-    bar.hidden = false;
-    if (signature === runningMessageSignature && track.children.length === 2) return;
-    runningMessageSignature = signature;
-
-    const makeCycle = () => {
-      const cycle = document.createElement("div");
-      cycle.className = "rk-running-message-cycle";
-
-      // Repeat enough copies to make the loop longer than typical mobile/desktop viewports.
-      const estimatedMessageWidth = Math.max(160, messages.reduce((sum, item) => sum + (item.text.length * 7.5) + 70, 0));
-      const viewportWidth = Math.max(320, window.innerWidth || 360);
-      const repetitions = Math.max(6, Math.min(24, Math.ceil((viewportWidth * 1.35) / estimatedMessageWidth) + 2));
-
-      for (let copy = 0; copy < repetitions; copy += 1) {
-        messages.forEach((item) => {
-          const node = item.url ? document.createElement("a") : document.createElement("span");
-          node.className = "rk-running-message-item";
-          node.textContent = item.text;
-          if (item.url) {
-            node.href = item.url;
-            try {
-              if (new URL(item.url, location.href).origin !== location.origin) {
-                node.target = "_blank";
-                node.rel = "noopener noreferrer";
-              }
-            } catch (_) { /* Keep invalid optional links as plain text. */ }
-          }
-          cycle.appendChild(node);
-
-          const separator = document.createElement("span");
-          separator.className = "rk-running-message-separator";
-          separator.textContent = "✦";
-          separator.setAttribute("aria-hidden", "true");
-          cycle.appendChild(separator);
-        });
-      }
-      return cycle;
-    };
-
-    try {
-      const firstCycle = makeCycle();
-      const secondCycle = firstCycle.cloneNode(true);
-      secondCycle.setAttribute("aria-hidden", "true");
-      secondCycle.querySelectorAll("a").forEach(link => { link.tabIndex = -1; });
-
-      track.style.animation = "none";
-      track.replaceChildren(firstCycle, secondCycle);
-      const cycleWidth = Math.max(firstCycle.scrollWidth, Math.ceil(firstCycle.getBoundingClientRect().width));
-      const duration = Math.max(22, Math.min(110, cycleWidth / 62));
-      track.style.setProperty("--rk-running-message-duration", `${duration}s`);
-      // Force one style calculation, then start one continuous CSS animation.
-      void track.offsetWidth;
-      track.style.animation = "rk-running-message-scroll var(--rk-running-message-duration) linear infinite";
-    } catch (error) {
-      // Preserve a visible, readable announcement even if animation support fails.
-      track.replaceChildren();
-      const fallback = document.createElement("span");
-      fallback.className = "rk-running-message-item";
-      fallback.textContent = messages.map(item => item.text).join("   •   ");
-      track.appendChild(fallback);
-      track.style.animation = "none";
-      console.warn("RK BlogSphere ticker animation fallback:", error);
     }
   }
 
@@ -785,16 +673,6 @@
       if (backgroundColor) document.body.style.backgroundColor = backgroundColor;
       if (textColor) document.body.style.color = textColor;
 
-      // If the setting is absent, keep the default announcement. An explicit empty list hides the bar.
-      try {
-        renderRunningMessageBar(
-          Object.prototype.hasOwnProperty.call(settings, "header_ticker_items")
-            ? settings.header_ticker_items
-            : DEFAULT_TICKER_ITEMS
-        );
-      } catch (tickerError) {
-        console.warn("RK BlogSphere announcement rendering failed; keeping header/auth active:", tickerError);
-      }
       renderPublicLinks(settings.public_links || []);
     } catch (error) {
       console.warn("RK BlogSphere site settings could not be loaded:", error);
@@ -802,13 +680,10 @@
   }
 
   async function initializeHeader() {
-    // Register authentication controls first. Visual header/ticker code must not block Sign In.
-    setupAuthActions();
     const mount = createHeader();
     setupMenu();
     setupHeaderTools();
-    try { renderRunningMessageBar(DEFAULT_TICKER_ITEMS); }
-    catch (tickerError) { console.warn("RK BlogSphere ticker could not initialize:", tickerError); }
+    setupAuthActions();
 
     let context = { role: "guest", session: null, profile: null };
     try {

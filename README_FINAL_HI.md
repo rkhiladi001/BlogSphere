@@ -1,0 +1,66 @@
+# RK BlogSphere — Final Consolidated Source
+
+यह ZIP आपकी मौजूदा RK BlogSphere static website का consolidated source है। इसे नया Supabase project बनाने या existing database को replace करने के लिए नहीं बनाया गया है। Existing Supabase URL और publishable/anon key `config.js` में preserve की गई है।
+
+## ZIP में क्या शामिल है
+
+- Phase 1: Home, authentication modal, shared header/footer, public pages, newsletter, theme, scroll-to-top, reading progress और social sharing.
+- Phase 2: Articles, writing studio और gallery.
+- Phase 3: Reader page और reader interactions.
+- Phase 4: My Account, profile, bookmarks, comments और notifications.
+- Phase 5: Super Admin dashboard, article controls, role/security/system controls, private vault और rebuilt User Management.
+- Phase 6: Analytics and backup UI.
+- Supabase User Management migration SQL और protected `rk-user-admin` Edge Function source.
+- Password reset page (`reset-password.html`) क्योंकि User Management reset email उसी route पर redirect करता है.
+
+## Deploy करने से पहले
+
+1. GitHub repository / current Netlify project का पूरा backup रखें.
+2. ZIP extract करें. इसमें `index.html` सीधे project root में है; `rkbs_work` जैसी extra parent folder नहीं है.
+3. पूरा extracted project root GitHub repository के root में replace/merge करें. Netlify पर इसी project root से deploy करें.
+4. `config.js` में Supabase Project URL और publishable/anon key पहले से हैं. यहाँ कभी भी `service_role`, secret या database password न डालें.
+5. Netlify deploy के बाद Home, Sign In, Articles, Dashboard, Reader, My Account, Super Admin, Gallery और Analytics pages test करें.
+
+## Supabase — existing project ही रखें
+
+### User Management SQL
+
+यदि आपने केवल पहले वाला छोटा SQL चलाया था (जिसमें `p5_user_management_audit` बनाया गया था) और अभी तक `RK_BlogSphere_User_Management_Rebuild_Setup.sql` पूरा migration नहीं चलाया है, तो इस ZIP के root में मौजूद SQL को Supabase → SQL Editor में एक बार चलाएँ. यही SQL `supabase/migrations/202612090001_user_management_rebuild.sql` में भी है.
+
+यदि वही full rebuild migration पहले से सफलतापूर्वक चला चुके हैं, तो इसे दोबारा चलाने की आवश्यकता नहीं है. यह migration legacy `user` role को सुरक्षित रखता है; user rows को जबरदस्ती `reader` में convert नहीं करता. UI legacy `user` को Reader के रूप में दिखाता है.
+
+### Edge Function
+
+1. Supabase Dashboard → Edge Functions → `rk-user-admin` खोलें.
+2. इस source ZIP में `supabase/functions/rk-user-admin/index.ts` के source से function code match/update करें और Deploy करें.
+3. JWT verification enabled रखें (`supabase/config.toml` में `verify_jwt = true`).
+4. Function Secrets में project URL, public key और service role secret configured होने चाहिए. Supported names code में लिखे हैं: `SUPABASE_URL`, `SUPABASE_ANON_KEY` या `SUPABASE_PUBLISHABLE_KEY`, और `SUPABASE_SERVICE_ROLE_KEY` या `SUPABASE_SECRET_KEY`.
+5. Service role / secret key केवल Supabase Edge Function Secrets में रहे. इसे `config.js`, frontend JavaScript, GitHub public repo या Netlify frontend environment में expose न करें.
+
+### Redirect URLs
+
+Supabase Authentication → URL Configuration → Redirect URLs में `https://rkblogsphere.netlify.app/reset-password.html` और invitation redirect `https://rkblogsphere.netlify.app/index.html` allow करें. अपना live domain बदलने पर URLs भी बदलें.
+
+## User Management में शामिल है
+
+- Auth + profile user directory; name/email/username/phone/ID search.
+- Reader, Contributor, Author, Editor, Admin, Super Admin role filter and role update.
+- Invite member, edit profile, verify email, send password reset email.
+- Suspend/reactivate, bulk suspend/reactivate, CSV export, private activity log.
+- Dashboard का पुराना direct role editor बंद करके Secure User Management पर भेजा गया है; इससे पुराना रास्ता Edge Function/last-Super-Admin checks को bypass नहीं करता.
+- Server-side Edge Function पर हर request में signed-in user और `profiles.role = super_admin` check होता है.
+- Last Super Admin demotion, self role/status change और Super Admin suspension पर रोक.
+- Permanent delete deliberately नहीं है ताकि authored articles/comments cascade delete न हों.
+
+## Security / data notes
+
+- Browser uses only Supabase publishable/anon key and database RLS.
+- Private Auth Admin API calls are made only by the Edge Function using its server-side secret.
+- `config.js` में मौजूद publishable key public browser key है; यह service-role key नहीं है.
+- User suspension blocks new sign-in/token refresh, but an already-issued access token may remain valid until expiry.
+- Email verification action identity verification के बाद ही use करें.
+- The current role guard blocks SQL Editor role updates without an authenticated Super Admin context. Role changes should be made from the protected Super Admin User Management flow.
+
+## Test status / limitation
+
+इस source bundle को local archive integrity, JavaScript syntax, TypeScript structural checks, HTML references, and basic CSS balance के लिए validate किया गया है. किसी निजी live Supabase session, Netlify deployment, actual user invite/email delivery, or real account action को यहाँ test नहीं किया गया है. Deploy करने के बाद test users से पहले verify करें.
