@@ -684,15 +684,33 @@
       let succeeded = false;
       const errors = [];
       for (const statusValue of statusValues) {
-        const result = await makeFeedQuery(statusValue);
-        if (result.error) {
-          errors.push(result.error);
-          continue;
-        }
-        succeeded = true;
-        if (Array.isArray(result.data) && result.data.length) {
-          rows = result.data;
-          break;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        let timeoutId = null;
+        try {
+          let query = makeFeedQuery(statusValue);
+          if (controller && typeof query.abortSignal === 'function') query = query.abortSignal(controller.signal);
+          const timeout = new Promise((_, reject) => {
+            timeoutId = setTimeout(() => {
+              try { controller?.abort(); } catch (_) {}
+              reject(new Error('Article request timed out after 12 seconds. Check your internet connection and Supabase project status.'));
+            }, 12000);
+          });
+          const result = await Promise.race([query, timeout]);
+          if (result.error) {
+            errors.push(result.error);
+            continue;
+          }
+          succeeded = true;
+          if (Array.isArray(result.data) && result.data.length) {
+            rows = result.data;
+            break;
+          }
+        } catch (queryError) {
+          errors.push(queryError);
+          // Do not retry different ENUM spellings after a network timeout.
+          if (/timed out|abort/i.test(String(queryError?.message || ''))) break;
+        } finally {
+          if (timeoutId) clearTimeout(timeoutId);
         }
       }
       if (!succeeded) throw errors[0] || new Error('The posts query did not complete.');
@@ -1986,6 +2004,36 @@
       if (!state.db && !initializeSupabase()) return false;
       const session = await readCurrentSession();
       await handleAuthState(session);
+      return Boolean(session?.user);
+    },
+    // The shared header is the first component to confirm an existing session.
+    // Accept that exact session instead of making Dashboard guess with a second client.
+    applySharedSession: async (contextOrSession) => {
+      if (!state.db) initializeSupabase();
+      const context = contextOrSession && Object.prototype.hasOwnProperty.call(contextOrSession, 'session')
+        ? contextOrSession
+        : { session: contextOrSession || null, profile: null, role: null };
+      const session = context.session || null;
+      ++state.authVersion; // invalidate a slower/older profile request
+      state.session = session;
+      if (session?.user) {
+        const profile = context.profile || {};
+        const role = normalizeRole(profile.role || context.role || 'user');
+        state.profile = {
+          ...profile,
+          id: profile.id || session.user.id,
+          email: profile.email || session.user.email || '',
+          full_name: profile.full_name || session.user.user_metadata?.full_name || session.user.user_metadata?.name || '',
+          username: profile.username || session.user.user_metadata?.username || '',
+          role
+        };
+      } else {
+        state.profile = null;
+        state.userPosts = [];
+        state.allUsers = [];
+      }
+      renderAuth();
+      setupPageAccess();
       return Boolean(session?.user);
     },
     openProfile,

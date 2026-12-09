@@ -29,11 +29,14 @@ let logs = [];
 let overview = {};
 let settings = {};
 let publicLinks = [];
+let headerTickerItems = [];
 let vaultKey = null;
 let vaultControl = null;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const VAULT_CHECK_TEXT = "RK_BLOGSPHERE_PRIVATE_VAULT_UNLOCK_V1";
+const VAULT_PIN_LENGTH = 8;
+const VAULT_KDF_ITERATIONS = 1000000;
 
 const roles = [
   "user",
@@ -203,6 +206,22 @@ function setupEvents() {
     if (!button) return;
     publicLinks.splice(Number(button.dataset.publicLinkRemove), 1);
     renderPublicLinksEditor();
+  });
+  $("p5AddTickerItem").addEventListener("click", addTickerItem);
+  $("p5SaveTickerItems").addEventListener("click", saveTickerItems);
+  $("p5TickerItemsList").addEventListener("click", event => {
+    const button = event.target.closest("[data-ticker-remove]");
+    if (!button) return;
+    headerTickerItems.splice(Number(button.dataset.tickerRemove), 1);
+    renderTickerItemsEditor();
+  });
+  setupVaultPinInputs();
+  $("p5VaultLegacyToggle").addEventListener("click", () => {
+    const wrap = $("p5VaultLegacyWrap");
+    const open = wrap.hidden;
+    wrap.hidden = !open;
+    $("p5VaultLegacyToggle").setAttribute("aria-expanded", String(open));
+    if (open) $("p5VaultLegacyPassphrase").focus();
   });
   $("p5VaultUnlock").addEventListener("click", unlockVault);
   $("p5VaultLock").addEventListener("click", lockVault);
@@ -487,6 +506,53 @@ async function savePublicLinks() {
   } catch (e) { message("Useful links save failed: " + e.message); }
 }
 
+function normalizeTickerItems(value) {
+  let rows = value;
+  if (typeof rows === "string") { try { rows = JSON.parse(rows || "[]"); } catch { rows = []; } }
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(item => item && typeof item.text === "string" && item.text.trim()).slice(0, 30);
+}
+
+function renderTickerItemsEditor() {
+  const host = $("p5TickerItemsList");
+  if (!host) return;
+  if (!headerTickerItems.length) {
+    host.innerHTML = '<p class="p5-muted">No announcements added yet. Add a message above.</p>';
+    return;
+  }
+  host.innerHTML = headerTickerItems.map((item, index) => `
+    <article class="p5-ticker-item-row">
+      <span class="p5-public-link-number">${index + 1}</span>
+      <div class="p5-public-link-copy"><strong>${escapeHTML(item.text)}</strong><span>${item.url ? escapeHTML(item.url) : "Text announcement · no link"}</span></div>
+      <button class="p5-remove-link" type="button" data-ticker-remove="${index}" aria-label="Remove announcement ${index + 1}">Remove</button>
+    </article>`).join("");
+}
+
+function addTickerItem() {
+  const text = $("p5TickerText").value.trim();
+  const urlText = $("p5TickerUrl").value.trim();
+  if (!text) { message("Enter an announcement message first."); return; }
+  let url = "";
+  if (urlText) {
+    try { const parsed = new URL(urlText); if (!["http:", "https:"].includes(parsed.protocol)) throw new Error(); url = parsed.href; }
+    catch { message("Enter a valid HTTP or HTTPS link, or leave the URL empty."); return; }
+  }
+  if (headerTickerItems.length >= 30) { message("You can add up to 30 running announcements."); return; }
+  headerTickerItems.push({ text, url });
+  $("p5TickerText").value = "";
+  $("p5TickerUrl").value = "";
+  renderTickerItemsEditor();
+  message("Announcement added. Press Save Announcement Bar to publish it.");
+}
+
+async function saveTickerItems() {
+  try {
+    await saveSiteSetting("header_ticker_items", headerTickerItems);
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    message("Running announcements saved. They are now shown below the header for all visitors.");
+  } catch (error) { message("Announcement save failed: " + error.message); }
+}
+
 function randomBytes(length) {
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
@@ -510,10 +576,10 @@ function base64ToBytes(value) {
   return bytes;
 }
 
-async function deriveVaultKey(passphrase, salt) {
-  const material = await crypto.subtle.importKey("raw", encoder.encode(passphrase), "PBKDF2", false, ["deriveKey"]);
+async function deriveVaultKey(secret, salt, iterations = VAULT_KDF_ITERATIONS) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(secret), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 310000, hash: "SHA-256" },
+    { name: "PBKDF2", salt, iterations: Math.max(310000, Number(iterations) || VAULT_KDF_ITERATIONS), hash: "SHA-256" },
     material,
     { name: "AES-GCM", length: 256 },
     false,
@@ -547,46 +613,111 @@ function setVaultUnlocked(unlocked) {
   }
 }
 
+function getVaultPin() {
+  return Array.from(document.querySelectorAll(".p5-vault-pin-digit")).map(input => input.value).join("");
+}
+
+function clearVaultPin() {
+  document.querySelectorAll(".p5-vault-pin-digit").forEach(input => { input.value = ""; });
+}
+
+function setupVaultPinInputs() {
+  const inputs = Array.from(document.querySelectorAll(".p5-vault-pin-digit"));
+  inputs.forEach((input, index) => {
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(-1);
+      if (input.value && inputs[index + 1]) inputs[index + 1].focus();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Backspace" && !input.value && inputs[index - 1]) inputs[index - 1].focus();
+      if (event.key === "ArrowLeft" && inputs[index - 1]) { event.preventDefault(); inputs[index - 1].focus(); }
+      if (event.key === "ArrowRight" && inputs[index + 1]) { event.preventDefault(); inputs[index + 1].focus(); }
+    });
+    input.addEventListener("paste", event => {
+      const pasted = (event.clipboardData || window.clipboardData)?.getData("text") || "";
+      const digits = pasted.replace(/\D/g, "").slice(0, VAULT_PIN_LENGTH);
+      if (!digits) return;
+      event.preventDefault();
+      inputs.forEach((field, i) => { field.value = digits[i] || ""; });
+      inputs[Math.min(digits.length, VAULT_PIN_LENGTH) - 1]?.focus();
+    });
+  });
+}
+
+function isMissingVaultSchema(error) {
+  const detail = String(error?.message || "") + " " + String(error?.code || "");
+  return /super_admin_vault_control|PGRST205|schema cache|does not exist/i.test(detail);
+}
+
 async function unlockVault() {
-  const passphrase = $("p5VaultPassphrase").value;
-  if (!passphrase || passphrase.length < 12) { vaultStatus("Use a strong passphrase with at least 12 characters.", true); return; }
+  const legacyMode = !$("p5VaultLegacyWrap").hidden;
+  const secret = legacyMode ? $("p5VaultLegacyPassphrase").value : getVaultPin();
+  if (legacyMode) {
+    if (!secret || secret.length < 12) { vaultStatus("Enter the previous vault passphrase (at least 12 characters).", true); return; }
+  } else if (!/^\d{8}$/.test(secret)) {
+    vaultStatus("Enter all 8 digits of your numeric Vault PIN.", true);
+    document.querySelector(".p5-vault-pin-digit")?.focus();
+    return;
+  }
   if (!window.crypto?.subtle) { vaultStatus("This browser does not support secure Web Crypto. Open the HTTPS website in an updated browser.", true); return; }
   try {
-    vaultStatus("Verifying vault passphrase…");
+    vaultStatus("Verifying Vault PIN…");
     const { data: sessionData, error: sessionError } = await db.auth.getSession();
     if (sessionError) throw sessionError;
     const user = sessionData?.session?.user;
     if (!user) throw new Error("Your Supabase session has expired. Sign in again.");
     const { data: profile, error: profileError } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
     if (profileError) throw profileError;
-    const role = String(profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (!(["super_admin", "superadmin"].includes(role))) throw new Error("Super Admin role is required to unlock this vault.");
-
-    const { data: control, error } = await db.from("super_admin_vault_control").select("owner_id,salt,check_iv,check_ciphertext").eq("owner_id", user.id).maybeSingle();
-    if (error) throw error;
+    let roleValue = profile?.role || null;
+    if (!roleValue && typeof db.rpc === "function") {
+      const { data: rpcRole, error: rpcError } = await db.rpc("current_user_role");
+      if (!rpcError) roleValue = typeof rpcRole === "string" ? rpcRole : (rpcRole?.role || rpcRole?.current_user_role || rpcRole?.[0]?.role || null);
+    }
+    const role = String(roleValue || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (!( ["super_admin", "superadmin"].includes(role))) throw new Error("Super Admin role is required to unlock this vault.");
+    let controlResult;
+    try {
+      controlResult = await db.from("super_admin_vault_control")
+        .select("owner_id,salt,check_iv,check_ciphertext,kdf_iterations")
+        .eq("owner_id", user.id).maybeSingle();
+    } catch (queryError) { throw queryError; }
+    if (controlResult.error) {
+      if (isMissingVaultSchema(controlResult.error)) {
+        throw new Error("Vault database tables are missing or Supabase schema cache is outdated. Open PRIVATE_VAULT_SETUP.sql from this ZIP in Supabase SQL Editor, run the ENTIRE script, then refresh this page. If you already ran it, execute: NOTIFY pgrst, 'reload schema';");
+      }
+      throw controlResult.error;
+    }
+    const control = controlResult.data;
     if (!control) {
+      if (legacyMode) throw new Error("No legacy vault exists yet. Create a new vault with the 8 digit PIN boxes first.");
       const salt = randomBytes(16);
-      const key = await deriveVaultKey(passphrase, salt);
+      const key = await deriveVaultKey(secret, salt, VAULT_KDF_ITERATIONS);
       const { iv, ciphertext } = await encryptVaultBytes(encoder.encode(VAULT_CHECK_TEXT), key);
       const { error: insertError } = await db.from("super_admin_vault_control").insert({
         owner_id: user.id,
         salt: bytesToBase64(salt),
         check_iv: iv,
-        check_ciphertext: bytesToBase64(ciphertext)
+        check_ciphertext: bytesToBase64(ciphertext),
+        kdf_iterations: VAULT_KDF_ITERATIONS
       });
-      if (insertError) throw insertError;
-      vaultControl = { owner_id: user.id, salt: bytesToBase64(salt), check_iv: iv, check_ciphertext: bytesToBase64(ciphertext) };
+      if (insertError) {
+        if (isMissingVaultSchema(insertError)) throw new Error("Vault table setup is incomplete. Run the entire PRIVATE_VAULT_SETUP.sql script in Supabase, then refresh this page.");
+        throw insertError;
+      }
+      vaultControl = { owner_id: user.id, salt: bytesToBase64(salt), check_iv: iv, check_ciphertext: bytesToBase64(ciphertext), kdf_iterations: VAULT_KDF_ITERATIONS };
       vaultKey = key;
-      vaultStatus("Private vault created and unlocked. Keep your passphrase safe; it cannot be recovered.");
+      vaultStatus("Private vault created and unlocked with your 8 digit PIN. Keep the PIN safe; it cannot be recovered.");
     } else {
-      const key = await deriveVaultKey(passphrase, base64ToBytes(control.salt));
+      const storedIterations = Number(control.kdf_iterations) || 310000;
+      const key = await deriveVaultKey(secret, base64ToBytes(control.salt), storedIterations);
       const plain = await decryptVaultBytes(base64ToBytes(control.check_ciphertext), control.check_iv, key);
-      if (decoder.decode(plain) !== VAULT_CHECK_TEXT) throw new Error("Incorrect vault passphrase.");
+      if (decoder.decode(plain) !== VAULT_CHECK_TEXT) throw new Error(legacyMode ? "The previous passphrase did not match this vault." : "Incorrect Vault PIN. For a vault created with the older 12+ character password, choose the legacy passphrase option below.");
       vaultControl = control;
       vaultKey = key;
       vaultStatus("Vault unlocked successfully.");
     }
-    $("p5VaultPassphrase").value = "";
+    clearVaultPin();
+    $("p5VaultLegacyPassphrase").value = "";
     setVaultUnlocked(true);
     await Promise.all([loadVaultRecords(), loadVaultFiles()]);
   } catch (e) {
@@ -600,7 +731,8 @@ async function unlockVault() {
 function lockVault() {
   vaultKey = null;
   vaultControl = null;
-  ["p5VaultPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip"].forEach(id => {
+  clearVaultPin();
+  ["p5VaultLegacyPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip"].forEach(id => {
     const field = $(id);
     if (field) field.value = "";
   });
@@ -825,6 +957,8 @@ async function loadSettings() {
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
     publicLinks = normalizePublicLinks(settings.public_links || []);
     renderPublicLinksEditor();
+    headerTickerItems = normalizeTickerItems(settings.header_ticker_items || []);
+    renderTickerItemsEditor();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
   } catch (error) {

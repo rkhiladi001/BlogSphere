@@ -350,6 +350,16 @@ Save Contact Email
   <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
   <div class="p5-link-save-row"><small>Review the titles and URLs before publishing.</small><button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button></div>
 </section>
+<section class="p5-link-manager p5-setting" aria-labelledby="p5TickerTitle">
+  <div class="p5-vault-heading"><div><span class="p5-eyebrow">PUBLIC HEADER STRIP</span><h3 id="p5TickerTitle">Running Announcement Bar</h3><p>Messages and optional links scroll below the website header on every page, whether visitors are signed in or signed out.</p></div><span class="p5-section-icon">〰</span></div>
+  <div class="p5-ticker-entry-grid">
+    <label>Message / Announcement<input id="p5TickerText" maxlength="160" placeholder="Example: New articles are published every week"></label>
+    <label>Optional Link URL<input id="p5TickerUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+    <button class="btn" id="p5AddTickerItem" type="button">＋ Add Message</button>
+  </div>
+  <div id="p5TickerItemsList" class="p5-ticker-items-list"><p class="p5-muted">No announcements added yet.</p></div>
+  <div class="p5-link-save-row"><small>Changes appear in the mini header after saving or refreshing a page.</small><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
+</section>
 <div class="p5-setting"><h3>Website UI Design</h3><p>Choose one of 10 design themes. The theme is saved as a website setting.</p><div id="p5ThemeGrid" class="p5-theme-grid"></div><button class="btn" id="p5SaveTheme" type="button">Save UI Design</button></div>
 
 <button
@@ -363,10 +373,23 @@ Load Saved Settings
 <!-- PRIVATE VAULT: Super Admin only; encrypted credentials and source archives -->
 <section id="p5-vault" class="p5-section p5-vault-section" hidden>
   <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN ONLY · ENCRYPTED</span><h2>Private Website Vault</h2><p>Keep website access details and source-code ZIP archives in a private, encrypted workspace.</p></div><span class="p5-vault-lock" aria-hidden="true">🔐</span></div>
-  <div class="p5-vault-security-note"><strong>Privacy protection</strong><span>Credential data and ZIP contents are encrypted in this browser before upload. Your vault passphrase is never saved to Supabase or browser storage. Keep a secure copy of it; it cannot be recovered.</span></div>
+  <div class="p5-vault-security-note"><strong>Privacy protection</strong><span>Credential data and ZIP contents are encrypted in this browser before upload. Your PIN is never saved to Supabase or browser storage. Keep a secure copy of it; it cannot be recovered.</span></div>
   <section id="p5VaultUnlockCard" class="p5-vault-card p5-vault-unlock">
-    <h3>Unlock your vault</h3><p>Choose a strong private passphrase on first use. Use the same passphrase each time you unlock this vault.</p>
-    <label for="p5VaultPassphrase">Vault passphrase</label><input id="p5VaultPassphrase" type="password" minlength="12" autocomplete="new-password" placeholder="Use at least 12 characters">
+    <h3>Unlock your vault</h3><p>Create an 8-digit numeric Vault PIN on first use. Enter the same PIN in these boxes each time you unlock the vault.</p>
+    <label>8-digit Vault PIN</label>
+    <div id="p5VaultPinGroup" class="p5-vault-pin-grid" role="group" aria-label="Eight digit private vault PIN">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 1">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 2">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 3">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 4">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 5">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 6">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 7">
+      <input class="p5-vault-pin-digit" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="1" autocomplete="off" aria-label="PIN digit 8">
+    </div>
+    <button class="p5-legacy-vault-toggle" id="p5VaultLegacyToggle" type="button" aria-expanded="false">Unlock an older vault made with a text passphrase</button>
+    <div id="p5VaultLegacyWrap" hidden><label for="p5VaultLegacyPassphrase">Previous 12+ character passphrase</label><input id="p5VaultLegacyPassphrase" type="password" autocomplete="current-password" placeholder="Enter your earlier vault passphrase"></div>
+    <p class="p5-vault-helper">Use a private PIN that you do not use for banking or other accounts. Supabase login and Super Admin permission are still required. Keep the PIN safe; it cannot be recovered.</p>
     <div class="p5-vault-actions"><button class="btn" id="p5VaultUnlock" type="button">Create / Unlock Vault</button></div>
     <p id="p5VaultStatus" class="p5-vault-status" role="status" aria-live="polite">Vault is locked.</p>
   </section>

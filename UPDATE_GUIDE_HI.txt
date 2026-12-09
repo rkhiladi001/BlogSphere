@@ -1,32 +1,28 @@
-RK BlogSphere — Dashboard, Home Articles, Logo aur Super Admin Vault Update
-============================================================================
+RK BlogSphere — Dashboard, Home Feed, Private Vault PIN aur Running Announcement Bar
+=================================================================================
 
 IS UPDATE MEIN
-1. Dashboard session hydration ko retry + refresh support diya. Profile role ko normalized format mein read kiya jata hai (Super Admin / super_admin / super-admin). Valid session hone par welcome/sign-in prompt hide hokar role dashboard show hota hai.
-2. Reader, Contributor, Author, Editor, Admin aur Super Admin panels ke liye role checks consistent kiye gaye. Super Admin dashboard cards mein Private Vault shortcut bhi hai.
-3. Home page published articles ko posts table se exact status equality ke saath fetch karta hai. Draft/Pending rows public feed mein fetch nahi hoti. Query error ab detail ke saath aur Try Again button ke saath dikhega.
-4. Website logo shared RK BlogSphere SVG asset se same file ke roop mein header, auth, footer, article cards aur Super Admin page par dikhaya jata hai; logo sizing responsive hai.
-5. Super Admin panel mein Private Vault ka alag sidebar section hai. Credentials client-side PBKDF2 + AES-256-GCM se encrypt hote hain. Passphrase browser storage ya Supabase mein save nahi hota. Source ZIP browser mein encrypt hokar private Supabase Storage bucket mein upload hoti hai.
-6. Useful Website Links ke liye raw JSON textarea ko title + URL columns, add/remove rows aur Save button se replace kiya gaya hai.
+1. Dashboard ab Shared Header ke verified Supabase session ko use karta hai. Header login aur Dashboard ko alag-alag session state samajhne se rokta hai.
+2. Dashboard signed-in session milne par BLOGSPHERE role renderer ko wahi session deta hai; sign-in prompt rehne par Refresh Session se dobara check karein.
+3. Home articles query mein 12-second timeout + retry/error display hai. Isse feed anant samay tak “Loading…” par nahi rukega. Public feed sirf status=published rows fetch karta hai; RLS ko bypass nahi karta.
+4. Private Vault ke liye 8 numeric PIN boxes hain. First use par 8-digit PIN banega. PIN plaintext browser/Supabase mein save nahi hota; PBKDF2 + AES-256-GCM client-side encryption use hoti hai.
+5. Purane 12+ character passphrase wale vault ko preserve karne ke liye “older vault” legacy option rakha gaya hai. Existing vault ka secret galat hone par naya vault create/reset na karein.
+6. Private Vault SQL migration ab kdf_iterations support aur PostgREST schema cache reload notification deta hai.
+7. Super Admin Website Settings mein Running Announcement Bar editor add hua. Messages aur optional links save karne par mini ticker har page par header ke niche, signed-in/guest dono ko dikhega.
 
-INSTALL — FILES
-1. Apne current GitHub/Netlify website ka backup banayein.
-2. ZIP extract karein aur ZIP ki changed files ko project root mein same path par Replace/Upload karein.
-3. PRIVATE_VAULT_SETUP.sql ko Supabase SQL Editor mein ek baar run karein. Iske bina Private Vault save/upload nahi karega.
-4. Netlify deploy karein aur Hard Refresh karein.
+INSTALLATION
+1. Current project ka backup banayein.
+2. ZIP ki changed files project root mein same paths par Replace karein.
+3. Supabase SQL Editor mein PRIVATE_VAULT_SETUP.sql ka poora content run karein. Is script ko successful hona chahiye.
+4. SQL ke baad Netlify redeploy/refresh karein. Agar API phir bhi table nahi dekhe to SQL Editor mein `NOTIFY pgrst, 'reload schema';` run karke ek minute baad page reload karein.
+5. Dashboard par Logout karke Sign In dobara karein ya Refresh Session dabayein. Header aur dashboard same domain/origin par hone chahiye.
+6. Super Admin > Website Settings > Running Announcement Bar mein message/link add karke Save karein. Ye login ke bina public header mein bhi chalta hai.
+7. Super Admin > Private Vault mein 8-digit PIN banayein. Is PIN ko private password manager mein khud save karein. Bhoolne par encrypted data recover nahi hoga.
 
-PRIVATE VAULT IMPORTANT
-- Passphrase kam se kam 12 characters rakhein. Use kisi secure password manager mein khud save karein. Bhoolne par encrypted data recover nahi hoga.
-- Website credentials and source ZIP are encrypted in the browser before they are sent to Supabase. Vault passphrase is never transmitted or stored by the application.
-- Supabase RLS and Storage policies additionally restrict access to the signed-in user's own rows/files and Super Admin role. The migration checks your existing `current_user_role()` helper so it does not depend on public profile-row reads.
-- Existing old `super_admin_vault` table (if used earlier) may contain plaintext password values. This update stops reading/writing it; old records are not automatically deleted. Review and remove any old plaintext secrets safely after backup.
-- Never store Supabase service_role or other API secret keys in config.js or any browser-side vault. A website/app password should not be reused elsewhere.
-
-HOME ARTICLES / DASHBOARD TROUBLESHOOTING
-- Home only displays rows with status = published (case variants are checked individually). Draft/pending remain hidden.
-- If the home feed shows an error, read the visible error text. Typical reasons: posts table public SELECT policy, missing status column, or no published posts. Do not weaken RLS to fix it. If the error specifically says public SELECT/RLS policy is missing, inspect and then optionally run `HOME_FEED_PUBLIC_READ_POLICY_OPTIONAL.sql`. It adds a public SELECT policy for status = published. Before running it, inspect all existing SELECT policies: PostgreSQL combines permissive policies with OR, so any existing broad public policy must be repaired separately. Do not run it if your table/schema differs or a suitable policy already exists.
-- If Dashboard still cannot confirm a session, press Refresh Session. Confirm sign-in and Dashboard use the same Netlify site origin (same domain) and that the Supabase client script/config.js loads.
-- If role is displayed as Reader but should be Super Admin, verify profiles.role for the current auth user in Supabase. This frontend never grants Super Admin by itself.
+SECURITY
+- Vault PIN 8 digits ka hai; banking/account PIN reuse na karein. Long random passphrase cryptographically stronger hota hai.
+- Supabase role + RLS + private storage policy security gate hain. Frontend visibility security substitute nahi hai.
+- Public ticker messages and links public content hain; password/private details ticker mein kabhi na daalein.
 
 TESTING LIMIT
-Local script syntax, HTML parsing, CSS and ZIP validation are performed. Live Supabase auth, RLS, bucket upload/download and real article reads require deployment and the project's current policies; those live actions are not performed here.
+Local JavaScript syntax, HTML parsing, CSS and ZIP validation is performed. Live Supabase Auth, RLS, SQL migration, article reads, encrypted Storage upload/download aur Netlify browser test is environment se run nahi kiye gaye.

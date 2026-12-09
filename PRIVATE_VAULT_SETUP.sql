@@ -8,8 +8,13 @@ create table if not exists public.super_admin_vault_control (
   salt text not null,
   check_iv text not null,
   check_ciphertext text not null,
+  kdf_iterations integer not null default 1000000,
   created_at timestamptz not null default now()
 );
+
+-- Existing vaults keep their original PBKDF2 work factor for backward compatibility.
+alter table public.super_admin_vault_control
+  add column if not exists kdf_iterations integer not null default 310000;
 
 create table if not exists public.super_admin_vault_records (
   id uuid primary key default gen_random_uuid(),
@@ -51,41 +56,41 @@ end $$;
 
 create policy "super_admin_vault_control_select" on public.super_admin_vault_control
 for select to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "super_admin_vault_control_insert" on public.super_admin_vault_control
 for insert to authenticated with check (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "super_admin_vault_control_update" on public.super_admin_vault_control
 for update to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
-) with check (owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin');
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
+) with check (owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin'));
 
 create policy "super_admin_vault_records_select" on public.super_admin_vault_records
 for select to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "super_admin_vault_records_insert" on public.super_admin_vault_records
 for insert to authenticated with check (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "super_admin_vault_records_delete" on public.super_admin_vault_records
 for delete to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 
 create policy "super_admin_vault_files_select" on public.super_admin_vault_files
 for select to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "super_admin_vault_files_insert" on public.super_admin_vault_files
 for insert to authenticated with check (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin' and storage_path like auth.uid()::text || '/%'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin') and storage_path like auth.uid()::text || '/%'
 );
 create policy "super_admin_vault_files_delete" on public.super_admin_vault_files
 for delete to authenticated using (
-  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  owner_id = auth.uid() and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 
 revoke all on public.super_admin_vault_control from anon, public;
@@ -110,21 +115,24 @@ create policy "rk_super_admin_vault_storage_select" on storage.objects
 for select to authenticated using (
   bucket_id = 'rk-super-admin-vault'
   and (storage.foldername(name))[1] = auth.uid()::text
-  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "rk_super_admin_vault_storage_insert" on storage.objects
 for insert to authenticated with check (
   bucket_id = 'rk-super-admin-vault'
   and (storage.foldername(name))[1] = auth.uid()::text
-  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 create policy "rk_super_admin_vault_storage_delete" on storage.objects
 for delete to authenticated using (
   bucket_id = 'rk-super-admin-vault'
   and (storage.foldername(name))[1] = auth.uid()::text
-  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) = 'super_admin'
+  and lower(replace(replace(public.current_user_role()::text, ' ', '_'), '-', '_')) in ('super_admin', 'superadmin')
 );
 
 -- The old public/plaintext table named super_admin_vault is not used by this new UI.
 -- If you previously saved credentials there, review and securely remove those old rows/table
 -- after confirming you no longer need them. This script intentionally does not drop old data.
+
+-- Refresh PostgREST's schema cache so the frontend can see the newly-created tables.
+notify pgrst, 'reload schema';

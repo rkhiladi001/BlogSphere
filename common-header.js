@@ -188,6 +188,10 @@
           <nav id="rkNavigation" class="rk-navigation" aria-label="Page links"></nav>
         </div>
       </header>
+      <div id="rkTickerBar" class="rk-ticker-bar" role="region" aria-label="Website announcements" hidden>
+        <span class="rk-ticker-label">UPDATES</span>
+        <div class="rk-ticker-viewport"><div id="rkTickerTrack" class="rk-ticker-track"></div></div>
+      </div>
     `;
     document.body.prepend(mount);
     if (!document.getElementById("rkIOSOriginStyles")) {
@@ -590,6 +594,61 @@
     }
   }
 
+  function normalizeTickerItems(value) {
+    let rows = value;
+    if (typeof rows === "string") {
+      try { rows = JSON.parse(rows || "[]"); } catch (_) { rows = []; }
+    }
+    if (!Array.isArray(rows)) return [];
+    return rows.filter(item => item && typeof item.text === "string" && item.text.trim()).slice(0, 30);
+  }
+
+  function renderHeaderTicker(value) {
+    const bar = document.getElementById("rkTickerBar");
+    const track = document.getElementById("rkTickerTrack");
+    if (!bar || !track) return;
+    const rows = normalizeTickerItems(value);
+    if (!rows.length) {
+      bar.hidden = true;
+      track.replaceChildren();
+      return;
+    }
+    const createItem = item => {
+      const wrapper = document.createElement(item.url ? "a" : "span");
+      wrapper.className = "rk-ticker-item";
+      wrapper.textContent = item.text.trim();
+      if (item.url) {
+        try {
+          const url = new URL(item.url, location.href);
+          if (!["http:", "https:"].includes(url.protocol)) throw new Error("Invalid URL protocol");
+          wrapper.href = url.href;
+          wrapper.target = "_blank";
+          wrapper.rel = "noopener noreferrer";
+          wrapper.setAttribute("aria-label", `${item.text.trim()} (opens in a new tab)`);
+        } catch (_) {
+          wrapper.removeAttribute("href");
+          wrapper.removeAttribute("target");
+        }
+      }
+      const dot = document.createElement("span");
+      dot.className = "rk-ticker-separator";
+      dot.textContent = "◆";
+      const group = document.createElement("span");
+      group.className = "rk-ticker-entry";
+      group.append(wrapper, dot);
+      return group;
+    };
+    track.replaceChildren(...rows.map(createItem));
+    // Duplicate the entries for a seamless marquee loop; screen readers only
+    // announce the first copy.
+    const clone = track.cloneNode(true);
+    clone.removeAttribute("id");
+    clone.setAttribute("aria-hidden", "true");
+    clone.querySelectorAll("a").forEach(anchor => anchor.setAttribute("tabindex", "-1"));
+    track.append(...Array.from(clone.children));
+    bar.hidden = false;
+  }
+
   async function applySiteSettings() {
     const db = getClient();
     if (!db) return;
@@ -676,10 +735,30 @@
       if (textColor) document.body.style.color = textColor;
 
       renderPublicLinks(settings.public_links || []);
+      renderHeaderTicker(settings.header_ticker_items || []);
     } catch (error) {
       console.warn("RK BlogSphere site settings could not be loaded:", error);
     }
   }
+
+  async function refreshHeaderContext() {
+    const next = await getAuthContext();
+    activeHeaderContext = next;
+    renderNavigation(next.role);
+    renderAuth(next);
+    renderFooter(next.role);
+    await applySiteSettings();
+    applyDisplayMode(getInitialDisplayMode());
+    await loadHeaderNotifications(next);
+    return next;
+  }
+
+  // Publish the bridge before asynchronous header initialization completes.
+  // Dashboard and other modules consume this exact shared session object.
+  window.RK_HEADER = {
+    getContext: () => activeHeaderContext,
+    refresh: refreshHeaderContext
+  };
 
   async function initializeHeader() {
     const mount = createHeader();
@@ -736,17 +815,8 @@
 
     window.RK_HEADER = {
       role: context.role,
-      refresh: async () => {
-        const next = await getAuthContext();
-        activeHeaderContext = next;
-        renderNavigation(next.role);
-        renderAuth(next);
-        renderFooter(next.role);
-        await applySiteSettings();
-        applyDisplayMode(getInitialDisplayMode());
-        await loadHeaderNotifications(next);
-        return next.role;
-      }
+      getContext: () => activeHeaderContext,
+      refresh: refreshHeaderContext
     };
 
     return mount;
