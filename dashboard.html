@@ -1,162 +1,43 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex,nofollow">
-  <meta name="theme-color" content="#142b59">
-  <title>My Dashboard | RK BlogSphere</title>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#142b59">
+  <title>Dashboard | RK BlogSphere</title>
   <meta name="description" content="Your role-based RK BlogSphere workspace.">
-  <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="common-header.css">
-  <link rel="stylesheet" href="ios-origin.css">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="common-header.css"><link rel="stylesheet" href="ios-origin.css">
 </head>
 <body class="rk-dashboard-page">
-  <main id="dashboardPage" class="db-page">
-    <section class="db-hero" aria-labelledby="dbTitle">
-      <div class="db-hero-copy">
-        <span class="db-eyebrow"><span class="db-live-dot"></span> YOUR PERSONAL WORKSPACE</span>
-        <h1 id="dbTitle">Dashboard</h1>
-        <p>Everything you can do on RK BlogSphere, organized around your account role.</p>
-      </div>
-      <div class="db-hero-actions">
-        <span id="dbSessionPill" class="db-session-pill" aria-live="polite">Checking account…</span>
-        <button id="dbRefreshBtn" class="db-refresh-btn" type="button">
-          <span aria-hidden="true">↻</span> Refresh dashboard
-        </button>
-      </div>
-      <div class="db-hero-orb db-hero-orb-one" aria-hidden="true"></div>
-      <div class="db-hero-orb db-hero-orb-two" aria-hidden="true"></div>
+<main id="dashboardPage" class="db-page">
+  <section class="db-hero">
+    <div class="db-hero-copy"><span class="db-eyebrow"><span class="db-live-dot"></span> YOUR PERSONAL WORKSPACE</span><h1>Dashboard</h1><p>One place for your articles, reading activity and role-based website tools.</p></div>
+    <div class="db-hero-actions"><span id="dbSessionPill" class="db-session-pill" aria-live="polite">Connecting…</span><button id="dbRefreshBtn" class="db-refresh-btn" type="button">↻ Refresh dashboard</button></div>
+    <span class="db-hero-decoration db-deco-one" aria-hidden="true"></span><span class="db-hero-decoration db-deco-two" aria-hidden="true"></span>
+  </section>
+  <section id="dbLoading" class="db-state-card" aria-live="polite"><span class="db-spinner" aria-hidden="true"></span><div><strong>Preparing your workspace</strong><p>Checking your secure account session…</p></div></section>
+  <section id="dbGuest" class="db-state-card db-guest-card" hidden><div class="db-state-icon" aria-hidden="true">✦</div><div class="db-state-copy"><span class="db-eyebrow">MEMBER ACCESS</span><h2>Welcome to your workspace</h2><p>Sign in to view your personal articles, reading tools and role-based features.</p><div class="db-action-row"><a class="db-button db-button-primary" href="auth.html?mode=login&amp;next=dashboard.html">Sign In</a><a class="db-button db-button-light" href="auth.html?mode=signup&amp;next=dashboard.html">Create account</a></div></div></section>
+  <section id="dbError" class="db-error-card" hidden role="alert"><strong>Dashboard connection issue</strong><p id="dbErrorMessage">The dashboard could not connect.</p><button id="dbRetryBtn" class="db-button db-button-primary" type="button">Try again</button></section>
+  <div id="dbWorkspace" hidden>
+    <section class="db-account-strip"><div class="db-avatar" id="dbAvatar">R</div><div class="db-account-details"><span class="db-account-label">SIGNED IN AS</span><strong id="dbName">Your account</strong><small id="dbEmail"></small></div><span class="db-role-badge" id="dbRole">Member</span><a class="db-account-link" href="phase4-account.html">My Account ↗</a></section>
+    <section class="db-section-intro"><div><span class="db-eyebrow">YOUR OVERVIEW</span><h2 id="dbWelcomeTitle">Your workspace</h2><p id="dbWelcomeText">Your tools are ready.</p></div><span class="db-intro-mark" aria-hidden="true">✧</span></section>
+    <section id="dbStats" class="db-stats-grid" aria-label="Dashboard statistics">
+      <article class="db-stat-card"><span class="db-stat-icon">▤</span><span class="db-stat-label">Published articles</span><strong id="dbPublishedCount">—</strong><small>On the website</small></article>
+      <article class="db-stat-card" id="dbMyStatCard"><span class="db-stat-icon">✍</span><span class="db-stat-label">My articles</span><strong id="dbMyCount">—</strong><small>Your submissions</small></article>
+      <article class="db-stat-card" id="dbPendingStatCard"><span class="db-stat-icon">◷</span><span class="db-stat-label">Awaiting review</span><strong id="dbPendingCount">—</strong><small>Editorial queue</small></article>
+      <article class="db-stat-card" id="dbUsersStatCard" hidden><span class="db-stat-icon">♙</span><span class="db-stat-label">Website members</span><strong id="dbUsersCount">—</strong><small>Registered profiles</small></article>
     </section>
-
-    <section id="dashboardWelcome" class="db-login-panel" hidden aria-live="polite">
-      <div class="db-login-icon" aria-hidden="true">✦</div>
-      <div class="db-login-copy">
-        <span class="db-eyebrow">MEMBER ACCESS</span>
-        <h2>Welcome to your workspace</h2>
-        <p>Sign in to open your personal dashboard, writing tools and role-based features.</p>
-        <div class="db-login-actions">
-          <button type="button" data-action="login" class="db-primary-btn">Sign In</button>
-          <button type="button" data-action="signup" class="db-secondary-btn">Create account</button>
-        </div>
+    <section class="db-content-layout">
+      <aside class="db-side-card"><span class="db-eyebrow">WORKSPACE MENU</span><h3>Quick navigation</h3><nav id="dbQuickNav" class="db-quick-nav" aria-label="Dashboard navigation"></nav><div class="db-side-note"><span>◆</span><p>Available controls depend on your account role and the Supabase security policies.</p></div></aside>
+      <div class="db-main-column">
+        <section class="db-panel"><div class="db-panel-heading"><div><span class="db-eyebrow">TOOLS FOR YOUR ROLE</span><h2>Workspace features</h2><p>Open a tool to continue your work.</p></div><span class="db-panel-symbol">✦</span></div><div id="dbFeatureGrid" class="db-feature-grid"></div></section>
+        <section class="db-panel" id="dbMyArticlesPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">YOUR CONTENT</span><h2>My articles &amp; drafts</h2><p>Track your saved and submitted articles.</p></div><a href="write.html" class="db-inline-link">Write article ↗</a></div><div id="dbMyArticles" class="db-list"><p class="db-empty">Your articles will appear here.</p></div></section>
+        <section class="db-panel" id="dbModerationPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">EDITORIAL WORKFLOW</span><h2>Article moderation</h2><p>Review submitted articles. Actions remain protected by Supabase RLS.</p></div><button id="dbRefreshModeration" class="db-small-button" type="button">↻ Refresh</button></div><div id="dbModerationList" class="db-list"><p class="db-empty">Loading review queue…</p></div></section>
+        <section class="db-panel" id="dbCategoriesPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">SITE ORGANIZATION</span><h2>Categories</h2><p>Browse the topics used by the website.</p></div><a href="phase2-articles.html" class="db-inline-link">Browse articles ↗</a></div><form id="dbCategoryForm" class="db-category-form"><label for="dbCategoryName">Add category</label><div class="db-category-entry"><input id="dbCategoryName" type="text" maxlength="80" placeholder="Category name" required><button class="db-small-button" type="submit">＋ Add</button></div></form><div id="dbCategories" class="db-chip-list"><p class="db-empty">Loading categories…</p></div></section>
+        <section class="db-panel"><div class="db-panel-heading"><div><span class="db-eyebrow">LATEST EDITION</span><h2>Recently published</h2><p>Fresh articles from the RK BlogSphere community.</p></div><a href="phase2-articles.html" class="db-inline-link">All articles ↗</a></div><div id="dbRecentArticles" class="db-article-grid"><p class="db-empty">Loading published articles…</p></div></section>
       </div>
     </section>
-
-    <section id="dbAccountBar" class="db-account-bar" hidden aria-label="Signed-in account">
-      <div class="db-account-avatar" id="dbAccountAvatar" aria-hidden="true">R</div>
-      <div class="db-account-copy">
-        <span class="db-account-label">SIGNED IN AS</span>
-        <strong id="dbAccountName">Your account</strong>
-        <span id="dbAccountEmail"></span>
-      </div>
-      <span id="dbAccountRole" class="db-role-chip">Member</span>
-    </section>
-
-    <div class="db-layout">
-      <aside class="db-sidebar" aria-label="Dashboard sections">
-        <div class="db-sidebar-heading">
-          <span class="db-sidebar-kicker">WORKSPACE MENU</span>
-          <strong>My Dashboard</strong>
-        </div>
-        <nav id="dbSectionNav" class="db-section-nav" aria-label="Dashboard quick navigation">
-          <span class="db-nav-loading">Your available sections will appear here after sign in.</span>
-        </nav>
-        <div class="db-sidebar-note">
-          <span aria-hidden="true">⌁</span>
-          <p>Your available tools are controlled by your account role and Supabase permissions.</p>
-        </div>
-      </aside>
-
-      <div id="dashboardContent" class="db-content">
-        <div class="db-content-heading">
-          <div>
-            <span class="db-eyebrow">OVERVIEW</span>
-            <h2>Your workspace</h2>
-            <p id="dbDashboardMessage" aria-live="polite">Checking your secure account session…</p>
-          </div>
-          <span class="db-content-mark" aria-hidden="true">✧</span>
-        </div>
-
-        <!-- app.js renders the signed-in user's role, stats and role-specific shortcuts here. -->
-        <section id="rolePanel" class="rk-role-dashboard db-role-panel" hidden aria-live="polite"></section>
-
-        <!-- Preserve the existing application IDs so writing, moderation and admin actions
-             continue to use the existing Supabase logic without modifying other pages. -->
-        <section id="writerArea" class="db-feature-group" hidden>
-          <div class="db-group-heading" id="write-section">
-            <div><span class="db-eyebrow">CREATE & PUBLISH</span><h2>Writing Studio</h2><p>Write an article, save drafts and continue your submissions.</p></div>
-            <span class="db-group-icon" aria-hidden="true">✍</span>
-          </div>
-          <div class="db-feature-grid">
-            <article class="db-feature-card db-writing-card">
-              <div class="db-card-heading"><div><span class="db-card-kicker">EDITOR</span><h3>Write Article</h3></div><span class="db-card-icon">＋</span></div>
-              <div id="writePrompt"></div>
-              <div id="writeForm"></div>
-            </article>
-            <article class="db-feature-card db-posts-card" id="my-posts-section">
-              <div class="db-card-heading"><div><span class="db-card-kicker">YOUR CONTENT</span><h3>My Articles &amp; Drafts</h3></div><span class="db-card-icon">▤</span></div>
-              <div id="myPosts"><p class="db-empty-state">Your articles will appear here after your account is loaded.</p></div>
-            </article>
-          </div>
-        </section>
-
-        <section id="reviewArea" class="db-feature-group" hidden>
-          <div class="db-group-heading" id="review-section">
-            <div><span class="db-eyebrow">EDITORIAL WORKFLOW</span><h2>Article Moderation</h2><p>Review submitted articles and take actions permitted for your role.</p></div>
-            <span class="db-group-icon" aria-hidden="true">✓</span>
-          </div>
-          <article class="db-feature-card db-wide-card">
-            <div class="db-card-heading"><div><span class="db-card-kicker">REVIEW QUEUE</span><h3>Submissions awaiting review</h3></div><button id="dbRefreshReview" class="db-small-btn" type="button">Refresh queue ↻</button></div>
-            <div id="reviewQueue"><p class="db-empty-state">Loading the moderation queue…</p></div>
-          </article>
-        </section>
-
-        <section id="adminArea" class="db-feature-group" hidden>
-          <div class="db-group-heading" id="category-section">
-            <div><span class="db-eyebrow">SITE ORGANIZATION</span><h2>Category Management</h2><p>Keep article topics organized for readers and writers.</p></div>
-            <span class="db-group-icon" aria-hidden="true">▦</span>
-          </div>
-          <article class="db-feature-card db-wide-card">
-            <div class="db-card-heading"><div><span class="db-card-kicker">CONTENT STRUCTURE</span><h3>Manage categories</h3></div></div>
-            <form id="categoryForm" class="db-category-form">
-              <label for="categoryName">New category name</label>
-              <div class="db-category-entry"><input type="text" id="categoryName" placeholder="e.g. Technology, Education" required maxlength="80"><button type="submit" class="db-primary-btn">Add category</button></div>
-            </form>
-            <div id="adminCategories"><p class="db-empty-state">Categories will appear here.</p></div>
-          </article>
-        </section>
-
-        <section id="superAdminArea" class="db-feature-group" hidden>
-          <div class="db-group-heading" id="user-management-section">
-            <div><span class="db-eyebrow">SUPER ADMIN WORKSPACE</span><h2>User Management</h2><p>Review user profiles and manage assigned roles.</p></div>
-            <span class="db-group-icon">♙</span>
-          </div>
-          <article class="db-feature-card db-wide-card">
-            <div class="db-card-heading"><div><span class="db-card-kicker">MEMBERS &amp; PERMISSIONS</span><h3>Website users</h3></div><span class="db-private-tag">SUPER ADMIN ONLY</span></div>
-            <div id="allUsers"><p class="db-empty-state">User list will appear here when authorized.</p></div>
-          </article>
-        </section>
-
-        <div class="db-bottom-note">
-          <span aria-hidden="true">◆</span>
-          <p>Security note: dashboard controls are only the interface. Supabase Row Level Security and database permissions remain the final access control.</p>
-        </div>
-      </div>
-    </div>
-  </main>
-
-  <!-- Existing modal IDs are retained for article preview/edit and legacy auth interactions. -->
-  <div id="modal" class="modal" hidden aria-hidden="true">
-    <div class="modalcard">
-      <button id="closeModal" class="close" type="button" aria-label="Close">×</button>
-      <div id="modalContent"></div>
-    </div>
+    <div class="db-security-note"><span aria-hidden="true">◆</span><p>This dashboard only displays controls for your role. Supabase Row Level Security and database permissions remain the final access control.</p></div>
   </div>
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
-  <script src="common-header.js"></script>
-  <script src="app.js"></script>
-  <script src="dashboard.js"></script>
-</body>
-</html>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="common-header.js"></script><script src="dashboard.js"></script>
+</body></html>
