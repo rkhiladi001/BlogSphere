@@ -12,6 +12,8 @@
   "live_supabase_tested": false,
   "live_netlify_tested": false,
   "auth_entrypoint": "login.html",
-  "auth_flow_status": "Source rechecked; login/signup entry points routed to dedicated page.",
-  "live_login_tested": false
+  "auth_flow_status": "Dashboard now waits for the shared persisted Supabase session; header no longer false-redirects Dashboard during session restore.",
+  "live_login_tested": false,
+  "dashboard_auto_login_fix": "2026-12-10: shared session listener registered before getSession; dashboard session restore retry; no early header redirect.",
+  "live_dashboard_login_tested": false
 }

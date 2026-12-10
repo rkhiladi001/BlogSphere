@@ -17,7 +17,9 @@
     userPosts: [],
     allUsers: [],
     moderationPosts: [],
-    initialized: false
+    initialized: false,
+    authSubscription: null,
+    lastAuthUserId: null
   };
 
   // SECURITY: Escape HTML output
@@ -77,6 +79,32 @@
   function setStatus(text) {
     const element = $('feedStatus');
     if (element) element.textContent = text || '';
+    const dashboardStatus = $('dashboardAuthStatus');
+    if (dashboardStatus) {
+      dashboardStatus.textContent = text || (isLoggedIn()
+        ? `Signed in as ${getUserName()}. Your Dashboard is ready.`
+        : 'Please sign in to access your personal Dashboard.');
+      dashboardStatus.hidden = !text && isLoggedIn();
+    }
+  }
+
+  function waitFor(milliseconds) {
+    return new Promise(resolve => setTimeout(resolve, milliseconds));
+  }
+
+  // Supabase restores the persisted session asynchronously on a fresh page.
+  // The Dashboard waits briefly for that restoration instead of showing a
+  // second-login prompt while the browser is still loading the saved session.
+  async function getInitialSession() {
+    if (!state.db) return null;
+    const maxAttempts = page === 'dashboard.html' ? 8 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+      const { data, error } = await state.db.auth.getSession();
+      if (error) throw error;
+      if (data?.session?.user) return data.session;
+      if (attempt < maxAttempts - 1) await waitFor(250);
+    }
+    return null;
   }
 
   // MODAL - retain the page's original modal shell and create a safe fallback if needed.
@@ -187,7 +215,8 @@
       state.db = typeof window.getRKSupabaseClient === 'function'
         ? window.getRKSupabaseClient()
         : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(
-            cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY
+            cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY,
+            { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }
           ));
       if (!state.db) throw new Error('Shared Supabase client could not be initialized.');
 
@@ -1805,7 +1834,8 @@
 
   // AUTH STATE
   async function handleAuthState(session) {
-    state.session = session;
+    state.session = session || null;
+    state.lastAuthUserId = session?.user?.id || null;
 
     if (session?.user) {
       await loadProfile();
@@ -1817,6 +1847,12 @@
 
     renderAuth();
     setupPageAccess();
+    if ($('dashboardAuthStatus')) {
+      $('dashboardAuthStatus').hidden = !session?.user;
+      $('dashboardAuthStatus').textContent = session?.user
+        ? `Welcome back, ${getUserName()}. Your Dashboard is connected to your website login.`
+        : 'You are not signed in. Please sign in with your website account to continue.';
+    }
 
     // Keep the shared two-row header in sync with the current user's role/profile.
     if (window.RK_HEADER?.refresh) {
@@ -1852,40 +1888,46 @@
 
     setupEvents();
 
-    // Show login/signup buttons immediately
+    // Show login/signup buttons immediately while the saved session is restored.
     renderAuth();
+    if ($('dashboardAuthStatus')) {
+      $('dashboardAuthStatus').hidden = false;
+      $('dashboardAuthStatus').textContent = 'Checking your existing website login…';
+    }
 
     const connected = await initializeSupabase();
 
     if (!connected || !state.db) {
       // Keep Sign In / Sign Up visible even when the database connection fails.
       renderAuth();
-      setStatus('Supabase connection is not configured. Check config.js.');
+      setStatus('Could not connect to your saved login session. Please refresh and try again.');
       console.error('Please verify SUPABASE_URL and SUPABASE_ANON_KEY.');
       return;
     }
 
     try {
-      const { data, error } = await state.db.auth.getSession();
-
-      if (error) throw error;
-
-      await handleAuthState(data.session);
-
-      // Support Sign In / Sign Up buttons clicked from pages without app.js.
-      const requestedAuth = new URLSearchParams(location.search).get('auth');
-      if (!data.session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
-        openAuthModal(requestedAuth);
-        history.replaceState({}, '', location.pathname);
+      // Subscribe before reading storage so no SIGNED_IN / INITIAL_SESSION event
+      // can be missed during page startup.
+      if (!state.authSubscription) {
+        const { data: listenerData } = state.db.auth.onAuthStateChange((_event, session) => {
+          setTimeout(() => {
+            handleAuthState(session).catch(error => {
+              console.error('Authentication state error:', error);
+            });
+          }, 0);
+        });
+        state.authSubscription = listenerData?.subscription || null;
       }
 
-      state.db.auth.onAuthStateChange((_event, session) => {
-        setTimeout(() => {
-          handleAuthState(session).catch(error => {
-            console.error('Authentication state error:', error);
-          });
-        }, 0);
-      });
+      const session = await getInitialSession();
+      await handleAuthState(session);
+
+      // Support legacy login links and ensure return to the current protected page.
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (!session && (requestedAuth === 'login' || requestedAuth === 'signup')) {
+        navigateToAuth(requestedAuth);
+        return;
+      }
 
       await Promise.all([
         loadSettings(),
@@ -1908,7 +1950,7 @@
     } catch (error) {
       console.error('Application initialization error:', error);
 
-      setStatus('Unable to initialize application: ' + error.message);
+      setStatus('Dashboard could not finish loading: ' + error.message);
     }
   }
 

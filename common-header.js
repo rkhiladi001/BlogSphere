@@ -36,8 +36,9 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    // A Reader account is signed in too and must not be redirected to Home.
-    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    // Dashboard performs its own persisted-session bootstrap in app.js.
+    // Do not redirect it from this early header probe: Supabase may still be
+    // restoring the saved session when the shared header first initializes.
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
@@ -109,10 +110,23 @@
     const db = getClient();
     if (!db) return { role: "guest", session: null, profile: null };
 
-    const { data, error } = await db.auth.getSession();
-    if (error || !data?.session?.user) return { role: "guest", session: null, profile: null };
+    let session = null;
+    // On Dashboard, allow the Supabase client time to restore the saved website
+    // session from browser storage before deciding that the visitor is a guest.
+    const attempts = currentPage() === "dashboard.html" ? 8 : 1;
+    for (let attempt = 0; attempt < attempts; attempt += 1) {
+      const { data, error } = await db.auth.getSession();
+      if (!error && data?.session?.user) {
+        session = data.session;
+        break;
+      }
+      if (error) console.warn("RK BlogSphere session read:", error);
+      if (attempt < attempts - 1) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    }
+    if (!session?.user) return { role: "guest", session: null, profile: null };
 
-    const session = data.session;
     let profile = null;
     try {
       const result = await db
@@ -705,8 +719,12 @@
       });
     }
 
-    const allowedRoles = PAGE_ACCESS[currentPage()];
-    if (allowedRoles && !allowedRoles.includes(context.role)) {
+    const pageName = currentPage();
+    const allowedRoles = PAGE_ACCESS[pageName];
+    // Dashboard is intentionally exempt from the header's early role redirect.
+    // app.js waits for the shared Supabase session, then renders a role-specific
+    // dashboard or a sign-in prompt. This prevents false guest redirects.
+    if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
       location.replace("index.html");
       return;
     }
