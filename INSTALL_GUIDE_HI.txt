@@ -1,38 +1,31 @@
-RK BLOGSPHERE — SUPER ADMIN USER MANAGEMENT UPDATE
-===================================================
+RK BlogSphere — Dashboard Standalone Repair
+===========================================
 
-IS UPDATE MEIN
-- Super Admin ke User Management section mein member directory.
-- Name, email, username, phone, profile photo aur joined date display.
-- Search + role filter (Reader, Contributor, Author, Editor, Admin, Super Admin; legacy User records bhi supported).
-- Member profile details panel.
-- Role update existing protected p5_update_user_role RPC ke through.
-- Member counts by role.
-- User list CSV export.
-- Existing Article Management, header, footer, settings, private vault aur baaki pages ko touch nahi kiya.
+Is update mein sirf Dashboard ki 3 files badli gayi hain:
+1. dashboard.html
+2. dashboard.css
+3. dashboard.js
 
-FILES
-- phase5-admin.html
-- phase5-admin.js
-- phase5-admin.css
+Kya sudhara gaya:
+- Screenshot mein dikh raha “main website app.js did not initialize” blocker hata diya. Dashboard ab app.js par depend nahi karta.
+- Supabase session aur profile role config.js ke shared Supabase client se read hote hain.
+- Reader, Contributor, Author, Editor, Admin aur Super Admin ke role-based tools render hote hain.
+- Published articles, personal articles, pending moderation, categories aur counts load hote hain.
+- Editor/Admin/Super Admin ke liye category add/delete UI hai.
+- Editor/Admin/Super Admin ke liye pending article Publish/Reject actions hain. Supabase RLS final permission check karti hai.
+- Super Admin ko User Management, Private Vault, Website Settings aur Analytics shortcuts milte hain.
+- Guest Sign In/Sign Up ke baad Dashboard return path set hota hai.
+- Common header, logo, mode button, notifications, ticker, footer aur site settings common-header.js se hi aate hain.
 
-INSTALLATION (IMPORTANT)
-1. Existing website project ka backup rakhein.
+Install:
+1. GitHub project ka backup lein.
 2. ZIP extract karein.
-3. In 3 files ko apne existing Netlify project root mein same naam se replace karein.
-4. Baaki website files delete/replace na karein. Header/Footer files ko na chhedein.
-5. Netlify par poora existing website project deploy karein.
-6. Super Admin account se sign in karke phase5-admin.html open karein; User Management section mein Refresh Users dabayein.
+3. Sirf dashboard.html, dashboard.css, dashboard.js ko project root mein same names ke saath replace karein.
+4. Commit/push aur Netlify deploy karein.
+5. Mobile browser mein Dashboard hard refresh karein. Zarurat par Incognito mein test karein.
 
-SUPABASE / SECURITY
-- Is package mein koi SQL migration nahi hai; existing Supabase tables/database ko change nahi kiya gaya.
-- User directory existing protected RPC p5_get_users ko call karti hai.
-- Role updates existing protected RPC p5_update_user_role ko call karte hain.
-- Dono RPCs ko database par Super Admin-only access enforce karna chahiye. Frontend page guard akela security nahi hai.
-- Agar RPC missing/permission denied error aaye, Supabase SQL Editor mein existing functions aur grants verify karne honge. Error ka exact text share karein; bina current policies/schema inspect kiye broad permissions na lagayein.
-- Account suspend/activate, Auth email verification, password reset aur Auth user deletion is UI mein jaan-boojhkar enable nahi kiye gaye: in actions ke liye secure server-side Supabase Auth Admin Edge Function aur audit logging chahiye. Browser mein service_role key kabhi na daalein.
-
-TESTING
-- JavaScript syntax check pass.
-- HTML duplicate-ID check pass.
-- Live Netlify deployment, actual Supabase RPC execution aur multiple-role account testing nahi ki gayi.
+Important:
+- app.js, common-header.js, config.js, Supabase tables, RLS, Home page aur doosre pages nahi badle gaye.
+- Dashboard direct Supabase queries karta hai; Supabase RLS ko bypass nahi karta.
+- Published status exact 'published' aur review status exact 'pending' maana gaya hai, jaise existing app logic mein use hota hai.
+- Live Netlify/Supabase login test yahan perform nahi hua. Permission/schema issue hone par dashboard exact error dikhayega.
