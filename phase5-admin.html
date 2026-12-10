@@ -7,8 +7,8 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261210-ads-manager-v1">
-<link rel="stylesheet" href="common-header.css?v=20261210-ads-system-v1">
+<link rel="stylesheet" href="phase5-admin.css?v=20261210-ads-media-upload-v2">
+<link rel="stylesheet" href="common-header.css?v=20261210-ads-media-video-v2">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
 
@@ -448,23 +448,33 @@ Save Contact Email
   <div class="p5-link-save-row"><small>Saved messages run continuously below the shared header on public pages. Refresh a page to see the latest updates.</small><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
 </section>
 <section class="p5-link-manager p5-setting" aria-labelledby="p5AdsTitle">
-  <div class="p5-vault-heading"><div><span class="p5-eyebrow">MONETIZATION</span><h3 id="p5AdsTitle">Advertisement Manager</h3><p>Create image banner ads or Google AdSense units. Choose where each ad appears and enable or pause it at any time.</p></div><span class="p5-section-icon">▣</span></div>
+  <div class="p5-vault-heading"><div><span class="p5-eyebrow">MONETIZATION</span><h3 id="p5AdsTitle">Advertisement Manager</h3><p>Upload image or video advertisements, or configure Google AdSense. Choose where each ad appears and enable or pause it at any time.</p></div><span class="p5-section-icon">▣</span></div>
   <div class="p5-ads-editor-grid">
     <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner promotion"></label>
-    <label>Ad Type<select id="p5AdType"><option value="image">Image / Banner Ad</option><option value="adsense">Google AdSense</option></select></label>
+    <label>Ad Type<select id="p5AdType"><option value="image">Image / Banner Ad</option><option value="video">Video Advertisement</option><option value="adsense">Google AdSense</option></select></label>
     <label>Placement<select id="p5AdPlacement"><option value="header">Below running message / header</option><option value="home">Homepage after hero</option><option value="article">Articles page</option><option value="footer">Above website footer</option></select></label>
     <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish this ad</label>
   </div>
   <div id="p5ImageAdFields" class="p5-ads-detail-grid">
-    <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="https://example.com/banner.jpg"></label>
-    <label>Click-through URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
+    <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="Paste image URL or upload an image"></label>
+    <label>Upload image file<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+    <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF or AVIF · Max 10 MB</small></div>
     <label>Image description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
+  </div>
+  <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
+    <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="Paste video URL or upload a video"></label>
+    <label>Upload video file<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+    <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM or MOV · Max 50 MB</small></div>
+    <label>Video description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video advertisement"></label>
+  </div>
+  <div id="p5AdTargetFields" class="p5-ads-detail-grid">
+    <label>Click-through URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
   </div>
   <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
     <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456" inputmode="text"></label>
     <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
   </div>
-  <p class="p5-ads-safety-note">For safety, custom HTML or JavaScript ad code is not accepted. Use an HTTPS image banner or a valid Google AdSense publisher/slot. AdSense units only show after the publisher account and ad slot are approved and configured by Google.</p>
+  <p class="p5-ads-safety-note">Upload images or videos directly to the dedicated rk-ad-media storage bucket, or paste an HTTPS media URL. Custom HTML/JavaScript ad code is not accepted. AdSense units require an approved Google publisher account and valid ad slot. Uploaded videos use playback controls and do not autoplay with sound.</p>
   <button class="btn" id="p5AddAd" type="button">＋ Add Advertisement</button>
   <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
   <div class="p5-link-save-row"><small>Up to 20 ad entries. Changes are published after saving.</small><button class="btn" id="p5SaveAds" type="button">Save Advertisements</button></div>
@@ -556,7 +566,7 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261210-profile-fallback1"></script>
+<script src="phase5-admin.js?v=20261210-ads-media-upload-v2"></script>
 
 <script src="common-header.js?v=20261210-running-message-v2"></script>
 </body>

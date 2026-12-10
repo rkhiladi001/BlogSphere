@@ -1,35 +1,37 @@
 # RK BlogSphere Advertisement Manager — Hindi Setup
 
-इस update में Super Admin के Website Settings के अंदर Advertisement Manager जोड़ा गया है।
+## Added features
+- Image/banner ads: upload PNG, JPG, WEBP, GIF or AVIF (max 10 MB), or paste an HTTPS image URL.
+- Video ads: upload MP4, WEBM or MOV (max 50 MB), or paste an HTTPS video URL.
+- Uploaded media is stored in a dedicated Supabase Storage bucket named `rk-ad-media`.
+- Optional click-through link and text description.
+- Google AdSense publisher ID + ad slot integration remains available.
+- Placements remain: below header, homepage after hero, articles page and above footer.
+- Each ad can be enabled, paused or removed.
+- Public pages retrieve only safe advertisement fields through `get_public_site_ads()`; the full `site_settings` table is not made public.
+- Video advertisements display with native playback controls and do not autoplay.
+- Arbitrary HTML/JavaScript snippets are not accepted.
 
-## Features
-- HTTPS image/banner advertisements
-- Optional click-through link
-- Google AdSense publisher ID + ad slot ID integration
-- Placements: Header के नीचे, Homepage hero के बाद, Articles page, Footer के ऊपर
-- प्रत्येक ad को Enable / Pause / Remove किया जा सकता है
-- Mobile responsive ad layouts
-- Frontend केवल `get_public_site_ads()` RPC से सीमित public ad fields पढ़ता है। `site_settings` की पूरी table public नहीं की जाती।
-- Arbitrary HTML/JavaScript ad snippets स्वीकार नहीं किए जाते।
+## Deployment
+1. Run `RK_BlogSphere_Ads_Media_Upload_Setup.sql` (or the updated `RK_BlogSphere_Public_Ads_Setup.sql`) once in Supabase SQL Editor. This creates the dedicated `rk-ad-media` bucket, public read policy, Super Admin-only upload/delete policies, and updates `get_public_site_ads()` to return image, video and AdSense records.
+2. Extract the complete website ZIP and deploy all files to Netlify.
+3. Open Super Admin → Website Settings → Advertisement Manager.
+4. Select Image / Banner Ad or Video Advertisement.
+5. Choose a file and click Upload Image / Upload Video. The resulting HTTPS URL is filled into the corresponding URL field.
+6. Enter title, placement, optional click-through URL; click Add Advertisement, then Save Advertisements.
+7. Hard-refresh a public page to see the ad.
 
-## Deploy
-1. `RK_BlogSphere_Public_Ads_Setup.sql` को Supabase SQL Editor में एक बार Run करें। यह सिर्फ `get_public_site_ads()` RPC बनाता है; कोई table/policy बदलता नहीं है।
-2. Complete ZIP की सभी files Netlify पर deploy करें।
-3. Super Admin → Website Settings → Advertisement Manager खोलें।
-4. Image Ad के लिए HTTPS image URL दें। जरूरत हो तो click-through URL भी दें।
-5. AdSense के लिए अपने Google AdSense account से Publisher ID (`ca-pub-...`) और Ad Slot ID डालें। AdSense account/slot approval Google से होना चाहिए।
-6. Add Advertisement → Save Advertisements दबाएँ।
-7. Public page को hard refresh करें।
+## Media limits
+- Images: PNG, JPG, WEBP, GIF, AVIF; maximum 10 MB.
+- Videos: MP4, WEBM, MOV; maximum 50 MB.
+- The Supabase bucket also enforces the maximum file size and MIME type list.
 
-## Placements
-- Below running message / header: सभी supported public pages पर header के नीचे।
-- Homepage after hero: केवल Home page पर।
-- Articles page: Articles / Reader page पर।
-- Above website footer: supported public pages पर footer से पहले।
+## Security
+- The upload UI verifies the signed-in user is Super Admin.
+- Storage policies independently require `public.current_user_role() = 'super_admin'` for upload and delete.
+- Public read is limited to the dedicated advertisement bucket so visitors can load published media.
+- Public ad RPC returns only approved fields for enabled ads; it does not expose all site settings.
+- Do not put a service-role/secret key in frontend files.
 
-## Security & limits
-- Ad records `site_settings` के `site_ads` key में उसी existing Super Admin write policy के तहत save होते हैं।
-- Public RPC केवल enabled, validated image/AdSense fields और allowlisted placement लौटाता है।
-- Public image URLs HTTPS होने चाहिए।
-- `SUPABASE_SERVICE_ROLE_KEY` या कोई secret key frontend में न डालें।
-- Ad display, impression payment या AdSense approval की गारंटी नहीं है; यह Google/account settings पर निर्भर है।
+## Existing functionality preserved
+The existing ad setting (`site_ads`), image URL ads, AdSense fields, placements, save/pause/remove behavior, public RPC name, and the rest of the website source remain in place. This update only adds image/video upload and public video rendering support.

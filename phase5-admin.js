@@ -249,6 +249,8 @@ function setupEvents() {
   bind("p5AddTickerItem", "click", addTickerItem);
   bind("p5SaveTickerItems", "click", saveTickerItems);
   bind("p5AdType", "change", toggleAdTypeFields);
+  bind("p5UploadAdImage", "click", () => uploadAdMedia("image"));
+  bind("p5UploadAdVideo", "click", () => uploadAdMedia("video"));
   bind("p5AddAd", "click", addSiteAd);
   bind("p5SaveAds", "click", saveSiteAds);
   bind("p5AdsList", "click", handleSiteAdListAction);
@@ -1214,10 +1216,11 @@ function normalizeSiteAds(value) {
     .map(item => ({
       id: String(item.id || `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80),
       title: item.title.trim().slice(0, 100),
-      type: item.type === "adsense" ? "adsense" : "image",
+      type: ["image", "video", "adsense"].includes(item.type) ? item.type : "image",
       placement: ["header", "home", "article", "footer"].includes(item.placement) ? item.placement : "header",
       enabled: item.enabled !== false,
       image_url: String(item.image_url || "").slice(0, 2000),
+      media_url: String(item.media_url || "").slice(0, 2000),
       target_url: String(item.target_url || "").slice(0, 2000),
       alt: String(item.alt || "").slice(0, 140),
       adsense_client: String(item.adsense_client || "").slice(0, 50),
@@ -1226,24 +1229,30 @@ function normalizeSiteAds(value) {
 }
 
 function toggleAdTypeFields() {
-  const isAdsense = $("p5AdType")?.value === "adsense";
-  if ($("p5ImageAdFields")) $("p5ImageAdFields").hidden = isAdsense;
+  const type = $("p5AdType")?.value || "image";
+  const isImage = type === "image";
+  const isVideo = type === "video";
+  const isAdsense = type === "adsense";
+  if ($("p5ImageAdFields")) $("p5ImageAdFields").hidden = !isImage;
+  if ($("p5VideoAdFields")) $("p5VideoAdFields").hidden = !isVideo;
   if ($("p5AdSenseFields")) $("p5AdSenseFields").hidden = !isAdsense;
+  if ($("p5AdTargetFields")) $("p5AdTargetFields").hidden = isAdsense;
 }
 
 function renderSiteAdsEditor() {
   const host = $("p5AdsList");
   if (!host) return;
   if (!siteAds.length) {
-    host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add a banner or AdSense unit above.</p>';
+    host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add an image, video or AdSense unit above.</p>';
     return;
   }
   const placementNames = { header: "Below header", home: "Homepage", article: "Articles page", footer: "Above footer" };
+  const typeNames = { image: "Image banner", video: "Video advertisement", adsense: "Google AdSense" };
   host.innerHTML = siteAds.map((ad, index) => `
     <article class="p5-ad-row">
       <div class="p5-ad-row-main">
         <strong>${escapeHTML(ad.title)}</strong>
-        <span>${ad.type === "adsense" ? "Google AdSense" : "Image banner"} · ${escapeHTML(placementNames[ad.placement] || ad.placement)}</span>
+        <span>${escapeHTML(typeNames[ad.type] || "Image banner")} · ${escapeHTML(placementNames[ad.placement] || ad.placement)}</span>
       </div>
       <span class="p5-ad-status ${ad.enabled ? "is-enabled" : "is-disabled"}">${ad.enabled ? "Enabled" : "Paused"}</span>
       <div class="p5-ad-row-actions">
@@ -1262,6 +1271,62 @@ function validateAdUrl(value, required = false) {
     return url.href;
   } catch {
     throw new Error("Enter a valid HTTPS URL.");
+  }
+}
+
+async function uploadAdMedia(kind) {
+  const isImage = kind === "image";
+  const fileInput = $(isImage ? "p5AdImageFile" : "p5AdVideoFile");
+  const urlInput = $(isImage ? "p5AdImageUrl" : "p5AdVideoUrl");
+  const file = fileInput?.files?.[0];
+  if (!file) { message(`Choose an ${isImage ? "image" : "video"} file first.`); return; }
+
+  const allowed = isImage
+    ? { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
+    : { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+  const maxBytes = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+  if (!allowed[file.type]) {
+    message(`Unsupported ${isImage ? "image" : "video"} format. Please choose ${isImage ? "PNG, JPG, WEBP, GIF or AVIF" : "MP4, WEBM or MOV"}.`);
+    return;
+  }
+  if (file.size <= 0 || file.size > maxBytes) {
+    message(`${isImage ? "Image" : "Video"} file must be smaller than ${isImage ? "10 MB" : "50 MB"}.`);
+    return;
+  }
+
+  try {
+    message(`Uploading ${isImage ? "image" : "video"}...`);
+    const { data: userData, error: userError } = await db.auth.getUser();
+    if (userError) throw userError;
+    const user = userData?.user;
+    if (!user) throw new Error("Please sign in again.");
+
+    let role = "";
+    const roleResult = await db.rpc("current_user_role");
+    if (!roleResult.error) role = String(roleResult.data || "").toLowerCase();
+    if (!role) {
+      const profileResult = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      if (profileResult.error) throw profileResult.error;
+      role = String(profileResult.data?.role || "").toLowerCase();
+    }
+    if (role !== "super_admin") throw new Error("Only Super Admin can upload advertisement media.");
+
+    const extension = allowed[file.type];
+    const path = `ads/${user.id}/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await db.storage.from("rk-ad-media").upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type
+    });
+    if (uploadError) throw uploadError;
+
+    const publicUrl = db.storage.from("rk-ad-media").getPublicUrl(path).data?.publicUrl;
+    if (!publicUrl) throw new Error("Upload completed but public media URL could not be created.");
+    urlInput.value = publicUrl;
+    fileInput.value = "";
+    message(`${isImage ? "Image" : "Video"} uploaded. Its URL has been added to the advertisement form. Now press Add Advertisement and then Save Advertisements.`);
+  } catch (error) {
+    message(`${isImage ? "Image" : "Video"} upload failed: ${error.message}. Check the rk-ad-media bucket and Super Admin storage policies.`);
   }
 }
 
@@ -1284,17 +1349,27 @@ function addSiteAd() {
       ad.image_url = validateAdUrl($("p5AdImageUrl").value, true);
       ad.target_url = validateAdUrl($("p5AdTargetUrl").value, false);
       ad.alt = $("p5AdAlt").value.trim().slice(0, 140) || title;
-    } else {
+    } else if (type === "video") {
+      ad.media_url = validateAdUrl($("p5AdVideoUrl").value, true);
+      ad.target_url = validateAdUrl($("p5AdTargetUrl").value, false);
+      ad.alt = $("p5AdVideoAlt").value.trim().slice(0, 140) || title;
+    } else if (type === "adsense") {
       ad.adsense_client = $("p5AdsenseClient").value.trim();
       ad.adsense_slot = $("p5AdsenseSlot").value.trim();
       if (!/^ca-pub-\d{10,30}$/.test(ad.adsense_client)) throw new Error("Enter a valid AdSense Publisher ID, for example ca-pub-1234567890123456.");
       if (!/^\d{5,20}$/.test(ad.adsense_slot)) throw new Error("Enter a valid numeric AdSense Ad Slot ID.");
+    } else {
+      throw new Error("Choose a supported advertisement type.");
     }
     siteAds.push(ad);
     $("p5AdTitle").value = "";
+    $("p5AdImageFile").value = "";
+    $("p5AdVideoFile").value = "";
     $("p5AdImageUrl").value = "";
+    $("p5AdVideoUrl").value = "";
     $("p5AdTargetUrl").value = "";
     $("p5AdAlt").value = "";
+    $("p5AdVideoAlt").value = "";
     $("p5AdsenseClient").value = "";
     $("p5AdsenseSlot").value = "";
     renderSiteAdsEditor();

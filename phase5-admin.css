@@ -112,6 +112,8 @@ html[data-rk-mode="dark"] .p5-article-form input:not([type=checkbox]),html[data-
 .p5-ads-editor-grid label,.p5-ads-detail-grid label{margin:0}
 .p5-ads-enabled-label{display:flex!important;align-items:center!important;flex-direction:row!important;gap:9px!important;min-height:42px}
 .p5-ads-enabled-label input{width:18px!important;height:18px!important}
+.p5-ads-upload-action{display:flex;align-items:center;gap:10px;flex-wrap:wrap;align-self:end;padding-bottom:2px}
+.p5-ads-upload-action small{color:#74839d;font-size:11px;line-height:1.4}
 .p5-ads-safety-note{padding:11px 13px;border-radius:11px;background:#fff8e8;color:#76551c;font-size:12px;line-height:1.55}
 .p5-ads-list{margin-top:13px}
 .p5-ad-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e6ecf5}

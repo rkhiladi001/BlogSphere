@@ -21,10 +21,12 @@
       "name": "Super Admin Advertisement Manager",
       "date": "2026-12-10",
       "capabilities": [
-        "HTTPS image banner ads",
+        "HTTPS image banner ads and direct image uploads (PNG, JPG, WEBP, GIF, AVIF; max 10 MB)",
+        "Direct video uploads (MP4, WEBM, MOV; max 50 MB) and native video playback controls",
         "Google AdSense units",
         "placements: header, homepage, articles, footer",
         "enable/pause/remove ads",
+        "dedicated rk-ad-media Supabase Storage bucket with public-read and Super Admin-only write policies",
         "public read via get_public_site_ads RPC"
       ],
       "live_supabase_tested": false,
@@ -35,6 +37,7 @@
     "admin_location": "Super Admin > Website Settings > Advertisement Manager",
     "public_rpc": "get_public_site_ads",
     "setting_key": "site_ads",
+    "media_bucket": "rk-ad-media",
     "live_tested": false
   }
 }

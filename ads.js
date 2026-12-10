@@ -109,6 +109,41 @@
     host.appendChild(card);
   }
 
+  function renderVideoAd(ad, host) {
+    const mediaUrl = validHttpUrl(ad.media_url, true);
+    const targetUrl = validHttpUrl(ad.target_url);
+    if (!mediaUrl) return;
+
+    const card = document.createElement('article');
+    card.className = 'rk-ad-card rk-ad-video-card';
+    const label = document.createElement('span');
+    label.className = 'rk-ad-label';
+    label.textContent = 'Advertisement';
+    card.appendChild(label);
+
+    const video = document.createElement('video');
+    video.src = mediaUrl;
+    video.controls = true;
+    video.playsInline = true;
+    video.preload = 'metadata';
+    video.setAttribute('aria-label', String(ad.alt || ad.title || 'Sponsored video advertisement').slice(0, 140));
+    video.addEventListener('error', () => {
+      console.warn('RK BlogSphere sponsored video could not be loaded:', mediaUrl);
+    }, { once: true });
+    card.appendChild(video);
+
+    if (targetUrl) {
+      const link = document.createElement('a');
+      link.className = 'rk-ad-cta';
+      link.href = targetUrl;
+      link.target = '_blank';
+      link.rel = 'sponsored noopener noreferrer';
+      link.textContent = 'Visit Sponsor';
+      card.appendChild(link);
+    }
+    host.appendChild(card);
+  }
+
   function renderAdSense(ad, host) {
     const clientId = String(ad.adsense_client || '').trim();
     const slotId = String(ad.adsense_slot || '').trim();
@@ -154,6 +189,7 @@
       const host = createPlacement(ad.placement);
       if (!host) continue;
       if (ad.type === 'image') renderImageAd(ad, host);
+      else if (ad.type === 'video') renderVideoAd(ad, host);
       else if (ad.type === 'adsense') renderAdSense(ad, host);
     }
     document.querySelectorAll('.rk-ad-placement').forEach(host => {

@@ -697,6 +697,8 @@ a.rk-running-message-item:hover, a.rk-running-message-item:focus-visible {
 .rk-ad-label{display:block;margin:0 0 7px;color:#7a8498;font-size:10px;font-weight:800;letter-spacing:.12em;text-align:right;text-transform:uppercase}
 .rk-ad-image-card a{display:block;text-align:center}
 .rk-ad-image-card img{display:block;width:100%;max-width:100%;max-height:220px;object-fit:contain;margin:0 auto;border-radius:8px}
+.rk-ad-video-card video{display:block;width:100%;max-height:420px;background:#080d18;border-radius:8px;object-fit:contain}
+.rk-ad-cta{display:inline-flex;align-items:center;justify-content:center;margin:9px auto 0;padding:8px 14px;border-radius:8px;background:#315bd5;color:#fff!important;text-decoration:none;font-size:12px;font-weight:800}
 .rk-ad-adsense-card{min-height:90px;text-align:center}
 .rk-ad-adsense-card ins{display:block;min-height:90px;width:100%}
 html[data-rk-mode="dark"] .rk-ad-card{background:#17243a;border-color:#354660}
