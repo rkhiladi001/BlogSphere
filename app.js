@@ -19,7 +19,8 @@
     moderationPosts: [],
     initialized: false,
     authSubscription: null,
-    lastAuthUserId: null
+    lastAuthUserId: null,
+    homeRequestId: 0
   };
 
   // SECURITY: Escape HTML output
@@ -796,12 +797,16 @@
         query = query.eq('category_id', category);
       }
 
+      query = query.limit(24);
+      const requestId = ++state.homeRequestId;
       const { data, error } = await query;
 
       if (error) throw error;
 
+      if (requestId !== state.homeRequestId) return;
       state.posts = data || [];
 
+      renderFeaturedPosts();
       renderPosts();
 
       setStatus(
@@ -824,7 +829,33 @@
     }
   }
 
-  // RENDER POSTS - gallery-style cards on the Home page.
+  // FEATURED STORIES - uses only published posts already loaded for the Home feed.
+  function renderFeaturedPosts() {
+    const host = $('featuredPosts');
+    if (!host) return;
+    const featured = state.posts.filter(post => post.featured === true).slice(0, 3);
+    const picks = featured.length ? featured : state.posts.slice(0, 3);
+    if (!picks.length) {
+      host.innerHTML = '<div class="rkb-featured-empty">Featured stories will appear here when articles are published.</div>';
+      return;
+    }
+    host.innerHTML = picks.map((post, index) => {
+      const cover = post.cover_image || post.image_url || '';
+      const media = cover
+        ? `<img src="${esc(cover)}" alt="${esc(post.title)}" loading="lazy" decoding="async">`
+        : '<div class="rkb-featured-placeholder"><span>RK</span><b>BlogSphere</b></div>';
+      return `<article class="rkb-featured-card ${index === 0 ? 'is-primary' : ''}">
+        <button class="rkb-featured-media" type="button" data-post-id="${esc(post.id)}" aria-label="Read ${esc(post.title)}">${media}</button>
+        <div class="rkb-featured-copy"><span class="rkb-featured-tag">${featured.length ? 'FEATURED' : 'LATEST PICK'} · ${esc(categoryName(post.category_id))}</span>
+        <button class="rkb-featured-title" type="button" data-post-id="${esc(post.id)}">${esc(post.title)}</button>
+        <p>${esc(post.excerpt || 'Discover this story on RK BlogSphere.')}</p>
+        <div class="rkb-featured-meta">${esc(post.author_name || 'RK BlogSphere')} <span>•</span> ${formatDate(post.created_at)}</div>
+        <button class="rkb-featured-read" type="button" data-post-id="${esc(post.id)}">Read story <span>→</span></button></div>
+      </article>`;
+    }).join('');
+  }
+
+  // RENDER POSTS - responsive editorial cards on the Home page.
   function renderPosts() {
     const host = $('posts');
     if (!host) return;
