@@ -218,11 +218,30 @@
       : `<button class="btn auth-btn" type="button" data-action="login">Sign In / Sign Up</button>`;
   }
 
-  // AUTH MODAL
+  // Route every login/signup entry point to the same dedicated auth page.
+  // The destination is saved locally so the user can return to the page they
+  // were viewing after Supabase confirms the sign-in.
+  function navigateToAuth(mode = 'login') {
+    const safeMode = mode === 'signup' ? 'signup' : 'login';
+    try {
+      const currentPage = location.pathname.split('/').pop() || 'index.html';
+      const returnPath = `${currentPage}${location.search}${location.hash}`;
+      if (currentPage && currentPage !== 'login.html' && currentPage !== 'reset-password.html') {
+        localStorage.setItem('rkb_auth_return_to', returnPath);
+      }
+    } catch (_) {}
+    location.href = `login.html?mode=${safeMode}`;
+  }
+
+  // AUTH MODAL (kept for older internal links and legacy query parameters)
   function openAuthModal(mode = 'login') {
-    // Always show the form, even while Supabase is loading or temporarily
-    // unavailable. A missing connection should not prevent users from opening it.
+    // The Dashboard button can be clicked before init() finishes; initialize here too.
     if (!state.db) initializeSupabase();
+
+    if (!state.db) {
+      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
+      return;
+    }
 
     const signup = mode === 'signup';
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
@@ -284,15 +303,6 @@
       }
 
       try {
-        // Retry client creation at submit time. Keep the login/signup screen
-        // accessible if the CDN or connection failed during initial page load.
-        if (!state.db && !initializeSupabase()) {
-          throw new Error('Login service is not connected. Please refresh the page and check the Supabase configuration.');
-        }
-        if (!state.db?.auth) {
-          throw new Error('Login service is unavailable. Please refresh the page and try again.');
-        }
-
         let result;
 
         if (signup) {
@@ -1661,7 +1671,7 @@
       if (!target) return;
 
       if (target.closest('#dashboardWelcome')) {
-        openAuthModal('login');
+        navigateToAuth('login');
         return;
       }
 
@@ -1671,12 +1681,12 @@
       }
 
       if (target.dataset.action === 'login') {
-        openAuthModal('login');
+        navigateToAuth('login');
         return;
       }
 
       if (target.dataset.action === 'signup') {
-        openAuthModal('signup');
+        navigateToAuth('signup');
         return;
       }
 
@@ -1848,16 +1858,10 @@
     const connected = await initializeSupabase();
 
     if (!connected || !state.db) {
-      // Keep the auth form reachable even if Supabase failed to initialize.
-      // Authentication itself will show a clear in-form error on submit.
+      // Keep Sign In / Sign Up visible even when the database connection fails.
       renderAuth();
       setStatus('Supabase connection is not configured. Check config.js.');
       console.error('Please verify SUPABASE_URL and SUPABASE_ANON_KEY.');
-      const requestedAuth = new URLSearchParams(location.search).get('auth');
-      if (requestedAuth === 'login' || requestedAuth === 'signup') {
-        openAuthModal(requestedAuth);
-        history.replaceState({}, '', location.pathname);
-      }
       return;
     }
 
@@ -1910,8 +1914,8 @@
 
   // GLOBAL FUNCTIONS FOR HTML BUTTONS
   window.BLOGSPHERE = {
-    openLogin: () => openAuthModal('login'),
-    openSignup: () => openAuthModal('signup'),
+    openLogin: () => navigateToAuth('login'),
+    openSignup: () => navigateToAuth('signup'),
     openProfile,
     logout,
     closeModal,

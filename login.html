@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#24145f">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Sign In | RK BlogSphere</title>
+  <link rel="icon" href="rk-blogsphere-header-logo.png">
+  <style>
+    :root{color-scheme:light;--navy:#17153d;--purple:#6339d6;--violet:#8a5cf6;--ink:#1b2440;--muted:#64708a;--line:#e4e8f2;--paper:#f6f7fc}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#e6e0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#dce9ff 0,transparent 34%),var(--paper);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:grid;place-items:center;padding:20px}
+    .auth-layout{width:min(100%,980px);min-height:620px;display:grid;grid-template-columns: .9fr 1.1fr;background:#fff;border:1px solid #e8eaf2;border-radius:28px;overflow:hidden;box-shadow:0 28px 85px #1c24521c}
+    .auth-visual{position:relative;overflow:hidden;padding:42px 38px;color:#fff;background:linear-gradient(145deg,#17153d,#39228b 57%,#7047db);display:flex;flex-direction:column;justify-content:space-between;min-height:620px}
+    .auth-visual:before,.auth-visual:after{content:"";position:absolute;border-radius:50%;border:1px solid #ffffff22;pointer-events:none}.auth-visual:before{width:370px;height:370px;right:-180px;top:110px}.auth-visual:after{width:270px;height:270px;right:-130px;top:160px}
+    .brand{display:flex;align-items:center;gap:12px;position:relative;z-index:1}.brand img{width:54px;height:54px;border-radius:14px;object-fit:cover;background:#fff}.brand strong{display:block;font-size:18px;letter-spacing:.2px}.brand small{display:block;margin-top:4px;color:#d9d1ff;font-size:10px;letter-spacing:2px;font-weight:800}
+    .visual-copy{position:relative;z-index:1;max-width:380px}.visual-kicker{font-size:11px;letter-spacing:2px;font-weight:900;color:#d9d1ff}.visual-copy h1{font-size:clamp(32px,4vw,48px);line-height:1.08;margin:16px 0}.visual-copy h1 em{font-style:normal;color:#d8c9ff}.visual-copy p{color:#e1dcf7;line-height:1.7;font-size:15px}.visual-points{display:grid;gap:12px;margin-top:28px;color:#f4f1ff;font-size:14px}.visual-points span:before{content:"✦";color:#c5b5ff;margin-right:10px}.visual-foot{position:relative;z-index:1;color:#d9d1ff;font-size:12px}
+    .auth-panel{padding:clamp(26px,5vw,58px);display:flex;flex-direction:column;justify-content:center}.mobile-brand{display:none}.eyebrow{color:var(--purple);font-size:11px;font-weight:900;letter-spacing:2px}.auth-panel h2{font-size:clamp(28px,3vw,36px);margin:12px 0 8px;letter-spacing:-1px}.subtitle{color:var(--muted);line-height:1.6;margin:0 0 28px;font-size:14px}.mode-switch{display:flex;gap:5px;padding:5px;background:#f1f2f8;border-radius:13px;margin-bottom:24px}.mode-switch button{flex:1;border:0;border-radius:9px;padding:11px 12px;background:transparent;color:#69738a;font-weight:800;cursor:pointer}.mode-switch button.active{background:#fff;color:#3c258f;box-shadow:0 2px 8px #1b245211}
+    form{display:grid;gap:9px}label{font-size:13px;font-weight:800;color:#333e59;margin-top:6px}input{width:100%;height:48px;border:1px solid var(--line);border-radius:11px;padding:0 14px;font:inherit;color:var(--ink);outline:none;background:#fff}input:focus{border-color:#8562e9;box-shadow:0 0 0 3px #8664e922}.primary{margin-top:10px;height:50px;border:0;border-radius:12px;background:linear-gradient(100deg,#4d2ab4,#8050e6);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px #623bd333}.primary:disabled{opacity:.65;cursor:wait}.auth-message{min-height:22px;margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.links button,.links a{border:0;background:none;padding:0;color:#5b3ac2;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer}.back-home{display:inline-flex;align-items:center;gap:7px;margin-top:32px;color:#6a748c;font-size:13px;font-weight:700;text-decoration:none}.privacy-note{margin:20px 0 0;color:#8992a6;font-size:11px;line-height:1.6}
+    @media(max-width:720px){body{padding:12px;display:block}.auth-layout{display:block;min-height:0;max-width:520px;margin:12px auto;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
+  </style>
+</head>
+<body>
+  <main class="auth-layout">
+    <aside class="auth-visual" aria-label="RK BlogSphere welcome">
+      <div class="brand"><img src="rk-blogsphere-header-logo.png" alt="RK BlogSphere logo"><span><strong>RK BlogSphere</strong><small>READ · LEARN · GROW</small></span></div>
+      <div class="visual-copy"><span class="visual-kicker">YOUR NEXT CHAPTER STARTS HERE</span><h1>Ideas grow when we <em>share.</em></h1><p>Sign in to continue reading, saving and sharing ideas—or create your free account and join the community.</p><div class="visual-points"><span>Discover useful articles</span><span>Save stories that inspire</span><span>Share what you know</span></div></div>
+      <div class="visual-foot">A community built around ideas.</div>
+    </aside>
+    <section class="auth-panel">
+      <div class="mobile-brand"><img src="rk-blogsphere-header-logo.png" alt=""><span><strong>RK BlogSphere</strong><small>READ · LEARN · GROW</small></span></div>
+      <span id="authEyebrow" class="eyebrow">MEMBER ACCESS</span>
+      <h2 id="authHeading">Welcome back.</h2>
+      <p id="authSubtitle" class="subtitle">Sign in to continue reading, saving and sharing ideas.</p>
+      <div class="mode-switch" role="tablist" aria-label="Account access">
+        <button id="loginTab" class="active" type="button" role="tab" aria-selected="true">Sign In</button>
+        <button id="signupTab" type="button" role="tab" aria-selected="false">Create Account</button>
+      </div>
+      <form id="authForm" novalidate>
+        <div id="nameField" hidden><label for="fullName">Full Name</label><input id="fullName" name="fullName" type="text" autocomplete="name" minlength="2" placeholder="Enter your full name"></div>
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" minlength="6" placeholder="Enter your password" required>
+        <button id="submitButton" class="primary" type="submit">Sign In to BlogSphere →</button>
+      </form>
+      <p id="authMessage" class="auth-message" role="status" aria-live="polite"></p>
+      <div class="links"><button id="forgotPassword" type="button">Forgot password?</button><a href="index.html">Continue as a visitor</a></div>
+      <a class="back-home" href="index.html">← Back to RK BlogSphere</a>
+      <p class="privacy-note">Your account is protected by secure Supabase authentication. Never share your password with anyone.</p>
+    </section>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script>
+  (() => {
+    'use strict';
+    const $ = id => document.getElementById(id);
+    const params = new URLSearchParams(location.search);
+    let mode = params.get('mode') === 'signup' ? 'signup' : 'login';
+    let client = null;
+
+    function showMessage(text, isError = false) {
+      const box = $('authMessage');
+      box.textContent = text || '';
+      box.style.color = isError ? '#b42332' : '#16804a';
+    }
+
+    function getClient() {
+      if (client) return client;
+      if (typeof window.getRKSupabaseClient === 'function') {
+        client = window.getRKSupabaseClient();
+      } else if (window.supabase?.createClient && window.BLOGSPHERE_CONFIG?.SUPABASE_URL && window.BLOGSPHERE_CONFIG?.SUPABASE_ANON_KEY) {
+        client = window.supabase.createClient(window.BLOGSPHERE_CONFIG.SUPABASE_URL, window.BLOGSPHERE_CONFIG.SUPABASE_ANON_KEY);
+      }
+      return client;
+    }
+
+    function setMode(nextMode, updateUrl = true) {
+      mode = nextMode === 'signup' ? 'signup' : 'login';
+      const signup = mode === 'signup';
+      $('nameField').hidden = !signup;
+      $('fullName').required = signup;
+      $('password').autocomplete = signup ? 'new-password' : 'current-password';
+      $('authEyebrow').textContent = signup ? 'CREATE YOUR ACCOUNT' : 'MEMBER ACCESS';
+      $('authHeading').textContent = signup ? 'Join the conversation.' : 'Welcome back.';
+      $('authSubtitle').textContent = signup
+        ? 'Create your free account and become part of the BlogSphere community.'
+        : 'Sign in to continue reading, saving and sharing ideas.';
+      $('submitButton').textContent = signup ? 'Create My Account →' : 'Sign In to BlogSphere →';
+      $('loginTab').classList.toggle('active', !signup);
+      $('signupTab').classList.toggle('active', signup);
+      $('loginTab').setAttribute('aria-selected', String(!signup));
+      $('signupTab').setAttribute('aria-selected', String(signup));
+      document.title = signup ? 'Create Account | RK BlogSphere' : 'Sign In | RK BlogSphere';
+      showMessage('');
+      if (updateUrl) history.replaceState({}, '', `login.html?mode=${mode}`);
+    }
+
+    function getReturnPath() {
+      try {
+        const raw = localStorage.getItem('rkb_auth_return_to') || 'index.html';
+        const target = new URL(raw, location.origin);
+        if (target.origin !== location.origin || target.pathname.includes('..') || target.pathname.endsWith('/login.html') || target.pathname.endsWith('/reset-password.html')) return 'index.html';
+        localStorage.removeItem('rkb_auth_return_to');
+        return `${target.pathname.split('/').pop() || 'index.html'}${target.search}${target.hash}`;
+      } catch (_) {
+        return 'index.html';
+      }
+    }
+
+    function finishSignIn() {
+      showMessage('Sign in successful. Opening your page…');
+      const destination = getReturnPath();
+      setTimeout(() => location.replace(destination), 450);
+    }
+
+    $('loginTab').addEventListener('click', () => setMode('login'));
+    $('signupTab').addEventListener('click', () => setMode('signup'));
+
+    $('authForm').addEventListener('submit', async event => {
+      event.preventDefault();
+      const email = $('email').value.trim();
+      const password = $('password').value;
+      const fullName = $('fullName').value.trim();
+      if (!email) { showMessage('Please enter your email address.', true); $('email').focus(); return; }
+      if (!password || password.length < 6) { showMessage('Password must be at least 6 characters.', true); $('password').focus(); return; }
+      if (mode === 'signup' && fullName.length < 2) { showMessage('Please enter your full name.', true); $('fullName').focus(); return; }
+
+      const button = $('submitButton');
+      button.disabled = true;
+      button.textContent = 'Please wait…';
+      showMessage('Connecting securely…');
+      try {
+        const db = getClient();
+        if (!db?.auth) throw new Error('Login service could not be initialized. Check your internet connection and Supabase configuration, then refresh this page.');
+        let result;
+        if (mode === 'signup') {
+          result = await db.auth.signUp({
+            email,
+            password,
+            options: { data: { full_name: fullName } }
+          });
+        } else {
+          result = await db.auth.signInWithPassword({ email, password });
+        }
+        if (result.error) throw result.error;
+
+        if (mode === 'signup' && !result.data?.session) {
+          setMode('login', true);
+          $('email').value = email;
+          showMessage('Account created. Please check your email and verify your address, then return here to sign in.');
+          return;
+        }
+        if (!result.data?.session?.user) throw new Error('No active sign-in session was returned. Verify your email address and try again.');
+        finishSignIn();
+      } catch (error) {
+        console.error('RK BlogSphere sign-in failed:', error);
+        showMessage(error?.message || 'Unable to sign in. Please try again.', true);
+      } finally {
+        button.disabled = false;
+        button.textContent = mode === 'signup' ? 'Create My Account →' : 'Sign In to BlogSphere →';
+      }
+    });
+
+    $('forgotPassword').addEventListener('click', async () => {
+      const email = $('email').value.trim();
+      if (!email) { showMessage('Enter your email address first, then select Forgot password again.', true); $('email').focus(); return; }
+      const button = $('forgotPassword');
+      button.disabled = true;
+      try {
+        const db = getClient();
+        if (!db?.auth) throw new Error('Login service is unavailable. Check your connection and Supabase configuration.');
+        const { error } = await db.auth.resetPasswordForEmail(email, { redirectTo: `${location.origin}/reset-password.html` });
+        if (error) throw error;
+        showMessage('Password reset email requested. Check your inbox, including the spam folder.');
+      } catch (error) {
+        showMessage(error?.message || 'Could not send the password reset email.', true);
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    setMode(mode, false);
+    // Keep the login form visible even when the Supabase CDN or client is unavailable.
+    if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {
+      showMessage('Login form is ready, but the secure login library could not load. Check your internet connection and refresh.', true);
+    }
+  })();
+  </script>
+</body>
+</html>

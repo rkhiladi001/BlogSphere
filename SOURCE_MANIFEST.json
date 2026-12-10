@@ -10,5 +10,8 @@
   "edge_function": "supabase/functions/rk-user-admin/index.ts",
   "edge_function_jwt_verification": true,
   "live_supabase_tested": false,
-  "live_netlify_tested": false
+  "live_netlify_tested": false,
+  "auth_entrypoint": "login.html",
+  "auth_flow_status": "Source rechecked; login/signup entry points routed to dedicated page.",
+  "live_login_tested": false
 }

@@ -126,8 +126,8 @@
   }
 
   function requireLogin() {
-    try { localStorage.setItem("rkb_after_login", "gallery.html"); } catch (_) {}
-    location.href = "index.html?auth=login";
+    try { localStorage.setItem("rkb_auth_return_to", "gallery.html"); } catch (_) {}
+    location.href = "login.html?mode=login";
   }
 
   async function downloadImage(item) {
