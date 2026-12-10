@@ -20,7 +20,9 @@
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
-    ["Dashboard", "dashboard.html", ["contributor", "author", "editor", "admin", "super_admin"]],
+    // Every authenticated role has a dashboard. The dashboard renders a role-specific
+    // workspace; writing, moderation and administration tools remain separately gated.
+    ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
     ["User Management", "phase5-users.html", ["super_admin"]],
@@ -34,7 +36,8 @@
 
   const PAGE_ACCESS = {
     "write.html": ["contributor", "author", "editor", "admin", "super_admin"],
-    "dashboard.html": ["contributor", "author", "editor", "admin", "super_admin"],
+    // A Reader account is signed in too and must not be redirected to Home.
+    "dashboard.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
