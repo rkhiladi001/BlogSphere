@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="dns-prefetch" href="//zyajlhvpccoftutarkot.supabase.co">
-  <meta name="description" content="Browse and download images from the RK BlogSphere image gallery.">
+  <meta name="description" content="Browse, organize, view and share images, videos, audio and PDF files in the RK BlogSphere media gallery.">
   <meta name="theme-color" content="#172554">
-  <title>Image Gallery | RK BlogSphere</title>
+  <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="common-header.css?v=20261210-login-shell-nav-v4">
-  <link rel="stylesheet" href="gallery.css">
+  <link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1">
+  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-media-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
@@ -19,33 +17,75 @@
   <main class="rkg-shell">
     <section class="rkg-hero" aria-labelledby="rkg-title">
       <div>
-        <span class="rkg-eyebrow">RK BLOGSPHERE</span>
-        <h1 id="rkg-title">Image Gallery</h1>
-        <p>A standalone image library, separate from articles. Sign in to view and download images.</p>
+        <span class="rkg-eyebrow">RK BLOGSPHERE MEDIA LIBRARY</span>
+        <h1 id="rkg-title">Gallery</h1>
+        <p>Images, videos, audio and PDF documents — organized into folders and viewed inside RK BlogSphere.</p>
       </div>
-      <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Images</span></div>
+      <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Items</span></div>
     </section>
 
-    <section id="rkg-upload-panel" class="rkg-upload-panel" hidden>
-      <div>
-        <h2>Upload Gallery Images</h2>
-        <p>Only image files are accepted. Gallery uploads are separate from articles.</p>
+    <section id="rkg-upload-panel" class="rkg-panel rkg-upload-panel" hidden>
+      <div class="rkg-panel-heading">
+        <div><span class="rkg-eyebrow">CONTRIBUTOR TOOLS</span><h2>Add Gallery Content</h2><p>Upload images, video clips, audio files or PDF documents.</p></div>
       </div>
-      <div class="rkg-upload-controls">
-        <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple>
-        <button id="rkg-upload" type="button">Upload Images</button>
+      <div class="rkg-upload-grid">
+        <label class="rkg-field rkg-field-wide">Select files
+          <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac,application/pdf,.mp3,.m4a,.wav,.ogg,.aac,.mp4,.webm,.mov,.pdf,.jpg,.jpeg,.png,.webp,.gif,.avif" multiple>
+          <small>Up to 50 MB per file. Supported: JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, MP3, M4A, WAV, OGG, AAC and PDF.</small>
+        </label>
+        <label class="rkg-field">Folder
+          <select id="rkg-upload-folder"><option value="">Unsorted / No folder</option></select>
+        </label>
+        <label class="rkg-field">Content title (optional)
+          <input id="rkg-upload-title" type="text" maxlength="120" placeholder="Use file name when empty">
+        </label>
+      </div>
+      <div class="rkg-upload-actions">
+        <button id="rkg-upload" class="rkg-primary" type="button">Upload Content</button>
+        <span id="rkg-upload-progress" role="status" aria-live="polite">No files selected.</span>
       </div>
     </section>
 
-    <div class="rkg-toolbar">
-      <p id="rkg-message" role="status" aria-live="polite">Loading images...</p>
-      <button id="rkg-refresh" type="button">Refresh</button>
-    </div>
+    <section id="rkg-folder-panel" class="rkg-panel rkg-folder-panel" hidden>
+      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">LIBRARY ORGANIZATION</span><h2>Content Folders</h2><p>Create separate sections for images, videos, audio and PDFs.</p></div></div>
+      <div class="rkg-folder-create">
+        <label class="rkg-field">Folder name<input id="rkg-folder-name" maxlength="60" type="text" placeholder="e.g. Tutorials, Events, Documents"></label>
+        <label class="rkg-field">Section<select id="rkg-folder-section"><option value="images">Images</option><option value="videos">Videos</option><option value="audio">Audio</option><option value="pdfs">PDFs</option><option value="general">General</option></select></label>
+        <button id="rkg-create-folder" class="rkg-secondary" type="button">Create Folder</button>
+      </div>
+      <div id="rkg-folder-list" class="rkg-folder-list" aria-live="polite"></div>
+    </section>
 
-    <section id="rkg-grid" class="rkg-grid" aria-label="Gallery images"></section>
+    <section class="rkg-library-panel">
+      <div class="rkg-library-heading">
+        <div><span class="rkg-eyebrow">YOUR MEDIA LIBRARY</span><h2>Browse Content</h2><p>Open any item in the built-in viewer. Shared links open in the RK BlogSphere viewer.</p></div>
+        <button id="rkg-refresh" class="rkg-secondary" type="button">Refresh</button>
+      </div>
+      <div class="rkg-filters" role="group" aria-label="Filter content type">
+        <button class="rkg-filter is-active" type="button" data-kind="all" aria-pressed="true">All</button>
+        <button class="rkg-filter" type="button" data-kind="image" aria-pressed="false">Images</button>
+        <button class="rkg-filter" type="button" data-kind="video" aria-pressed="false">Videos</button>
+        <button class="rkg-filter" type="button" data-kind="audio" aria-pressed="false">Audio</button>
+        <button class="rkg-filter" type="button" data-kind="pdf" aria-pressed="false">PDFs</button>
+      </div>
+      <div class="rkg-library-tools">
+        <label class="rkg-field">Search<input id="rkg-search" type="search" placeholder="Search title or file name"></label>
+        <label class="rkg-field">Folder<select id="rkg-folder-filter"><option value="">All folders</option></select></label>
+      </div>
+      <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Loading media library...</p><span id="rkg-count-label"></span></div>
+      <section id="rkg-grid" class="rkg-grid" aria-label="Gallery content"></section>
+    </section>
   </main>
 
-  <script src="gallery.js?v=20261210-dedicated-login"></script>
+  <div id="rkg-viewer" class="rkg-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-viewer-title">
+    <div class="rkg-viewer-dialog">
+      <header class="rkg-viewer-header"><div><span class="rkg-eyebrow">RK BLOGSPHERE VIEWER</span><h2 id="rkg-viewer-title">Media Viewer</h2><p id="rkg-viewer-description"></p></div><button id="rkg-viewer-close" class="rkg-viewer-close" type="button" aria-label="Close viewer">×</button></header>
+      <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
+      <footer class="rkg-viewer-footer"><span id="rkg-viewer-meta"></span><button id="rkg-viewer-download" class="rkg-primary" type="button">Download</button></footer>
+    </div>
+  </div>
+
+  <script src="gallery.js?v=20261210-gallery-media-v1"></script>
   <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body>
