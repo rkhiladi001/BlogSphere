@@ -45,6 +45,10 @@
   let folders = [];
   let activeKind = "all";
   let activeViewerItem = null;
+  let activeViewerUrl = null;
+  let activeViewerIndex = -1;
+  let viewerImageScale = 1;
+  let viewerImageRotation = 0;
   let totalRows = 0;
   let nextOffset = 0;
   let loadingItems = false;
@@ -488,42 +492,133 @@
     }
   }
 
+  function setViewerControl(name, visible) {
+    ui.viewer?.querySelectorAll(`[data-control="${name}"]`).forEach((element) => {
+      element.hidden = !visible;
+    });
+  }
+
+  function updateViewerImageTransform() {
+    const image = ui.viewerStage?.querySelector("img[data-rkg-viewer-image]");
+    if (!image) return;
+    image.style.transform = `scale(${viewerImageScale}) rotate(${viewerImageRotation}deg)`;
+    image.style.cursor = viewerImageScale > 1 ? "grab" : "zoom-in";
+  }
+
+  function renderViewerDetails(item) {
+    if (!ui.viewerDetails) return;
+    const rows = [
+      ["File", item.file_name || "—"],
+      ["Folder", folderPath(item.folder_id) || "Unsorted"],
+      ["Uploaded", item.created_at ? new Date(item.created_at).toLocaleString() : "Not available"],
+      ["File size", bytesText(item.file_size)],
+      ["Format", item.mime_type || item.media_kind || "—"]
+    ];
+    const fragment = document.createDocumentFragment();
+    rows.forEach(([label, value]) => {
+      const row = document.createElement("div"); row.className = "rkg-viewer-detail-row";
+      const key = document.createElement("span"); key.textContent = label;
+      const val = document.createElement("strong"); val.textContent = String(value);
+      row.append(key, val); fragment.append(row);
+    });
+    ui.viewerDetails.replaceChildren(fragment);
+  }
+
   function clearViewer() {
     ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
       try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
     });
     ui.viewerStage.replaceChildren();
+    ui.viewerDetails?.replaceChildren();
     ui.viewer.hidden = true;
     document.body.style.overflow = "";
     activeViewerItem = null;
+    activeViewerUrl = null;
+    activeViewerIndex = -1;
+    viewerImageScale = 1;
+    viewerImageRotation = 0;
+    if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
   }
 
-  async function openViewer(item) {
+  async function navigateViewer(direction) {
+    const list = filteredItems();
+    if (!list.length) return;
+    let index = activeViewerIndex;
+    if (index < 0) index = list.findIndex((entry) => entry.id === activeViewerItem?.id);
+    const next = index + direction;
+    if (next < 0 || next >= list.length) return;
+    await openViewer(list[next], list, next);
+  }
+
+  async function openViewer(item, list = filteredItems(), explicitIndex = -1) {
     setMessage("Preparing viewer...");
     try {
       const url = await signedUrl(item);
+      // Stop any media that may still be playing when moving between items.
+      ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
+        try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
+      });
       activeViewerItem = item;
+      activeViewerUrl = url;
+      activeViewerIndex = explicitIndex >= 0 ? explicitIndex : list.findIndex((entry) => entry.id === item.id);
+      viewerImageScale = 1;
+      viewerImageRotation = 0;
       ui.viewerTitle.textContent = item.title || item.file_name;
       ui.viewerDescription.textContent = item.description || "";
-      ui.viewerMeta.textContent = `${kindLabel(item.media_kind)} · ${bytesText(item.file_size)}`;
+      ui.viewerMeta.textContent = `${kindLabel(item.media_kind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${list.length}`;
       ui.viewerStage.replaceChildren();
+      ui.viewerSpeed.value = "1";
+      setViewerControl("navigation", list.length > 1);
+      setViewerControl("image", item.media_kind === "image");
+      setViewerControl("playback", item.media_kind === "video" || item.media_kind === "audio");
+      setViewerControl("pdf", item.media_kind === "pdf");
       let element;
       if (item.media_kind === "image") {
-        element = document.createElement("img"); element.src = url; element.alt = item.title || item.file_name;
+        element = document.createElement("img");
+        element.src = url; element.alt = item.title || item.file_name;
+        element.dataset.rkgViewerImage = "true";
+        element.decoding = "async";
+        element.addEventListener("dblclick", () => {
+          viewerImageScale = viewerImageScale > 1 ? 1 : 2;
+          updateViewerImageTransform();
+        });
       } else if (item.media_kind === "video") {
         element = document.createElement("video"); element.src = url; element.controls = true; element.playsInline = true; element.preload = "metadata";
       } else if (item.media_kind === "audio") {
+        const wrapper = document.createElement("div"); wrapper.className = "rkg-audio-viewer-card";
+        const icon = document.createElement("div"); icon.className = "rkg-audio-viewer-art"; icon.textContent = "♫";
+        const name = document.createElement("strong"); name.textContent = item.title || item.file_name;
         element = document.createElement("audio"); element.src = url; element.controls = true; element.preload = "metadata";
+        wrapper.append(icon, name, element);
+        ui.viewerStage.append(wrapper);
       } else {
-        element = document.createElement("iframe"); element.src = url; element.title = item.title || "PDF viewer"; element.loading = "lazy";
+        element = document.createElement("iframe");
+        element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
+        element.title = item.title || "PDF viewer"; element.loading = "lazy";
+        element.setAttribute("allow", "fullscreen");
       }
-      ui.viewerStage.append(element);
+      if (item.media_kind !== "audio") ui.viewerStage.append(element);
+      renderViewerDetails(item);
       ui.viewer.hidden = false;
       document.body.style.overflow = "hidden";
       setMessage("Opened in RK BlogSphere viewer.");
     } catch (error) {
       setMessage(`Viewer error: ${error.message || "Could not open this item."}`);
     }
+  }
+
+  function setViewerPlaybackRate(rate) {
+    const media = ui.viewerStage?.querySelector("video,audio");
+    if (media) media.playbackRate = Number(rate) || 1;
+  }
+
+  async function toggleViewerFullscreen() {
+    const target = ui.viewerStage;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (target?.requestFullscreen) await target.requestFullscreen();
+      else setMessage("Fullscreen is not supported by this browser.");
+    } catch (error) { setMessage(`Fullscreen unavailable: ${error.message || "Browser restriction."}`); }
   }
 
   async function downloadItem(item) {
@@ -765,8 +860,27 @@
   }));
   ui.viewerClose?.addEventListener("click", clearViewer);
   ui.viewer?.addEventListener("click", (event) => { if (event.target === ui.viewer) clearViewer(); });
-  document.addEventListener("keydown", (event) => { if (event.key === "Escape" && ui.viewer && !ui.viewer.hidden) clearViewer(); });
+  document.addEventListener("keydown", (event) => {
+    if (!ui.viewer || ui.viewer.hidden) return;
+    if (event.target && event.target.closest && event.target.closest('input,textarea,select,[contenteditable="true"]')) return;
+    if (event.key === "Escape") clearViewer();
+    else if (event.key === "ArrowLeft") navigateViewer(-1);
+    else if (event.key === "ArrowRight") navigateViewer(1);
+    else if (event.key === "+" || event.key === "=") { viewerImageScale = Math.min(4, viewerImageScale + 0.25); updateViewerImageTransform(); }
+    else if (event.key === "-") { viewerImageScale = Math.max(0.5, viewerImageScale - 0.25); updateViewerImageTransform(); }
+    else if (event.key.toLowerCase() === "r") { viewerImageRotation = (viewerImageRotation + 90) % 360; updateViewerImageTransform(); }
+  });
   ui.viewerDownload?.addEventListener("click", () => { if (activeViewerItem) downloadItem(activeViewerItem); });
+  ui.viewerShare?.addEventListener("click", () => { if (activeViewerItem) shareItem(activeViewerItem); });
+  ui.viewerPrev?.addEventListener("click", () => navigateViewer(-1));
+  ui.viewerNext?.addEventListener("click", () => navigateViewer(1));
+  ui.imageZoomIn?.addEventListener("click", () => { viewerImageScale = Math.min(4, viewerImageScale + 0.25); updateViewerImageTransform(); });
+  ui.imageZoomOut?.addEventListener("click", () => { viewerImageScale = Math.max(0.5, viewerImageScale - 0.25); updateViewerImageTransform(); });
+  ui.imageRotate?.addEventListener("click", () => { viewerImageRotation = (viewerImageRotation + 90) % 360; updateViewerImageTransform(); });
+  ui.imageReset?.addEventListener("click", () => { viewerImageScale = 1; viewerImageRotation = 0; updateViewerImageTransform(); });
+  ui.viewerSpeed?.addEventListener("change", () => setViewerPlaybackRate(ui.viewerSpeed.value));
+  ui.viewerFullscreen?.addEventListener("click", toggleViewerFullscreen);
+  ui.pdfOpen?.addEventListener("click", () => { if (activeViewerUrl) window.open(activeViewerUrl, "_blank", "noopener,noreferrer"); });
   setupDropzone();
   init();
 })();
