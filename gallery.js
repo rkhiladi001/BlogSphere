@@ -70,6 +70,13 @@
   const signedUrlCache = new Map();
 
   const setMessage = (text) => { if (ui.message) ui.message.textContent = text; };
+  // Never assume an optional viewer control exists in every deployed HTML copy.
+  function setControlValue(id, value) {
+    const control = document.getElementById(id);
+    if (!control || !("value" in control)) return false;
+    try { control.value = value; return true; }
+    catch (error) { console.warn(`Gallery control ${id} could not be updated`, error); return false; }
+  }
   const fileNameSafe = (value) => String(value || "media").split(/[\\/]/).pop().replace(/[^a-z0-9._ -]/gi, "_").slice(0, 120) || "media";
   const bytesText = (bytes) => {
     const n = Number(bytes) || 0;
@@ -687,6 +694,7 @@
     document.body.style.overflow = "hidden";
     setMessage(`Opening ${item.title || item.file_name || "Gallery content"}…`);
 
+    let viewerStep = "create secure file link";
     try {
       const url = await signedUrl(item);
       if (requestId !== viewerRequestId) return;
@@ -696,13 +704,15 @@
       if (ui.viewerDescription) ui.viewerDescription.textContent = item.description || "";
       ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${currentList.length}`;
       ui.viewerStage.replaceChildren();
-      if (ui.viewerSpeed) ui.viewerSpeed.value = "1";
+      viewerStep = "initialize playback controls";
+      setControlValue("rkg-viewer-speed", "1");
       setViewerControl("navigation", currentList.length > 1);
       setViewerControl("image", mediaKind === "image");
       setViewerControl("playback", mediaKind === "video" || mediaKind === "audio");
       setViewerControl("pdf", mediaKind === "pdf");
 
       let element;
+      viewerStep = `render ${mediaKind || "unknown"} media`;
       if (mediaKind === "image") {
         element = document.createElement("img");
         element.alt = item.title || item.file_name || "Gallery image";
@@ -767,6 +777,7 @@
         throw new Error(`Unsupported Gallery file type: ${item.mime_type || mediaKind || "unknown"}`);
       }
 
+      viewerStep = "render viewer details";
       renderViewerDetails(item);
       if (ui.viewerDownload) ui.viewerDownload.hidden = item.allow_download === false;
       setMessage("Content viewer opened.");
@@ -779,7 +790,7 @@
       if (requestId !== viewerRequestId) return;
       console.error("Gallery viewer failed", item?.id, error);
       ui.viewerStage.replaceChildren(emptyState("Content could not be opened", error.message || "Could not create a secure media link. Check the Super Admin Storage permissions."));
-      setMessage(`Viewer error: ${error.message || "Could not open this item."}`);
+      setMessage(`Viewer error while trying to ${viewerStep}: ${error.message || "Could not open this item."}`);
     }
   }
 

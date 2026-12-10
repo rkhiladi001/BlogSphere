@@ -107,13 +107,14 @@
     event.preventDefault();
     if (!signedInUser) { await requireShareLogin(); return; }
     const input = $("rkg-share-comment-input");
+    if (!input) { description.textContent = "Comment box is unavailable. Refresh this page."; return; }
     const body = String(input.value || "").trim();
     if (!body) return;
     const { error } = await dbClient.rpc("add_rkb_gallery_comment", {
       p_item_id: sharedItem.id, p_share_token: token, p_body: body
     });
     if (error) { description.textContent = error.message || "Could not submit comment."; return; }
-    input.value = "";
+    if (input) input.value = "";
     description.textContent = "Comment submitted and waiting for review.";
     await loadShareEngagement();
   }
