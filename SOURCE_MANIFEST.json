@@ -31,6 +31,24 @@
       ],
       "live_supabase_tested": false,
       "live_netlify_tested": false
+    },
+    {
+      "name": "Gallery Phase 1 Core Media Library",
+      "date": "2026-12-10",
+      "capabilities": [
+        "Multi-file and drag-and-drop uploads for images, video, audio and PDF (30 files per batch; 50 MB each)",
+        "Separate media sections and nested folders",
+        "Rename/delete folders and move content between folders",
+        "Search by title, filename, description, media type and folder path",
+        "Media-type and hierarchical folder filters",
+        "Sorting by newest, oldest, name and file size",
+        "Paged loading in batches of 100",
+        "Idempotent migration of legacy gallery_images records without moving old storage objects",
+        "Lazy signed image thumbnails"
+      ],
+      "database_setup": "RK_BlogSphere_Gallery_Phase1_Setup.sql",
+      "live_supabase_tested": false,
+      "live_netlify_tested": false
     }
   ],
   "advertisements": {
@@ -38,6 +56,22 @@
     "public_rpc": "get_public_site_ads",
     "setting_key": "site_ads",
     "media_bucket": "rk-ad-media",
+    "live_tested": false
+  },
+  "gallery_phase1": {
+    "core_files": [
+      "gallery.html",
+      "gallery.js",
+      "gallery.css"
+    ],
+    "database_setup": "RK_BlogSphere_Gallery_Phase1_Setup.sql",
+    "migration": "supabase/migrations/202612100004_gallery_phase1_core.sql",
+    "legacy_source_table": "gallery_images",
+    "legacy_storage_bucket": "gallery-images",
+    "new_storage_bucket": "gallery-media",
+    "max_file_bytes": 52428800,
+    "max_files_per_batch": 30,
+    "page_size": 100,
     "live_tested": false
   }
 }

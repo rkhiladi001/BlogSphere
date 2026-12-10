@@ -8,7 +8,7 @@
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1">
-  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-media-v1">
+  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase1-v2">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
@@ -29,10 +29,13 @@
         <div><span class="rkg-eyebrow">CONTRIBUTOR TOOLS</span><h2>Add Gallery Content</h2><p>Upload images, video clips, audio files or PDF documents.</p></div>
       </div>
       <div class="rkg-upload-grid">
-        <label class="rkg-field rkg-field-wide">Select files
-          <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac,application/pdf,.mp3,.m4a,.wav,.ogg,.aac,.mp4,.webm,.mov,.pdf,.jpg,.jpeg,.png,.webp,.gif,.avif" multiple>
-          <small>Up to 50 MB per file. Supported: JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, MP3, M4A, WAV, OGG, AAC and PDF.</small>
-        </label>
+        <div id="rkg-dropzone" class="rkg-dropzone rkg-field rkg-field-wide">
+          <label class="rkg-field">Select files
+            <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac,application/pdf,.mp3,.m4a,.wav,.ogg,.aac,.mp4,.webm,.mov,.pdf,.jpg,.jpeg,.png,.webp,.gif,.avif" multiple>
+            <small>Up to 50 MB per file · Maximum 30 files per batch · JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, MP3, M4A, WAV, OGG, AAC and PDF.</small>
+          </label>
+          <p class="rkg-drop-hint">Or drag and drop files here</p>
+        </div>
         <label class="rkg-field">Folder
           <select id="rkg-upload-folder"><option value="">Unsorted / No folder</option></select>
         </label>
@@ -44,6 +47,7 @@
         <button id="rkg-upload" class="rkg-primary" type="button">Upload Content</button>
         <span id="rkg-upload-progress" role="status" aria-live="polite">No files selected.</span>
       </div>
+      <progress id="rkg-progress-bar" class="rkg-progress-bar" max="100" value="0" aria-label="Upload progress"></progress>
     </section>
 
     <section id="rkg-folder-panel" class="rkg-panel rkg-folder-panel" hidden>
@@ -51,6 +55,7 @@
       <div class="rkg-folder-create">
         <label class="rkg-field">Folder name<input id="rkg-folder-name" maxlength="60" type="text" placeholder="e.g. Tutorials, Events, Documents"></label>
         <label class="rkg-field">Section<select id="rkg-folder-section"><option value="images">Images</option><option value="videos">Videos</option><option value="audio">Audio</option><option value="pdfs">PDFs</option><option value="general">General</option></select></label>
+        <label class="rkg-field">Parent folder (optional)<select id="rkg-folder-parent"><option value="">Top-level folder</option></select></label>
         <button id="rkg-create-folder" class="rkg-secondary" type="button">Create Folder</button>
       </div>
       <div id="rkg-folder-list" class="rkg-folder-list" aria-live="polite"></div>
@@ -69,11 +74,13 @@
         <button class="rkg-filter" type="button" data-kind="pdf" aria-pressed="false">PDFs</button>
       </div>
       <div class="rkg-library-tools">
-        <label class="rkg-field">Search<input id="rkg-search" type="search" placeholder="Search title or file name"></label>
+        <label class="rkg-field">Search<input id="rkg-search" type="search" placeholder="Search title, file name, description or folder"></label>
         <label class="rkg-field">Folder<select id="rkg-folder-filter"><option value="">All folders</option></select></label>
+        <label class="rkg-field">Sort by<select id="rkg-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="largest">Largest file</option><option value="smallest">Smallest file</option></select></label>
       </div>
       <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Loading media library...</p><span id="rkg-count-label"></span></div>
       <section id="rkg-grid" class="rkg-grid" aria-label="Gallery content"></section>
+      <div class="rkg-load-more-wrap"><button id="rkg-load-more" class="rkg-secondary" type="button" hidden>Load More</button></div>
     </section>
   </main>
 
@@ -85,7 +92,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261210-gallery-media-v1"></script>
+  <script src="gallery.js?v=20261210-gallery-phase1-v2"></script>
   <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body>
