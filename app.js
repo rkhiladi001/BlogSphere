@@ -220,13 +220,9 @@
 
   // AUTH MODAL
   function openAuthModal(mode = 'login') {
-    // The Dashboard button can be clicked before init() finishes; initialize here too.
+    // Always show the form, even while Supabase is loading or temporarily
+    // unavailable. A missing connection should not prevent users from opening it.
     if (!state.db) initializeSupabase();
-
-    if (!state.db) {
-      alert('Supabase connection is not ready. Please check config.js and ensure supabase-js and config.js load before app.js.');
-      return;
-    }
 
     const signup = mode === 'signup';
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
@@ -288,6 +284,15 @@
       }
 
       try {
+        // Retry client creation at submit time. Keep the login/signup screen
+        // accessible if the CDN or connection failed during initial page load.
+        if (!state.db && !initializeSupabase()) {
+          throw new Error('Login service is not connected. Please refresh the page and check the Supabase configuration.');
+        }
+        if (!state.db?.auth) {
+          throw new Error('Login service is unavailable. Please refresh the page and try again.');
+        }
+
         let result;
 
         if (signup) {
@@ -1843,10 +1848,16 @@
     const connected = await initializeSupabase();
 
     if (!connected || !state.db) {
-      // Keep Sign In / Sign Up visible even when the database connection fails.
+      // Keep the auth form reachable even if Supabase failed to initialize.
+      // Authentication itself will show a clear in-form error on submit.
       renderAuth();
       setStatus('Supabase connection is not configured. Check config.js.');
       console.error('Please verify SUPABASE_URL and SUPABASE_ANON_KEY.');
+      const requestedAuth = new URLSearchParams(location.search).get('auth');
+      if (requestedAuth === 'login' || requestedAuth === 'signup') {
+        openAuthModal(requestedAuth);
+        history.replaceState({}, '', location.pathname);
+      }
       return;
     }
 
