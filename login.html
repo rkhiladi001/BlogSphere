@@ -7,20 +7,13 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Sign In | RK BlogSphere</title>
   <link rel="icon" href="rk-blogsphere-header-logo.png">
+  <link rel="stylesheet" href="common-header.css?v=20261210-login-shell-nav-v4">
   <style>
     :root{color-scheme:light;--navy:#17153d;--purple:#6339d6;--violet:#8a5cf6;--ink:#1b2440;--muted:#64708a;--line:#e4e8f2;--paper:#f6f7fc}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#e6e0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#dce9ff 0,transparent 34%),var(--paper);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
-    .auth-running-bar{width:100%;min-height:40px;display:flex;align-items:center;overflow:hidden;border:1px solid #f1c65b;border-radius:12px;background:linear-gradient(90deg,#071b3d,#0b438e 52%,#102e67);color:#fff;box-shadow:0 5px 18px #10254a20}
-    .auth-running-label{flex:0 0 auto;min-height:40px;display:flex;align-items:center;padding:0 13px;background:linear-gradient(135deg,#ffd66b,#ffb52d);color:#15213a;font-size:11px;font-weight:900;text-transform:uppercase}
-    .auth-running-viewport{min-width:0;overflow:hidden;white-space:nowrap}
-    .auth-running-track{width:max-content;display:flex;align-items:center;animation:authRunningScroll 34s linear infinite}
-    .auth-running-group{display:flex;align-items:center;flex:0 0 auto}
-    .auth-running-group span,.auth-running-group a{padding:0 15px;font-size:12px;font-weight:750;color:inherit;text-decoration:none}
-    .auth-running-sep{color:#ffd166}
-    .auth-running-bar:hover .auth-running-track{animation-play-state:paused}
-    @keyframes authRunningScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-    @media(prefers-reduced-motion:reduce){.auth-running-track{animation:none}}
-    .auth-layout{width:min(100%,980px);min-height:620px;display:grid;grid-template-columns: .9fr 1.1fr;background:#fff;border:1px solid #e8eaf2;border-radius:28px;overflow:hidden;box-shadow:0 28px 85px #1c24521c}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#d9d0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#ccecff 0,transparent 34%),linear-gradient(135deg,#f7f2ff,#eef7ff 58%,#fff1f7);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:block;padding:0}
+    /* The shared header loads its site theme at runtime; keep the login canvas vibrant. */
+    html body{background:radial-gradient(circle at 9% 12%,rgba(153,131,255,.22),transparent 29rem),radial-gradient(circle at 92% 82%,rgba(79,190,226,.19),transparent 30rem),linear-gradient(135deg,#f7f2ff 0%,#eff7ff 52%,#fff2f8 100%) !important}
+    .auth-layout{width:min(calc(100% - 32px),980px);min-height:620px;margin:30px auto 52px;display:grid;grid-template-columns: .9fr 1.1fr;background:#fff;border:1px solid #e8eaf2;border-radius:28px;overflow:hidden;box-shadow:0 28px 85px #1c24521c}
     .auth-visual{position:relative;overflow:hidden;padding:42px 38px;color:#fff;background:linear-gradient(145deg,#17153d,#39228b 57%,#7047db);display:flex;flex-direction:column;justify-content:space-between;min-height:620px}
     .auth-visual:before,.auth-visual:after{content:"";position:absolute;border-radius:50%;border:1px solid #ffffff22;pointer-events:none}.auth-visual:before{width:370px;height:370px;right:-180px;top:110px}.auth-visual:after{width:270px;height:270px;right:-130px;top:160px}
     .brand{display:flex;align-items:center;gap:12px;position:relative;z-index:1}.brand img{width:54px;height:54px;border-radius:14px;object-fit:cover;background:#fff}.brand strong{display:block;font-size:18px;letter-spacing:.2px}.brand small{display:block;margin-top:4px;color:#d9d1ff;font-size:10px;letter-spacing:2px;font-weight:800}
@@ -28,17 +21,11 @@
     .auth-panel{padding:clamp(26px,5vw,58px);display:flex;flex-direction:column;justify-content:center}.mobile-brand{display:none}.eyebrow{color:var(--purple);font-size:11px;font-weight:900;letter-spacing:2px}.auth-panel h2{font-size:clamp(28px,3vw,36px);margin:12px 0 8px;letter-spacing:-1px}.subtitle{color:var(--muted);line-height:1.6;margin:0 0 28px;font-size:14px}.mode-switch{display:flex;gap:5px;padding:5px;background:#f1f2f8;border-radius:13px;margin-bottom:24px}.mode-switch button{flex:1;border:0;border-radius:9px;padding:11px 12px;background:transparent;color:#69738a;font-weight:800;cursor:pointer}.mode-switch button.active{background:#fff;color:#3c258f;box-shadow:0 2px 8px #1b245211}
     form{display:grid;gap:9px}label{font-size:13px;font-weight:800;color:#333e59;margin-top:6px}input{width:100%;height:48px;border:1px solid var(--line);border-radius:11px;padding:0 14px;font:inherit;color:var(--ink);outline:none;background:#fff}input:focus{border-color:#8562e9;box-shadow:0 0 0 3px #8664e922}.primary{margin-top:10px;height:50px;border:0;border-radius:12px;background:linear-gradient(100deg,#4d2ab4,#8050e6);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px #623bd333}.primary:disabled{opacity:.65;cursor:wait}.auth-message{min-height:22px;margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.links button,.links a{border:0;background:none;padding:0;color:#5b3ac2;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer}.back-home{display:inline-flex;align-items:center;gap:7px;margin-top:32px;color:#6a748c;font-size:13px;font-weight:700;text-decoration:none}.privacy-note{margin:20px 0 0;color:#8992a6;font-size:11px;line-height:1.6}
     .auth-visual .brand img{background:#fff;padding:7px;border:1px solid #e5e7eb;border-radius:12px;object-fit:contain;box-shadow:0 3px 12px rgba(0,0,0,.12)}
-    @media(max-width:720px){body{padding:12px;display:block}.auth-layout{display:block;min-height:0;max-width:520px;margin:12px auto;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 2px 8px rgba(20,30,60,.12)}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
+    @media(max-width:720px){body{padding:0;display:block}.auth-layout{width:calc(100% - 24px);display:block;min-height:0;max-width:520px;margin:22px auto 36px;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 2px 8px rgba(20,30,60,.12)}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
   </style>
 </head>
 <body>
-  <section class="auth-running-bar" aria-label="Website announcements">
-    <strong class="auth-running-label">🔔 Updates</strong>
-    <div class="auth-running-viewport"><div class="auth-running-track" id="authRunningTrack" aria-hidden="true">
-      <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
-      <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
-    </div></div>
-  </section>
+
   <main class="auth-layout">
     <aside class="auth-visual" aria-label="RK BlogSphere welcome">
       <div class="brand"><img src="rk-blogsphere-header-logo.png" alt="RK BlogSphere logo"><span><strong>RK BlogSphere</strong><small>READ · LEARN · GROW</small></span></div>
@@ -71,6 +58,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
+  <script src="common-header.js?v=20261210-login-shell-nav-v4"></script>
   <script>
   (() => {
     'use strict';
@@ -290,7 +278,6 @@
     });
 
     setMode(mode, false);
-    loadAuthRunningTicker();
     loadLoginSiteLogo();
     // Keep the login form visible even when the Supabase CDN or client is unavailable.
     if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {

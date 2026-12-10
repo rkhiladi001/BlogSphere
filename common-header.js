@@ -293,8 +293,12 @@
     const nav = document.getElementById("rkNavigation");
     if (!nav) return;
 
+    const signedIn = Boolean(role && role !== "guest");
+    const hideAfterLogin = new Set(["About", "FAQ", "Contact"]);
+
     nav.innerHTML = NAV_ITEMS
-      .filter(item => item[2].includes("*") || item[2].includes(role))
+      .filter(item => (item[2].includes("*") || item[2].includes(role)) &&
+        !(signedIn && hideAfterLogin.has(item[0])))
       .map(item => {
         const isActive = currentPage() === item[1].split("#")[0];
         return `<a class="rk-nav-link${isActive ? " is-active" : ""}" href="${item[1]}">${escapeHTML(item[0])}</a>`;
