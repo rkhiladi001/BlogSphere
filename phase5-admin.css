@@ -128,3 +128,7 @@ html[data-rk-mode="dark"] .p5-article-form input:not([type=checkbox]),html[data-
 html[data-rk-mode="dark"] .p5-ad-row-main strong{color:#e4ecfb}
 @media(max-width:680px){.p5-ads-editor-grid,.p5-ads-detail-grid{grid-template-columns:1fr}.p5-ad-row{align-items:flex-start;flex-wrap:wrap}.p5-ad-row-main{flex-basis:100%}.p5-ad-row-actions{margin-left:auto}}
 #p5ImageAdFields[hidden],#p5AdSenseFields[hidden]{display:none!important}
+
+/* Gallery is a Super Admin-only destination inside the control-center sidebar. */
+.p5-gallery-nav{display:flex;align-items:center;gap:9px;width:100%;box-sizing:border-box;padding:12px 13px;border-radius:12px;background:linear-gradient(115deg,#e8efff,#f1edff);color:#3049a2;text-decoration:none;text-align:left;font-weight:850}
+.p5-gallery-nav:hover{background:linear-gradient(115deg,#dce8ff,#e8ddff);color:#263f95}

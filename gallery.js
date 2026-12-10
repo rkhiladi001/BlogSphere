@@ -8,9 +8,10 @@
   const LEGACY_BUCKET = "gallery-images";
   const MAX_BYTES = 50 * 1024 * 1024;
   const MAX_BATCH_FILES = 30;
-  const PAGE_SIZE = 100;
-  const ROLE_CAN_MANAGE = new Set(["editor", "admin", "super_admin"]);
-  const ROLE_CAN_UPLOAD = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
+  // Smaller pages make mobile Gallery browsing much faster.
+  const PAGE_SIZE = 24;
+  const ROLE_CAN_MANAGE = new Set(["super_admin"]);
+  const ROLE_CAN_UPLOAD = new Set(["super_admin"]);
 
   const ALLOWED = new Map([
     ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"],
@@ -62,7 +63,9 @@
   let viewerImageRotation = 0;
   let totalRows = 0;
   let nextOffset = 0;
+  let hasMoreItems = false;
   let loadingItems = false;
+  let viewerRequestId = 0;
   let previewObserver = null;
   const signedUrlCache = new Map();
 
@@ -78,6 +81,18 @@
   const kindIcon = (kind) => ({ image:"▧", video:"▶", audio:"♫", pdf:"PDF" }[kind] || "FILE");
   const kindLabel = (kind) => ({ image:"IMAGE", video:"VIDEO", audio:"AUDIO", pdf:"PDF" }[kind] || "FILE");
   const extOf = (name) => (String(name || "").split(".").pop() || "").toLowerCase();
+
+  function mediaKindOf(item) {
+    const stored = String(item?.media_kind || "").toLowerCase();
+    if (["image", "video", "audio", "pdf"].includes(stored)) return stored;
+    const mime = String(item?.mime_type || "").toLowerCase();
+    if (mime.startsWith("image/")) return "image";
+    if (mime.startsWith("video/")) return "video";
+    if (mime.startsWith("audio/")) return "audio";
+    if (mime === "application/pdf" || extOf(item?.file_name) === "pdf") return "pdf";
+    const byExt = EXT_TYPES[extOf(item?.file_name)];
+    return byExt ? (ALLOWED.get(byExt) || "") : "";
+  }
 
   function fileType(file) {
     let mime = String(file.type || "").toLowerCase();
@@ -104,13 +119,13 @@
     if (user) {
       const result = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
       if (result.error) throw result.error;
-      role = String(result.data?.role || "reader").toLowerCase();
+      role = String(result.data?.role || "reader").trim().toLowerCase();
     }
-    const canManage = ROLE_CAN_MANAGE.has(role);
-    const canUpload = ROLE_CAN_UPLOAD.has(role);
-    ui.panel.hidden = !canUpload;
-    ui.folderPanel.hidden = !canManage;
-    if (ui.advancedPanel) ui.advancedPanel.hidden = !canManage;
+    const isSuperAdmin = role === "super_admin";
+    ui.panel.hidden = !isSuperAdmin;
+    ui.folderPanel.hidden = !isSuperAdmin;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSuperAdmin;
+    return isSuperAdmin;
   }
 
   function folderPath(folderId, seen = new Set()) {
@@ -317,9 +332,10 @@
     const query = String(ui.search.value || "").trim().toLowerCase();
     const folderId = ui.folderFilter.value;
     const filtered = items.filter((item) => {
-      const kindMatch = activeKind === "all" || item.media_kind === activeKind;
+      const mediaKind = mediaKindOf(item);
+      const kindMatch = activeKind === "all" || mediaKind === activeKind;
       const folderMatch = isInFolderTree(item.folder_id, folderId);
-      const haystack = [item.title, item.file_name, item.description, folderPath(item.folder_id), item.media_kind]
+      const haystack = [item.title, item.file_name, item.description, folderPath(item.folder_id), mediaKind]
         .filter(Boolean).join(" ").toLowerCase();
       return kindMatch && folderMatch && (!query || haystack.includes(query));
     });
@@ -336,17 +352,45 @@
   }
 
   async function signedUrl(item) {
-    const bucket = item.storage_bucket || LEGACY_BUCKET;
-    const cacheKey = `${bucket}:${item.storage_path}`;
-    const cached = signedUrlCache.get(cacheKey);
-    if (cached && cached.expiresAt > Date.now()) return cached.promise;
-    const promise = db.storage.from(bucket).createSignedUrl(item.storage_path, 3600).then(({ data, error }) => {
-      if (error || !data?.signedUrl) throw error || new Error("Could not create a secure media URL.");
-      return data.signedUrl;
-    }).catch((error) => { signedUrlCache.delete(cacheKey); throw error; });
-    // Refresh signed URLs before Supabase's one-hour expiry.
-    signedUrlCache.set(cacheKey, { promise, expiresAt: Date.now() + 50 * 60 * 1000 });
-    return promise;
+    if (!item?.storage_path) throw new Error("This Gallery record has no Storage file path.");
+    // Older Gallery records may point to the legacy bucket or may not have the
+    // storage_bucket column populated. Try both known buckets before failing.
+    const preferred = item.storage_bucket || BUCKET;
+    const buckets = [...new Set([preferred, BUCKET, LEGACY_BUCKET])];
+    const errors = [];
+
+    for (const bucket of buckets) {
+      const cacheKey = `${bucket}:${item.storage_path}`;
+      const cached = signedUrlCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        try {
+          const url = await cached.promise;
+          item._resolvedStorageBucket = bucket;
+          return url;
+        } catch (error) {
+          errors.push(`${bucket}: ${error.message || "URL failed"}`);
+          signedUrlCache.delete(cacheKey);
+          continue;
+        }
+      }
+
+      const promise = db.storage.from(bucket).createSignedUrl(item.storage_path, 3600).then(({ data, error }) => {
+        if (error || !data?.signedUrl) throw error || new Error("Supabase did not return a signed URL.");
+        return data.signedUrl;
+      });
+      // Refresh successful signed URLs before their one-hour expiry.
+      signedUrlCache.set(cacheKey, { promise, expiresAt: Date.now() + 50 * 60 * 1000 });
+      try {
+        const url = await promise;
+        item._resolvedStorageBucket = bucket;
+        return url;
+      } catch (error) {
+        errors.push(`${bucket}: ${error.message || "URL failed"}`);
+        signedUrlCache.delete(cacheKey);
+      }
+    }
+
+    throw new Error(`Could not open this file from Gallery Storage. ${errors.join(" | ")}`);
   }
 
   function attachLazyImagePreview(preview, item) {
@@ -363,8 +407,12 @@
         img.alt = item.title || item.file_name;
         img.loading = "lazy";
         img.decoding = "async";
-        img.addEventListener("error", () => { img.remove(); }, { once: true });
-        placeholder.remove();
+        img.addEventListener("load", () => { placeholder.remove(); }, { once: true });
+        img.addEventListener("error", () => {
+          img.remove();
+          placeholder.textContent = "Preview unavailable";
+          placeholder.classList.add("rkg-preview-error");
+        }, { once: true });
         preview.prepend(img);
       } catch (error) {
         console.warn("Gallery preview unavailable", item.id, error);
@@ -378,19 +426,20 @@
 
   function makeCard(item) {
     const card = document.createElement("article");
+    const mediaKind = mediaKindOf(item);
     card.className = "rkg-media-card";
     const preview = document.createElement("div");
     preview.className = "rkg-media-preview";
-    if (item.media_kind === "image") attachLazyImagePreview(preview, item);
+    if (mediaKind === "image") attachLazyImagePreview(preview, item);
     else {
       const icon = document.createElement("span");
       icon.className = "rkg-media-icon";
-      icon.textContent = kindIcon(item.media_kind);
+      icon.textContent = kindIcon(mediaKind);
       preview.append(icon);
     }
     const badge = document.createElement("span");
     badge.className = "rkg-kind-badge";
-    badge.textContent = kindLabel(item.media_kind);
+    badge.textContent = kindLabel(mediaKind);
     preview.append(badge);
 
     const info = document.createElement("div");
@@ -452,15 +501,16 @@
   function render() {
     if (previewObserver) previewObserver.disconnect();
     const visible = filteredItems();
-    ui.grid.replaceChildren();
-    ui.total.textContent = String(totalRows || items.length);
-    ui.countLabel.textContent = `Showing ${visible.length} loaded · ${items.length} loaded of ${totalRows} total`;
+    const fragment = document.createDocumentFragment();
+    ui.total.textContent = String(items.length);
+    ui.countLabel.textContent = `Showing ${visible.length} · ${items.length} loaded${hasMoreItems ? " · More content available" : ""}`;
     if (!visible.length) {
-      ui.grid.append(emptyState("No content found", "Upload media or change the section, folder or search filter."));
+      fragment.append(emptyState("No content found", "Upload media or change the section, folder or search filter."));
     } else {
-      visible.forEach((item) => ui.grid.append(makeCard(item)));
+      visible.forEach((item) => fragment.append(makeCard(item)));
     }
-    if (ui.loadMore) ui.loadMore.hidden = nextOffset >= totalRows || loadingItems;
+    ui.grid.replaceChildren(fragment);
+    if (ui.loadMore) ui.loadMore.hidden = !hasMoreItems || loadingItems;
     renderFolders();
   }
 
@@ -471,51 +521,58 @@
     if (ui.loadMore) ui.loadMore.disabled = true;
     setMessage(reset ? "Loading Gallery content..." : "Loading more content...");
     try {
-      if (!user) {
+      if (!user || role !== "super_admin") {
         items = [];
         totalRows = 0;
         nextOffset = 0;
-        ui.grid.replaceChildren(emptyState("Sign in to access Gallery", "Sign in to view, organize and share your Gallery content."));
+        hasMoreItems = false;
+        ui.grid.replaceChildren(emptyState("Super Admin access required", "Gallery content is available only inside the Super Admin control center."));
         ui.total.textContent = "—";
-        setMessage("Please sign in to access Gallery.");
+        setMessage("Super Admin access required.");
         return;
       }
       if (reset) {
         items = [];
         totalRows = 0;
         nextOffset = 0;
+        hasMoreItems = false;
       }
+
       const from = nextOffset;
-      const to = from + PAGE_SIZE - 1;
-      const { data, error, count } = await db
+      // Fetch one extra row to detect pagination without a slow exact COUNT(*).
+      const { data, error } = await db
         .from("gallery_items")
-        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,visibility,share_expires_at,allow_download,comments_enabled,created_at,deleted_at,archived_at", { count: "exact" })
+        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,visibility,share_expires_at,allow_download,comments_enabled,created_at,deleted_at,archived_at")
         .is("deleted_at", null)
         .is("archived_at", null)
         .order("created_at", { ascending: false })
-        .range(from, to);
+        .range(from, from + PAGE_SIZE);
       if (error) throw error;
+
       const rows = data || [];
-      totalRows = Number.isFinite(count) ? count : (reset ? rows.length : totalRows);
+      const pageRows = rows.slice(0, PAGE_SIZE);
+      hasMoreItems = rows.length > PAGE_SIZE;
       const existing = new Set(items.map((item) => item.id));
-      rows.forEach((item) => { if (!existing.has(item.id)) items.push(item); });
-      nextOffset = from + rows.length;
+      pageRows.forEach((item) => { if (!existing.has(item.id)) items.push(item); });
+      nextOffset = from + pageRows.length;
+      totalRows = items.length;
       render();
       setMessage(items.length ? "Gallery content is ready. Use search, filters and folders to browse." : "No Gallery content has been uploaded yet.");
     } catch (error) {
       console.error("Gallery load failed", error);
       if (reset) items = [];
+      hasMoreItems = false;
       render();
       const hint = error.code === "PGRST205" || /schema cache|gallery_items/i.test(error.message || "")
         ? "Run the Gallery Phase 1 SQL setup, then refresh."
-        : "Check Gallery table access and Storage policies.";
+        : "Check Super Admin Gallery table access and Storage policies.";
       setMessage(`Gallery load failed: ${error.message || hint}`);
     } finally {
       loadingItems = false;
       if (ui.refresh) ui.refresh.disabled = false;
       if (ui.loadMore) {
         ui.loadMore.disabled = false;
-        ui.loadMore.hidden = nextOffset >= totalRows;
+        ui.loadMore.hidden = !hasMoreItems;
       }
     }
   }
@@ -555,6 +612,7 @@
   }
 
   function clearViewer() {
+    viewerRequestId += 1;
     ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
       try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
     });
@@ -583,61 +641,101 @@
   }
 
   async function openViewer(item, list = filteredItems(), explicitIndex = -1) {
+    const requestId = ++viewerRequestId;
+    const mediaKind = mediaKindOf(item);
+    const listIndex = explicitIndex >= 0 ? explicitIndex : list.findIndex((entry) => entry.id === item.id);
+    activeViewerItem = item;
+    activeViewerIndex = listIndex;
+    activeViewerUrl = null;
+    viewerImageScale = 1;
+    viewerImageRotation = 0;
+    ui.viewerTitle.textContent = item.title || item.file_name || "Media Viewer";
+    ui.viewerDescription.textContent = item.description || "";
+    ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)}`;
+    ui.viewerStage.replaceChildren();
+    ui.viewerStage.append(emptyState("Opening content…", "Creating a secure media link. This can take a moment for large files."));
+    ui.viewer.hidden = false;
+    document.body.style.overflow = "hidden";
     setMessage("Preparing viewer...");
+
     try {
       const url = await signedUrl(item);
+      if (requestId !== viewerRequestId) return;
       // Stop any media that may still be playing when moving between items.
       ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
         try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
       });
-      activeViewerItem = item;
       activeViewerUrl = url;
-      activeViewerIndex = explicitIndex >= 0 ? explicitIndex : list.findIndex((entry) => entry.id === item.id);
-      viewerImageScale = 1;
-      viewerImageRotation = 0;
-      ui.viewerTitle.textContent = item.title || item.file_name;
+      activeViewerIndex = listIndex;
+      ui.viewerTitle.textContent = item.title || item.file_name || "Media Viewer";
       ui.viewerDescription.textContent = item.description || "";
-      ui.viewerMeta.textContent = `${kindLabel(item.media_kind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${list.length}`;
+      ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${list.length}`;
       ui.viewerStage.replaceChildren();
-      ui.viewerSpeed.value = "1";
+      if (ui.viewerSpeed) ui.viewerSpeed.value = "1";
       setViewerControl("navigation", list.length > 1);
-      setViewerControl("image", item.media_kind === "image");
-      setViewerControl("playback", item.media_kind === "video" || item.media_kind === "audio");
-      setViewerControl("pdf", item.media_kind === "pdf");
+      setViewerControl("image", mediaKind === "image");
+      setViewerControl("playback", mediaKind === "video" || mediaKind === "audio");
+      setViewerControl("pdf", mediaKind === "pdf");
+
       let element;
-      if (item.media_kind === "image") {
+      if (mediaKind === "image") {
         element = document.createElement("img");
-        element.src = url; element.alt = item.title || item.file_name;
+        element.src = url;
+        element.alt = item.title || item.file_name || "Gallery image";
         element.dataset.rkgViewerImage = "true";
         element.decoding = "async";
+        element.addEventListener("error", () => {
+          if (requestId !== viewerRequestId) return;
+          ui.viewerStage.replaceChildren(emptyState("Image could not be displayed", "The secure URL was created, but this file could not be loaded. Check the file in Supabase Storage."));
+        }, { once: true });
         element.addEventListener("dblclick", () => {
           viewerImageScale = viewerImageScale > 1 ? 1 : 2;
           updateViewerImageTransform();
         });
-      } else if (item.media_kind === "video") {
-        element = document.createElement("video"); element.src = url; element.controls = true; element.playsInline = true; element.preload = "metadata";
-      } else if (item.media_kind === "audio") {
-        const wrapper = document.createElement("div"); wrapper.className = "rkg-audio-viewer-card";
+      } else if (mediaKind === "video") {
+        element = document.createElement("video");
+        element.src = url;
+        element.controls = true;
+        element.playsInline = true;
+        element.preload = "metadata";
+        element.addEventListener("error", () => {
+          if (requestId === viewerRequestId) ui.viewerStage.append(emptyState("Video could not be played", "Check that the uploaded video uses a supported format such as MP4 or WebM."));
+        }, { once: true });
+      } else if (mediaKind === "audio") {
+        const wrapper = document.createElement("div");
+        wrapper.className = "rkg-audio-viewer-card";
         const icon = document.createElement("div"); icon.className = "rkg-audio-viewer-art"; icon.textContent = "♫";
         const name = document.createElement("strong"); name.textContent = item.title || item.file_name;
-        element = document.createElement("audio"); element.src = url; element.controls = true; element.preload = "metadata";
+        element = document.createElement("audio");
+        element.src = url;
+        element.controls = true;
+        element.preload = "metadata";
+        element.addEventListener("error", () => {
+          if (requestId === viewerRequestId) wrapper.append(emptyState("Audio could not be played", "Check the audio format and the file stored in Supabase."));
+        }, { once: true });
         wrapper.append(icon, name, element);
         ui.viewerStage.append(wrapper);
-      } else {
+      } else if (mediaKind === "pdf") {
         element = document.createElement("iframe");
         element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
-        element.title = item.title || "PDF viewer"; element.loading = "lazy";
+        element.title = item.title || "PDF viewer";
+        element.loading = "eager";
         element.setAttribute("allow", "fullscreen");
+      } else {
+        throw new Error(`Unsupported Gallery file type: ${item.mime_type || mediaKind || "unknown"}`);
       }
-      if (item.media_kind !== "audio") ui.viewerStage.append(element);
+      if (mediaKind !== "audio") ui.viewerStage.append(element);
       renderViewerDetails(item);
       if (ui.viewerDownload) ui.viewerDownload.hidden = item.allow_download === false;
-      ui.viewer.hidden = false;
-      document.body.style.overflow = "hidden";
       setMessage("Opened in RK BlogSphere viewer.");
-      db.rpc("record_rkb_gallery_view", { p_item_id: item.id, p_share_token: null }).catch((error) => console.warn("Gallery view count unavailable", error));
+      db.rpc("record_rkb_gallery_view", { p_item_id: item.id, p_share_token: null })
+        .then(({ error }) => { if (error) console.warn("Gallery view count unavailable", error); })
+        .catch((error) => console.warn("Gallery view count unavailable", error));
       loadItemEngagement(item, null);
     } catch (error) {
+      if (requestId !== viewerRequestId) return;
+      console.error("Gallery viewer failed", item?.id, error);
+      ui.viewerStage.replaceChildren(emptyState("Content could not be opened", error.message || "Could not create a secure media link. Please check Storage permissions."));
       setMessage(`Viewer error: ${error.message || "Could not open this item."}`);
     }
   }
@@ -660,9 +758,16 @@
     if (item.allow_download === false) { setMessage("Downloads are disabled for this content."); return; }
     try {
       setMessage("Preparing download...");
-      const { data, error } = await db.storage.from(item.storage_bucket || LEGACY_BUCKET).download(item.storage_path);
-      if (error) throw error;
-      const url = URL.createObjectURL(data);
+      const buckets = [...new Set([item._resolvedStorageBucket, item.storage_bucket, BUCKET, LEGACY_BUCKET].filter(Boolean))];
+      let downloadData = null;
+      let downloadError = null;
+      for (const bucket of buckets) {
+        const result = await db.storage.from(bucket).download(item.storage_path);
+        if (!result.error && result.data) { downloadData = result.data; item._resolvedStorageBucket = bucket; break; }
+        downloadError = result.error || new Error(`Download failed from ${bucket}.`);
+      }
+      if (!downloadData) throw downloadError || new Error("The Gallery file could not be downloaded.");
+      const url = URL.createObjectURL(downloadData);
       const link = document.createElement("a");
       link.href = url; link.download = fileNameSafe(item.file_name);
       document.body.append(link); link.click(); link.remove();
@@ -683,7 +788,7 @@
 
   function openAccessSettings(item) {
     if (!user || !(ROLE_CAN_MANAGE.has(role) || item.uploaded_by === user.id)) {
-      setMessage("Only the content owner or an authorized manager can change access settings.");
+      setMessage("Only the Super Admin can change Gallery access settings.");
       return;
     }
     activeAccessItem = item;
@@ -900,6 +1005,7 @@
       if (error) throw error;
       items = items.filter((entry) => entry.id !== item.id);
       totalRows = Math.max(0, totalRows - 1);
+      nextOffset = Math.max(items.length, nextOffset - 1);
       render();
       setMessage("Content moved to Recycle Bin. Storage file has not been deleted.");
       loadAnalytics();
@@ -950,7 +1056,7 @@
   async function uploadFiles() {
     const selected = Array.from(ui.files.files || []);
     if (!selected.length) { setMessage("Select or drop image, video, audio or PDF files first."); return; }
-    if (!user || !ROLE_CAN_UPLOAD.has(role)) { setMessage("Contributor, Author, Editor, Admin or Super Admin access is required to upload Gallery content."); return; }
+    if (!user || !ROLE_CAN_UPLOAD.has(role)) { setMessage("Only the Super Admin can upload Gallery content."); return; }
     if (selected.length > MAX_BATCH_FILES) { setMessage(`Select up to ${MAX_BATCH_FILES} files per batch.`); return; }
 
     const valid = [];
@@ -1042,7 +1148,9 @@
   }
 
   async function init() {
+    const shell = document.querySelector(".rkg-shell");
     if (!window.supabase?.createClient || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
+      if (shell) shell.hidden = false;
       setMessage("Supabase is not configured. Check config.js.");
       ui.grid.append(emptyState("Gallery is not connected", "Check Supabase URL and public key."));
       return;
@@ -1050,6 +1158,11 @@
     db = typeof window.getRKSupabaseClient === "function"
       ? window.getRKSupabaseClient()
       : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+    if (!db) {
+      if (shell) shell.hidden = false;
+      setMessage("Supabase client could not be initialized. Check config.js.");
+      return;
+    }
     if ("IntersectionObserver" in window) {
       previewObserver = new IntersectionObserver((entries) => {
         entries.forEach((entry) => {
@@ -1057,15 +1170,21 @@
           previewObserver.unobserve(entry.target);
           entry.target._rkgLoadPreview?.();
         });
-      }, { rootMargin: "180px" });
+      }, { rootMargin: "140px", threshold: 0.01 });
     }
     try {
       await readUser();
       if (!user) { requireLogin(); return; }
+      if (role !== "super_admin") {
+        location.replace("dashboard.html");
+        return;
+      }
+      // The Gallery shell stays hidden until the server-backed role check passes.
+      if (shell) shell.hidden = false;
       await Promise.all([loadFolders(), loadItems(true)]);
     } catch (error) {
       console.error("Gallery initialization failed", error);
-      setMessage(`Could not initialize Gallery: ${error.message || "Please refresh."}`);
+      location.replace("dashboard.html");
     }
   }
 

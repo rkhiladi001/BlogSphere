@@ -18,7 +18,6 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
-    ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
@@ -44,7 +43,8 @@
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase5-users.html": ["super_admin"],
-    "phase6-analytics.html": ["super_admin"]
+    "phase6-analytics.html": ["super_admin"],
+    "gallery.html": ["super_admin"]
   };
 
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
@@ -185,7 +185,7 @@
     let session = null;
     // On Dashboard, allow the Supabase client time to restore the saved website
     // session from browser storage before deciding that the visitor is a guest.
-    const attempts = currentPage() === "dashboard.html" ? 8 : 1;
+    const attempts = ["dashboard.html", "gallery.html"].includes(currentPage()) ? 8 : 1;
     for (let attempt = 0; attempt < attempts; attempt += 1) {
       const { data, error } = await db.auth.getSession();
       if (!error && data?.session?.user) {
@@ -930,7 +930,7 @@
     // app.js waits for the shared Supabase session, then renders a role-specific
     // dashboard or a sign-in prompt. This prevents false guest redirects.
     if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
-      location.replace("index.html");
+      location.replace(pageName === "gallery.html" ? "dashboard.html" : "index.html");
       return;
     }
 
