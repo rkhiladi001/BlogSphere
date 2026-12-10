@@ -108,3 +108,10 @@
   .rkg-comment-form{grid-template-columns:1fr}
   .rkg-comment-form button{width:100%}
 }
+
+/* Phase 4: analytics and recycle-bin cards */
+.rkg-metric-card{display:flex;flex-direction:column;gap:5px;padding:16px;border:1px solid var(--rkg-border,#dbe3ef);border-radius:14px;background:var(--rkg-card,#fff);min-width:0}
+.rkg-metric-card strong{font-size:1.55rem;line-height:1.2;color:var(--rkg-text,#172554)}
+.rkg-metric-card span{font-weight:700}.rkg-metric-card small{color:var(--rkg-muted,#64748b)}
+#rkg-trash-list{display:grid;gap:10px;margin-top:14px}.rkg-folder-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid var(--rkg-border,#dbe3ef);border-radius:12px;background:var(--rkg-card,#fff)}
+@media(max-width:600px){.rkg-folder-row{align-items:flex-start;flex-direction:column}.rkg-metric-card{padding:12px}}

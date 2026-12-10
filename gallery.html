@@ -8,7 +8,7 @@
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1">
-  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase3-v1">
+  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase4-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
@@ -59,6 +59,13 @@
         <button id="rkg-create-folder" class="rkg-secondary" type="button">Create Folder</button>
       </div>
       <div id="rkg-folder-list" class="rkg-folder-list" aria-live="polite"></div>
+    </section>
+
+    <section id="rkg-advanced-panel" class="rkg-panel" hidden>
+      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">PHASE 4 · ADVANCED MANAGEMENT</span><h2>Media Analytics & Recycle Bin</h2><p>Review storage usage, media activity and restore recently deleted items.</p></div></div>
+      <div id="rkg-analytics-cards" class="rkg-upload-grid" aria-live="polite"><p>Loading analytics…</p></div>
+      <div class="rkg-upload-actions"><button id="rkg-analytics-refresh" class="rkg-secondary" type="button">Refresh Analytics</button><button id="rkg-trash-toggle" class="rkg-secondary" type="button">Open Recycle Bin</button></div>
+      <div id="rkg-trash-list" class="rkg-folder-list" hidden aria-live="polite"></div>
     </section>
 
     <section class="rkg-library-panel">
@@ -133,7 +140,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261210-gallery-phase3-v1"></script>
+  <script src="gallery.js?v=20261210-gallery-phase4-v1"></script>
   <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body>

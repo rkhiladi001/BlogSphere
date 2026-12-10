@@ -28,6 +28,7 @@
   const SECTION_LABELS = { images:"Images", videos:"Videos", audio:"Audio", pdfs:"PDFs", general:"General" };
   const ui = {
     total:$("rkg-total-count"), message:$("rkg-message"), grid:$("rkg-grid"), refresh:$("rkg-refresh"),
+    advancedPanel:$("rkg-advanced-panel"), analyticsCards:$("rkg-analytics-cards"), analyticsRefresh:$("rkg-analytics-refresh"), trashToggle:$("rkg-trash-toggle"), trashList:$("rkg-trash-list"),
     panel:$("rkg-upload-panel"), files:$("rkg-files"), upload:$("rkg-upload"), uploadFolder:$("rkg-upload-folder"),
     uploadTitle:$("rkg-upload-title"), progress:$("rkg-upload-progress"), progressBar:$("rkg-progress-bar"),
     dropzone:$("rkg-dropzone"), folderPanel:$("rkg-folder-panel"), folderName:$("rkg-folder-name"),
@@ -109,6 +110,7 @@
     const canUpload = ROLE_CAN_UPLOAD.has(role);
     ui.panel.hidden = !canUpload;
     ui.folderPanel.hidden = !canManage;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !canManage;
   }
 
   function folderPath(folderId, seen = new Set()) {
@@ -292,6 +294,7 @@
       const { error } = await db.from("gallery_folders").delete().eq("id", folder.id);
       if (error) throw error;
       await Promise.all([loadFolders(), loadItems(true)]);
+      if (ROLE_CAN_MANAGE.has(role)) loadAnalytics();
       setMessage("Folder deleted. Media files remain in Gallery.");
     } catch (error) {
       setMessage(`Could not delete folder: ${error.message || "Please try again."}`);
@@ -486,7 +489,9 @@
       const to = from + PAGE_SIZE - 1;
       const { data, error, count } = await db
         .from("gallery_items")
-        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,visibility,share_expires_at,allow_download,comments_enabled,created_at", { count: "exact" })
+        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,visibility,share_expires_at,allow_download,comments_enabled,created_at,deleted_at,archived_at", { count: "exact" })
+        .is("deleted_at", null)
+        .is("archived_at", null)
         .order("created_at", { ascending: false })
         .range(from, to);
       if (error) throw error;
@@ -889,25 +894,57 @@
   }
 
   async function deleteItem(item) {
-    if (!window.confirm(`Delete “${item.title || item.file_name}” from the Gallery?`)) return;
+    if (!window.confirm(`Move “${item.title || item.file_name}” to Recycle Bin? It can be restored for 30 days.`)) return;
     try {
-      if ((item.storage_bucket || BUCKET) === LEGACY_BUCKET) {
-        // Remove the source legacy metadata too; otherwise the next compatibility
-        // migration would re-import the deleted image into gallery_items.
-        const { error: legacyRowError } = await db.from("gallery_images").delete().eq("storage_path", item.storage_path);
-        if (legacyRowError) throw legacyRowError;
-      }
-      const { error: rowError } = await db.from("gallery_items").delete().eq("id", item.id);
-      if (rowError) throw rowError;
-      const { error: fileError } = await db.storage.from(item.storage_bucket || BUCKET).remove([item.storage_path]);
-      if (fileError) console.warn("Gallery record deleted but storage cleanup failed", fileError);
+      const { error } = await db.from("gallery_items").update({ deleted_at: new Date().toISOString() }).eq("id", item.id);
+      if (error) throw error;
       items = items.filter((entry) => entry.id !== item.id);
       totalRows = Math.max(0, totalRows - 1);
       render();
-      setMessage("Gallery item deleted.");
-    } catch (error) {
-      setMessage(`Delete failed: ${error.message || "Please try again."}`);
-    }
+      setMessage("Content moved to Recycle Bin. Storage file has not been deleted.");
+      loadAnalytics();
+    } catch (error) { setMessage(`Could not move content to Recycle Bin: ${error.message || "Please run Phase 4 SQL."}`); }
+  }
+
+  function metricCard(label, value, note) {
+    const box = document.createElement("div"); box.className = "rkg-metric-card";
+    const strong = document.createElement("strong"); strong.textContent = value;
+    const title = document.createElement("span"); title.textContent = label;
+    const small = document.createElement("small"); small.textContent = note || "";
+    box.append(strong, title, small); return box;
+  }
+
+  async function loadAnalytics() {
+    if (!ui.analyticsCards || !user || !ROLE_CAN_MANAGE.has(role)) return;
+    ui.analyticsCards.replaceChildren();
+    try {
+      const { data, error } = await db.rpc("rkb_gallery_admin_analytics");
+      if (error) throw error;
+      const stats = data || {};
+      ui.analyticsCards.append(
+        metricCard("Active media",String(stats.active_items ?? 0),"Not archived or deleted"),
+        metricCard("Views",String(stats.total_views ?? 0),"Recorded viewer opens"),
+        metricCard("Likes",String(stats.total_likes ?? 0),"Across Gallery items"),
+        metricCard("Comments",String(stats.total_comments ?? 0),"All moderation statuses"),
+        metricCard("Tracked storage",bytesText(stats.storage_bytes ?? 0),"Active Gallery records")
+      );
+    } catch(error) { ui.analyticsCards.textContent = `Analytics unavailable: ${error.message||"Run Phase 4 SQL and refresh."}`; }
+  }
+
+  async function loadTrash() {
+    if (!ui.trashList || !ROLE_CAN_MANAGE.has(role)) return;
+    ui.trashList.hidden = false; ui.trashList.textContent = "Loading Recycle Bin…";
+    const { data, error } = await db.from("gallery_items").select("id,title,file_name,deleted_at").not("deleted_at","is",null).order("deleted_at",{ascending:false}).limit(100);
+    if (error) { ui.trashList.textContent = `Recycle Bin unavailable: ${error.message}`; return; }
+    ui.trashList.replaceChildren();
+    if (!data?.length) { ui.trashList.textContent = "Recycle Bin is empty."; return; }
+    data.forEach(item=>{
+      const row=document.createElement("div"); row.className="rkg-folder-row";
+      const label=document.createElement("span"); label.textContent=`${item.title||item.file_name} · deleted ${new Date(item.deleted_at).toLocaleDateString()}`;
+      const restore=document.createElement("button"); restore.type="button"; restore.className="rkg-secondary"; restore.textContent="Restore";
+      restore.addEventListener("click",async()=>{ restore.disabled=true; const {error:restoreError}=await db.from("gallery_items").update({deleted_at:null}).eq("id",item.id); if(restoreError){setMessage(restoreError.message);restore.disabled=false;return;} row.remove(); loadItems(true); loadAnalytics(); });
+      row.append(label,restore); ui.trashList.append(row);
+    });
   }
 
   async function uploadFiles() {
@@ -1032,6 +1069,8 @@
     }
   }
 
+  ui.analyticsRefresh?.addEventListener("click", loadAnalytics);
+  ui.trashToggle?.addEventListener("click", () => { if (ui.trashList.hidden) loadTrash(); else ui.trashList.hidden = true; });
   ui.refresh?.addEventListener("click", async () => {
     try { await Promise.all([loadFolders(), loadItems(true)]); }
     catch (error) { setMessage(error.message || "Refresh failed."); }
