@@ -416,29 +416,35 @@
 
   // LOAD USER PROFILE
   async function loadProfile() {
-    if (!state.session?.user || !state.db) return;
+    if (!state.session?.user || !state.db) return null;
 
     try {
-      const { data, error } = await state.db
+      // Use the same minimal profile fields as the shared header. A broad
+      // select('*') can be blocked by column grants/RLS and must not prevent
+      // an already-authenticated member from entering the Dashboard.
+      const profileRequest = state.db
         .from('profiles')
-        .select('*')
+        .select('id,role,full_name,username,avatar_url')
         .eq('id', state.session.user.id)
         .maybeSingle();
-
+      const timeout = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error('Profile lookup timed out')), 5000)
+      );
+      const { data, error } = await Promise.race([profileRequest, timeout]);
       if (error) throw error;
-
       state.profile = data || null;
-
-      if (!state.profile) {
-        console.warn('User profile not found.');
-      }
-
+      return state.profile;
     } catch (error) {
       console.error('Profile loading error:', error);
-      state.profile = null;
+      // Fall back to the profile already obtained by the shared header.
+      const headerContext = window.RK_HEADER?.getContext?.();
+      if (headerContext?.session?.user?.id === state.session?.user?.id && headerContext.profile) {
+        state.profile = headerContext.profile;
+      } else {
+        state.profile = state.profile || null;
+      }
+      return state.profile;
     }
-
-    renderAuth();
   }
 
   // OPEN PROFILE
@@ -1837,33 +1843,49 @@
     state.session = session || null;
     state.lastAuthUserId = session?.user?.id || null;
 
-    if (session?.user) {
-      await loadProfile();
-    } else {
+    if (!session?.user) {
       state.profile = null;
       state.userPosts = [];
       state.allUsers = [];
+      renderAuth();
+      setupPageAccess();
+      if ($('dashboardAuthStatus')) {
+        $('dashboardAuthStatus').hidden = false;
+        $('dashboardAuthStatus').textContent = 'You are not signed in. Please sign in with your website account to continue.';
+      }
+      return;
     }
 
+    // Reuse the profile that the shared header has already fetched, when ready.
+    const headerContext = window.RK_HEADER?.getContext?.();
+    if (headerContext?.session?.user?.id === session.user.id && headerContext.profile) {
+      state.profile = headerContext.profile;
+    }
+
+    // IMPORTANT: show the signed-in Dashboard immediately. Profile lookup is
+    // supplementary and cannot leave the page stuck on the guest/login panel.
     renderAuth();
     setupPageAccess();
     if ($('dashboardAuthStatus')) {
-      $('dashboardAuthStatus').hidden = !session?.user;
-      $('dashboardAuthStatus').textContent = session?.user
-        ? `Welcome back, ${getUserName()}. Your Dashboard is connected to your website login.`
-        : 'You are not signed in. Please sign in with your website account to continue.';
+      $('dashboardAuthStatus').hidden = false;
+      $('dashboardAuthStatus').textContent = 'Website login detected. Loading your role-based workspace…';
     }
 
-    // Keep the shared two-row header in sync with the current user's role/profile.
+    await loadProfile();
+    renderAuth();
+    setupPageAccess();
+    if ($('dashboardAuthStatus')) {
+      $('dashboardAuthStatus').textContent = `Welcome back, ${getUserName()}. Your Dashboard is connected to your website login.`;
+    }
+
+    // Header refresh is non-blocking: a slow notification/settings request
+    // must never hold the Dashboard in its loading state.
     if (window.RK_HEADER?.refresh) {
-      try {
-        await window.RK_HEADER.refresh();
-      } catch (headerError) {
+      Promise.resolve(window.RK_HEADER.refresh()).catch(headerError => {
         console.warn('RK BlogSphere header refresh failed:', headerError);
-      }
+      });
     }
 
-    // Return users to Gallery after signing in from its download control.
     if (session?.user) {
       try {
         const destination = localStorage.getItem('rkb_after_login');
@@ -1919,7 +1941,13 @@
         state.authSubscription = listenerData?.subscription || null;
       }
 
-      const session = await getInitialSession();
+      let session = await getInitialSession();
+      // The shared header may have restored the session first on this page.
+      // Reuse its verified session if the app client's first storage read races.
+      if (!session) {
+        const headerSession = window.RK_HEADER?.getSession?.();
+        if (headerSession?.user) session = headerSession;
+      }
       await handleAuthState(session);
 
       // Support legacy login links and ensure return to the current protected page.

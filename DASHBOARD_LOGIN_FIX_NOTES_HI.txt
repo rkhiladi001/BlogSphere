@@ -1,0 +1,13 @@
+RK BlogSphere Dashboard Login Fix
+
+Screenshot se confirm hua ki shared header signed-in Super Admin ko dikha raha tha, lekin Dashboard guest panel par atka tha.
+
+Fixes:
+1. Shared header ka verified session/profile app ke saath share kiya.
+2. Dashboard ko authenticated state pehle render karne diya; profile query ab dashboard ko block nahi karegi.
+3. Profile lookup ko minimal columns aur 5-second timeout diya.
+4. Profile lookup fail/slow ho to shared header profile fallback use hota hai.
+5. Header refresh ko non-blocking kiya.
+6. Dashboard asset cache versions bump kiye.
+
+Supabase URL/key, database schema aur SQL policies change nahi ki gayi.

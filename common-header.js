@@ -731,6 +731,11 @@
 
     window.RK_HEADER = {
       role: context.role,
+      // Expose the exact auth context already verified by the shared header.
+      // Dashboard and other modules can reuse this instead of creating a second
+      // independent auth lookup during page startup.
+      getContext: () => activeHeaderContext,
+      getSession: () => activeHeaderContext?.session || null,
       refresh: async () => {
         const next = await getAuthContext();
         activeHeaderContext = next;
