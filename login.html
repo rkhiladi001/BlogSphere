@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="//zyajlhvpccoftutarkot.supabase.co">
   <meta name="theme-color" content="#24145f">
   <meta name="robots" content="noindex,nofollow">
   <title>Sign In | RK BlogSphere</title>
@@ -58,7 +60,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="common-header.js?v=20261210-login-shell-nav-v4"></script>
+  <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script>
   (() => {
     'use strict';
@@ -73,61 +75,6 @@
       box.style.color = isError ? '#b42332' : '#16804a';
     }
 
-    function renderAuthRunningTicker(raw) {
-      let rows = raw;
-      if (typeof rows === 'string') {
-        try { rows = JSON.parse(rows || '[]'); } catch (_) { rows = []; }
-      }
-      if (!Array.isArray(rows)) return;
-      rows = rows.filter(item => item && typeof item.text === 'string' && item.text.trim()).slice(0, 30);
-      if (!rows.length) return; // Keep the built-in fallback announcements.
-      const track = $('authRunningTrack');
-      if (!track) return;
-      track.replaceChildren();
-      for (const duplicate of [false, true]) {
-        const group = document.createElement('div');
-        group.className = 'auth-running-group';
-        if (duplicate) group.setAttribute('aria-hidden', 'true');
-        rows.forEach((item, index) => {
-          let link = '';
-          if (typeof item.url === 'string' && item.url.trim()) {
-            try {
-              const candidate = new URL(item.url.trim(), location.href);
-              if (candidate.protocol === 'https:' || candidate.protocol === 'http:') link = candidate.href;
-            } catch (_) {}
-          }
-          const node = link ? document.createElement('a') : document.createElement('span');
-          node.textContent = item.text.trim().slice(0, 160);
-          if (link) {
-            node.href = link;
-            node.rel = 'noopener noreferrer';
-            if (new URL(link).origin !== location.origin) node.target = '_blank';
-            if (duplicate) node.tabIndex = -1;
-          }
-          group.appendChild(node);
-          const separator = document.createElement('b');
-          separator.className = 'auth-running-sep';
-          separator.textContent = '✦';
-          group.appendChild(separator);
-        });
-        track.appendChild(group);
-      }
-      const length = rows.reduce((sum, item) => sum + item.text.length, 0);
-      track.style.animationDuration = `${Math.max(24, Math.min(70, 20 + length * 0.12))}s`;
-    }
-
-    async function loadAuthRunningTicker() {
-      try {
-        const db = getClient();
-        if (!db) return;
-        const { data, error } = await db.rpc('get_public_header_ticker');
-        if (error) throw error;
-        renderAuthRunningTicker(data);
-      } catch (error) {
-        console.warn('RK BlogSphere login announcements could not be loaded:', error);
-      }
-    }
-
     function getClient() {
       if (client) return client;
       if (typeof window.getRKSupabaseClient === 'function') {
@@ -136,40 +83,6 @@
         client = window.supabase.createClient(window.BLOGSPHERE_CONFIG.SUPABASE_URL, window.BLOGSPHERE_CONFIG.SUPABASE_ANON_KEY);
       }
       return client;
-    }
-
-    function applyLoginSiteLogo(rawURL) {
-      const logoURL = String(rawURL || '').trim();
-      if (!logoURL) return;
-      document.querySelectorAll('.auth-visual .brand img, .mobile-brand img, link[rel~="icon"]').forEach(node => {
-        if (node instanceof HTMLImageElement) node.src = logoURL;
-        else node.href = logoURL;
-      });
-    }
-
-    async function loadLoginSiteLogo() {
-      const db = getClient();
-      if (!db) return;
-      try {
-        const { data, error } = await db.rpc('get_public_site_logo');
-        if (error) throw error;
-        const value = typeof data === 'string' ? data.trim() : '';
-        if (value && /^https:\/\/[^\s]+$/i.test(value)) {
-          applyLoginSiteLogo(value);
-          return;
-        }
-      } catch (error) {
-        console.warn('RK BlogSphere public logo RPC unavailable on login:', error);
-      }
-      // Compatibility fallback for installations that already allow public reads.
-      try {
-        const { data, error } = await db.from('site_settings').select('value').eq('key', 'site_logo_url').maybeSingle();
-        if (error) throw error;
-        const value = typeof data?.value === 'string' ? data.value.trim() : '';
-        if (value) applyLoginSiteLogo(value);
-      } catch (error) {
-        console.warn('RK BlogSphere site logo fallback could not be loaded on login:', error);
-      }
     }
 
     function setMode(nextMode, updateUrl = true) {
@@ -278,7 +191,6 @@
     });
 
     setMode(mode, false);
-    loadLoginSiteLogo();
     // Keep the login form visible even when the Supabase CDN or client is unavailable.
     if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {
       showMessage('Login form is ready, but the secure login library could not load. Check your internet connection and refresh.', true);

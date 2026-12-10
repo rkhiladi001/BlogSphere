@@ -485,7 +485,7 @@
     try {
       const { data, error } = await db
         .from("notifications")
-        .select("*")
+        .select("id,title,message,content,post_id,is_read,created_at")
         .eq("user_id", context.session.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -648,17 +648,36 @@
     };
   }
 
+  const SITE_LOGO_SELECTOR = [
+    "img.rk-header-logo-img", "img.rk-footer-logo", "img.rkb-logo-image",
+    "img.rk-home-brand-logo", ".rkb-home-brandline img", ".brand img",
+    ".mobile-brand img", ".rk-footer-brand-link img",
+    'img[src*="rk-blogspheere-logo.png"]',
+    'img[src*="rk-blogsphere-header-logo.png"]'
+  ].join(",");
+
+  function scanSiteLogoNodes(root, logoURL) {
+    if (!root || !logoURL) return;
+    if (root instanceof HTMLImageElement && isSiteLogoImage(root)) {
+      applySiteLogoToImage(root, logoURL);
+    }
+    if (typeof root.querySelectorAll === "function") {
+      root.querySelectorAll(SITE_LOGO_SELECTOR).forEach(img => applySiteLogoToImage(img, logoURL));
+    }
+  }
+
   function applySiteLogoEverywhere(rawURL) {
     const logoURL = settingValue(rawURL).trim();
     if (!logoURL) return;
     currentSiteLogoURL = logoURL;
     window.RK_SITE_LOGO_URL = logoURL;
 
-    document.querySelectorAll("img").forEach(img => applySiteLogoToImage(img, logoURL));
+    // Update only known brand-logo nodes instead of scanning every image on every page.
+    scanSiteLogoNodes(document, logoURL);
 
     // Keep browser tab icon and share previews in sync with the selected brand logo.
     const iconLinks = document.querySelectorAll('link[rel~="icon"]');
-    if (iconLinks.length) iconLinks.forEach(link => { link.href = logoURL; });
+    if (iconLinks.length) iconLinks.forEach(link => { if (link.href !== logoURL) link.href = logoURL; });
     else {
       const icon = document.createElement("link");
       icon.rel = "icon";
@@ -666,19 +685,18 @@
       document.head.appendChild(icon);
     }
     const ogImage = document.querySelector('meta[property="og:image"]');
-    if (ogImage) ogImage.content = logoURL;
+    if (ogImage && ogImage.content !== logoURL) ogImage.content = logoURL;
     const twitterImage = document.querySelector('meta[name="twitter:image"]');
-    if (twitterImage) twitterImage.content = logoURL;
+    if (twitterImage && twitterImage.content !== logoURL) twitterImage.content = logoURL;
 
-    // Some logo elements (for example home article cards) are created after page load.
-    // Observe inserted nodes so they automatically receive the same saved site logo.
+    // Observe inserted logo nodes only; ordinary article images are ignored.
     if (!siteLogoObserver && document.body && "MutationObserver" in window) {
       siteLogoObserver = new MutationObserver(records => {
-        records.forEach(record => record.addedNodes.forEach(node => {
-          if (!(node instanceof Element)) return;
-          if (node instanceof HTMLImageElement) applySiteLogoToImage(node, currentSiteLogoURL);
-          node.querySelectorAll?.("img").forEach(img => applySiteLogoToImage(img, currentSiteLogoURL));
-        }));
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (node instanceof Element) scanSiteLogoNodes(node, currentSiteLogoURL);
+          }
+        }
       });
       siteLogoObserver.observe(document.body, { childList: true, subtree: true });
     }
@@ -765,88 +783,98 @@
       return;
     }
 
-    // These public-safe RPCs work even when site_settings has no anon SELECT policy.
-    await loadPublicRunningMessages(db);
-    await loadPublicSiteLogo(db);
+    // Run independent public RPCs and the small settings query concurrently.
+    // The previous sequential flow added multiple network round-trips to every page load.
+    const settingsKeys = [
+      "site_name", "site_logo_url", "ui_theme", "header_color", "footer_color",
+      "text_color", "background_color", "primary_color", "public_links"
+    ];
+    const results = await Promise.allSettled([
+      loadPublicRunningMessages(db),
+      loadPublicSiteLogo(db),
+      db.from("site_settings").select("key,value").in("key", settingsKeys)
+    ]);
 
-    try {
-      const { data, error } = await db.from("site_settings").select("key,value");
-      if (error) throw error;
-
-      const settings = {};
-      (data || []).forEach(row => { settings[row.key] = row.value; });
-
-      const logo = document.getElementById("rkHeaderLogo");
-      const footerLogo = document.querySelector(".rk-footer-logo");
-      const brandName = document.querySelector(".rk-brand-name");
-      const footerBrandName = document.querySelector(".rk-footer-site-name");
-      const footerCopyrightName = document.querySelector(".rk-footer-copyright-name");
-      if (brandName && settingValue(settings.site_name).trim()) {
-        brandName.textContent = settingValue(settings.site_name).trim();
-      }
-      if (footerBrandName && settingValue(settings.site_name).trim()) {
-        footerBrandName.textContent = settingValue(settings.site_name).trim();
-      }
-      if (footerCopyrightName && settingValue(settings.site_name).trim()) {
-        footerCopyrightName.textContent = settingValue(settings.site_name).trim();
-      }
-      const logoURL = settingValue(settings.site_logo_url).trim() || DEFAULT_LOGO;
-      // One saved Super Admin logo is reused across every site-brand image.
-      applySiteLogoEverywhere(logoURL);
-      if (logo) logo.dataset.rkSiteLogo = "true";
-      if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
-
-      const themeMap = {
-        classic: ["#f7f8fc", "#1d4ed8", "#ffffff", "#172033"],
-        dark: ["#101827", "#60a5fa", "#1f2937", "#f3f4f6"],
-        ocean: ["#eaf7fb", "#087e8b", "#ffffff", "#15354a"],
-        forest: ["#eef6ef", "#26734d", "#ffffff", "#183328"],
-        sunset: ["#fff4ed", "#e45b35", "#ffffff", "#42251f"],
-        royal: ["#f3efff", "#6842c2", "#ffffff", "#2b2145"],
-        rose: ["#fff1f5", "#c83e75", "#ffffff", "#4a2436"],
-        minimal: ["#f5f5f5", "#444444", "#ffffff", "#222222"],
-        gold: ["#fbf7eb", "#987313", "#ffffff", "#3b321d"],
-        neon: ["#11121c", "#a855f7", "#222337", "#f8fafc"]
-      };
-
-      const theme = themeMap[settingValue(settings.ui_theme)];
-      if (theme) {
-        document.documentElement.dataset.rkTheme = settingValue(settings.ui_theme);
-        document.documentElement.style.setProperty("--rk-custom-background_color", theme[0]);
-        document.documentElement.style.setProperty("--rk-custom-primary_color", theme[1]);
-        document.documentElement.style.setProperty("--rk-custom-text_color", theme[3]);
-        document.body.style.backgroundColor = theme[0];
-        document.body.style.color = theme[3];
-      }
-
-      ["header_color", "footer_color", "text_color", "background_color", "primary_color"].forEach(key => {
-        const value = settingValue(settings[key]).trim();
-        if (value) document.documentElement.style.setProperty(`--rk-custom-${key}`, value);
-      });
-
-      const topHeader = document.querySelector(".rk-top-header");
-      const navHeader = document.querySelector(".rk-nav-header");
-      const headerColor = settingValue(settings.header_color).trim();
-      const primaryColor = settingValue(settings.primary_color).trim();
-      if (topHeader && headerColor) topHeader.style.background = headerColor;
-      if (navHeader && primaryColor) navHeader.style.background = primaryColor;
-
-      document.querySelectorAll("footer").forEach(footer => {
-        const footerColor = settingValue(settings.footer_color).trim();
-        const textColor = settingValue(settings.text_color).trim();
-        if (footerColor) footer.style.backgroundColor = footerColor;
-        if (textColor) footer.style.color = textColor;
-      });
-
-      const backgroundColor = settingValue(settings.background_color).trim();
-      const textColor = settingValue(settings.text_color).trim();
-      if (backgroundColor) document.body.style.backgroundColor = backgroundColor;
-      if (textColor) document.body.style.color = textColor;
-
-      renderPublicLinks(settings.public_links || []);
-    } catch (error) {
-      console.warn("RK BlogSphere site settings could not be loaded:", error);
+    const settingsResult = results[2];
+    if (settingsResult.status !== "fulfilled" || settingsResult.value?.error) {
+      const error = settingsResult.status === "rejected"
+        ? settingsResult.reason
+        : settingsResult.value?.error;
+      console.warn("RK BlogSphere public site settings unavailable:", error);
+      return;
     }
+
+    const settings = {};
+    (settingsResult.value.data || []).forEach(row => { settings[row.key] = row.value; });
+
+    const logo = document.getElementById("rkHeaderLogo");
+    const footerLogo = document.querySelector(".rk-footer-logo");
+    const brandName = document.querySelector(".rk-brand-name");
+    const footerBrandName = document.querySelector(".rk-footer-site-name");
+    const footerCopyrightName = document.querySelector(".rk-footer-copyright-name");
+    if (brandName && settingValue(settings.site_name).trim()) {
+      brandName.textContent = settingValue(settings.site_name).trim();
+    }
+    if (footerBrandName && settingValue(settings.site_name).trim()) {
+      footerBrandName.textContent = settingValue(settings.site_name).trim();
+    }
+    if (footerCopyrightName && settingValue(settings.site_name).trim()) {
+      footerCopyrightName.textContent = settingValue(settings.site_name).trim();
+    }
+    const logoURL = settingValue(settings.site_logo_url).trim();
+    // The public logo RPC already applies the same URL. Apply the table value only when it differs.
+    if (logoURL && logoURL !== currentSiteLogoURL) applySiteLogoEverywhere(logoURL);
+    if (logo) logo.dataset.rkSiteLogo = "true";
+    if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
+
+    const themeMap = {
+      classic: ["#f7f8fc", "#1d4ed8", "#ffffff", "#172033"],
+      dark: ["#101827", "#60a5fa", "#1f2937", "#f3f4f6"],
+      ocean: ["#eaf7fb", "#087e8b", "#ffffff", "#15354a"],
+      forest: ["#eef6ef", "#26734d", "#ffffff", "#183328"],
+      sunset: ["#fff4ed", "#e45b35", "#ffffff", "#42251f"],
+      royal: ["#f3efff", "#6842c2", "#ffffff", "#2b2145"],
+      rose: ["#fff1f5", "#c83e75", "#ffffff", "#4a2436"],
+      minimal: ["#f5f5f5", "#444444", "#ffffff", "#222222"],
+      gold: ["#fbf7eb", "#987313", "#ffffff", "#3b321d"],
+      neon: ["#11121c", "#a855f7", "#222337", "#f8fafc"]
+    };
+
+    const theme = themeMap[settingValue(settings.ui_theme)];
+    if (theme) {
+      document.documentElement.dataset.rkTheme = settingValue(settings.ui_theme);
+      document.documentElement.style.setProperty("--rk-custom-background_color", theme[0]);
+      document.documentElement.style.setProperty("--rk-custom-primary_color", theme[1]);
+      document.documentElement.style.setProperty("--rk-custom-text_color", theme[3]);
+      document.body.style.backgroundColor = theme[0];
+      document.body.style.color = theme[3];
+    }
+
+    ["header_color", "footer_color", "text_color", "background_color", "primary_color"].forEach(key => {
+      const value = settingValue(settings[key]).trim();
+      if (value) document.documentElement.style.setProperty(`--rk-custom-${key}`, value);
+    });
+
+    const topHeader = document.querySelector(".rk-top-header");
+    const navHeader = document.querySelector(".rk-nav-header");
+    const headerColor = settingValue(settings.header_color).trim();
+    const primaryColor = settingValue(settings.primary_color).trim();
+    if (topHeader && headerColor) topHeader.style.background = headerColor;
+    if (navHeader && primaryColor) navHeader.style.background = primaryColor;
+
+    document.querySelectorAll("footer").forEach(footer => {
+      const footerColor = settingValue(settings.footer_color).trim();
+      const textColor = settingValue(settings.text_color).trim();
+      if (footerColor) footer.style.backgroundColor = footerColor;
+      if (textColor) footer.style.color = textColor;
+    });
+
+    const backgroundColor = settingValue(settings.background_color).trim();
+    const textColor = settingValue(settings.text_color).trim();
+    if (backgroundColor) document.body.style.backgroundColor = backgroundColor;
+    if (textColor) document.body.style.color = textColor;
+
+    renderPublicLinks(settings.public_links || []);
   }
 
   async function initializeHeader() {
@@ -866,9 +894,11 @@
     renderNavigation(context.role);
     renderAuth(context);
     renderFooter(context.role);
-    await applySiteSettings();
     applyDisplayMode(getInitialDisplayMode());
-    await loadHeaderNotifications(context);
+    await Promise.allSettled([
+      applySiteSettings(),
+      loadHeaderNotifications(context)
+    ]);
 
     const authClient = getClient();
     if (authClient && !window.__rkHeaderAuthListener) {
@@ -918,9 +948,11 @@
         renderNavigation(next.role);
         renderAuth(next);
         renderFooter(next.role);
-        await applySiteSettings();
         applyDisplayMode(getInitialDisplayMode());
-        await loadHeaderNotifications(next);
+        await Promise.allSettled([
+          applySiteSettings(),
+          loadHeaderNotifications(next)
+        ]);
         return next.role;
       }
     };
