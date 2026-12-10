@@ -25,6 +25,7 @@ const statusBox = $("p5Status");
 const appBox = $("p5App");
 
 let users = [];
+let userListProfileFallback = false;
 let logs = [];
 let articles = [];
 let articleCategories = [];
@@ -364,17 +365,33 @@ async function loadUsers() {
   if (table) table.innerHTML = '<tr><td colspan="9">Loading user accounts from Supabase Auth…</td></tr>';
   setText("p5UserInfo", "Connecting to the secure user service…");
   try {
-    const result = await callUserAdmin("list_users");
-    users = Array.isArray(result.users) ? result.users : [];
+    try {
+      const result = await callUserAdmin("list_users");
+      userListProfileFallback = false;
+      users = Array.isArray(result.users) ? result.users : [];
+      setText("p5UserInfo", `Loaded ${users.length} user account(s). Profile and Auth account information are combined from the protected server service.`);
+    } catch (edgeError) {
+      // Safe fallback: the profiles RLS policy allows directory reads only for Super Admin.
+      // Auth-only metadata is left explicitly unavailable rather than guessed.
+      const { data, error } = await db.from("profiles")
+        .select("id,email,username,full_name,bio,avatar_url,role,phone,created_at,updated_at")
+        .order("created_at", { ascending: false });
+      if (error) throw new Error(`Secure user service: ${edgeError.message}. Profiles fallback also failed: ${error.message}`);
+      userListProfileFallback = true;
+      users = (Array.isArray(data) ? data : []).map(profile => ({
+        ...profile, email_confirmed_at: null, last_sign_in_at: null,
+        banned_until: null, is_suspended: false, auth_metadata_unavailable: true
+      }));
+      setText("p5UserInfo", `Loaded ${users.length} profile(s). Auth status and management actions are unavailable until the rk-user-admin Supabase Edge Function is deployed.`);
+    }
     renderUserStats();
     renderUsers();
     renderAdmins();
-    setText("p5UserInfo", `Loaded ${users.length} user account(s). Profile and Auth account information are combined from the protected server service.`);
   } catch (error) {
     users = [];
     renderUserStats();
     if (table) table.innerHTML = `<tr><td colspan="9">Could not load users: ${escapeHTML(error.message)}</td></tr>`;
-    setText("p5UserInfo", `User service setup required: ${error.message}. Run the included SQL and deploy the rk-user-admin Edge Function.`);
+    setText("p5UserInfo", `Could not read the protected profiles directory: ${error.message}. Confirm the User Management SQL/RLS policy and Super Admin role.`);
     message("User loading error: " + error.message);
   }
 }
@@ -382,9 +399,9 @@ async function loadUsers() {
 function renderUserStats() {
   const count = role => users.filter(user => userRole(user) === role).length;
   setText("p5UserTotal", users.length);
-  setText("p5UserActive", users.filter(user => !userIsSuspended(user)).length);
-  setText("p5UserSuspended", users.filter(userIsSuspended).length);
-  setText("p5UserUnverified", users.filter(user => !user.email_confirmed_at).length);
+  setText("p5UserActive", userListProfileFallback ? "—" : users.filter(user => !userIsSuspended(user)).length);
+  setText("p5UserSuspended", userListProfileFallback ? "—" : users.filter(userIsSuspended).length);
+  setText("p5UserUnverified", userListProfileFallback ? "—" : users.filter(user => !user.email_confirmed_at).length);
   setText("p5UserReaders", count("reader"));
   setText("p5UserContributors", count("contributor"));
   setText("p5UserAuthors", count("author"));
@@ -404,7 +421,7 @@ function visibleFilteredUsers() {
     const verified = !!user.email_confirmed_at;
     return (!search || haystack.includes(search))
       && (!roleFilter || role === roleFilter)
-      && (!statusFilter || (statusFilter === "unverified" ? !verified : status === statusFilter));
+      && (userListProfileFallback ? !statusFilter : (!statusFilter || (statusFilter === "unverified" ? !verified : status === statusFilter)));
   });
 }
 
@@ -428,15 +445,16 @@ function renderUsers() {
       : `<span class="p5-user-avatar p5-user-avatar-fallback">${escapeHTML((user.full_name || user.username || "U").trim().slice(0,1).toUpperCase())}</span>`;
     const suspended = userIsSuspended(user);
     const verified = !!user.email_confirmed_at;
+    const authKnown = !userListProfileFallback;
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
       <td><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
-      <td>${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${verified ? "is-verified" : "is-unverified"}">${verified ? "Email verified" : "Email not verified"}</small></td>
+      <td>${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td>${escapeHTML(user.phone || "—")}</td>
-      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf ? "disabled" : ""}>${roleOptions}</select></td>
-      <td><span class="p5-user-status ${suspended ? "is-suspended" : "is-active"}">${suspended ? "Suspended" : "Active"}</span></td>
-      <td>${escapeHTML(formatDate(user.last_sign_in_at))}</td>
+      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
+      <td><span class="p5-user-status ${authKnown ? (suspended ? "is-suspended" : "is-active") : ""}">${authKnown ? (suspended ? "Suspended" : "Active") : "Profile listed"}</span></td>
+      <td>${authKnown ? escapeHTML(formatDate(user.last_sign_in_at)) : "Not available"}</td>
       <td>${escapeHTML(formatDate(user.created_at))}</td>
       <td><div class="p5-user-actions">
         <button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View / Edit</button>
@@ -489,6 +507,7 @@ function toggleAllVisibleUsers(event) {
 }
 
 async function bulkSetUserStatus(status) {
+  if (userListProfileFallback) { message("Bulk account controls require deployment of the rk-user-admin Supabase Edge Function."); return; }
   const ids = selectedUserIds().filter(id => id !== String(superAdminUserId));
   if (!ids.length) { message("Select at least one other user first."); return; }
   const label = status === "suspended" ? "suspend" : "activate";
@@ -507,9 +526,9 @@ function showUserDetails(userId) {
   if (!user || !detail) return;
   const fields = [
     ["User ID", user.id], ["Email", user.email], ["Role", userRole(user).replaceAll("_", " ")],
-    ["Email verified", user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "No"],
-    ["Account status", userIsSuspended(user) ? "Suspended" : "Active"],
-    ["Last sign-in", formatDate(user.last_sign_in_at)], ["Joined", formatDate(user.created_at)],
+    ["Email verified", userListProfileFallback ? "Not available until Edge Function deployment" : (user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "No")],
+    ["Account status", userListProfileFallback ? "Not available until Edge Function deployment" : (userIsSuspended(user) ? "Suspended" : "Active")],
+    ["Last sign-in", userListProfileFallback ? "Not available" : formatDate(user.last_sign_in_at)], ["Joined", formatDate(user.created_at)],
     ["Last updated", formatDate(user.updated_at)]
   ];
   detail.innerHTML = `<div class="p5-user-detail-head"><div><span class="p5-eyebrow">MEMBER PROFILE</span><h3>${escapeHTML(user.full_name || user.username || "Member")}</h3></div><button type="button" class="btn secondary" data-user-detail-close>Close</button></div>
@@ -520,7 +539,7 @@ function showUserDetails(userId) {
       <label>Username<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" required pattern="[A-Za-z0-9_]{3,30}" title="3–30 letters, numbers or underscores"></label>
       <label>Phone<input id="p5EditPhone" maxlength="30" value="${escapeHTML(user.phone || "")}" inputmode="tel"></label>
       <label class="p5-user-edit-bio">Bio<textarea id="p5EditBio" maxlength="500" rows="3">${escapeHTML(user.bio || "")}</textarea></label>
-      <div class="p5-user-edit-actions"><button class="btn" type="submit">Save Profile</button><button class="btn secondary" type="button" data-user-detail-close>Close</button></div>
+      <div class="p5-user-edit-actions"><button class="btn" type="submit" ${userListProfileFallback ? "disabled" : ""}>Save Profile</button><button class="btn secondary" type="button" data-user-detail-close>Close</button></div>
     </form>`;
   detail.hidden = false;
   detail.scrollIntoView?.({behavior:"smooth", block:"nearest"});
@@ -528,6 +547,7 @@ function showUserDetails(userId) {
 
 async function saveUserProfile(event) {
   event.preventDefault();
+  if (userListProfileFallback) { message("Profile editing requires deployment of the rk-user-admin Supabase Edge Function."); return; }
   const form = event.currentTarget;
   const userId = form.dataset.editUserId;
   const patch = {
@@ -550,6 +570,7 @@ async function saveUserProfile(event) {
 }
 
 async function updateRole(userId) {
+  if (userListProfileFallback) { message("Role changes require deployment of the rk-user-admin Supabase Edge Function."); return; }
   const select = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
   const target = users.find(user => String(user.id) === String(userId));
   if (!select || !target) return;
@@ -566,6 +587,7 @@ async function updateRole(userId) {
 }
 
 async function setUserStatus(userId, status) {
+  if (userListProfileFallback) { message("Account status changes require deployment of the rk-user-admin Supabase Edge Function."); return; }
   const target = users.find(user => String(user.id) === String(userId));
   if (!target) return;
   if (String(userId) === String(superAdminUserId)) { message("Your own account cannot be suspended from this panel."); return; }
@@ -580,6 +602,7 @@ async function setUserStatus(userId, status) {
 }
 
 async function verifyUserEmail(userId) {
+  if (userListProfileFallback) { message("Email verification control requires deployment of the rk-user-admin Supabase Edge Function."); return; }
   const target = users.find(user => String(user.id) === String(userId));
   if (!target) return;
   if (target.email_confirmed_at) { message("This email is already verified."); return; }
@@ -614,6 +637,7 @@ async function recordClientAudit(action, targetUserId, details = {}) {
 
 async function inviteUser(event) {
   event.preventDefault();
+  if (userListProfileFallback) { message("Invitations require deployment of the rk-user-admin Supabase Edge Function."); return; }
   const fullName = $("p5InviteName")?.value.trim() || "";
   const email = $("p5InviteEmail")?.value.trim().toLowerCase() || "";
   if (!fullName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { message("Enter a full name and valid email address."); return; }

@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const cfg = window.BLOGSPHERE_CONFIG || {};
   const roles = ["reader", "contributor", "author", "editor", "admin", "super_admin"];
-  const state = { db: null, users: [], activities: [], actorId: "", busy: false };
+  const state = { db: null, users: [], activities: [], actorId: "", busy: false, profileFallback: false };
 
   function setText(id, value) { const el = $(id); if (el) el.textContent = String(value ?? ""); return el; }
   function bind(id, eventName, handler) { const el = $(id); if (el) el.addEventListener(eventName, handler); return el; }
@@ -67,24 +67,50 @@
     if (state.busy) return;
     state.busy = true;
     notify("Supabase Auth से users load हो रहे हैं…");
-    try { await loadUsers(); await loadActivity(); notify(`${state.users.length} user account(s) loaded.`, "success"); }
-    catch (error) { notify("User data load नहीं हुआ: " + error.message, "error"); }
+    try {
+      await loadUsers();
+      if (state.profileFallback) {
+        state.activities = [];
+        const activityBody = $("umActivityRows");
+        if (activityBody) activityBody.innerHTML = '<tr><td colspan="4">Activity history is available after the rk-user-admin Edge Function is deployed.</td></tr>';
+        notify(`${state.users.length} profile(s) loaded. Auth status and management actions need the Supabase Edge Function deployment.`, "warning");
+      } else {
+        await loadActivity();
+        notify(`${state.users.length} user account(s) loaded.`, "success");
+      }
+    } catch (error) { notify("User data load नहीं हुआ: " + error.message, "error"); }
     finally { state.busy = false; }
   }
 
   async function loadUsers() {
     const body = $("umUserRows"); if (body) body.innerHTML = '<tr><td class="um-empty" colspan="8">Loading members…</td></tr>';
-    const result = await callAdmin("list_users");
-    state.users = Array.isArray(result.users) ? result.users : [];
+    try {
+      const result = await callAdmin("list_users");
+      state.profileFallback = false;
+      state.users = Array.isArray(result.users) ? result.users : [];
+    } catch (edgeError) {
+      // Safe fallback: profiles RLS grants directory access only to Super Admin.
+      // It deliberately does not invent Auth-only facts such as sign-in/verification/ban status.
+      const { data, error } = await state.db.from("profiles")
+        .select("id,email,username,full_name,bio,avatar_url,role,phone,created_at,updated_at")
+        .order("created_at", { ascending: false });
+      if (error) throw new Error(`Secure user service: ${edgeError.message}. Profiles fallback also failed: ${error.message}`);
+      state.profileFallback = true;
+      state.users = (Array.isArray(data) ? data : []).map(profile => ({
+        ...profile, email_confirmed_at: null, last_sign_in_at: null,
+        banned_until: null, is_suspended: false, auth_metadata_unavailable: true
+      }));
+    }
     renderStats(); renderUsers();
+    if (state.profileFallback) notify(`Loaded ${state.users.length} profile(s). Auth status, invitations, role changes and account controls require deploying Supabase Edge Function rk-user-admin.`, "warning");
   }
 
   function renderStats() {
     const count = role => state.users.filter(user => asRole(user) === role).length;
     setText("umTotal", state.users.length);
-    setText("umActive", state.users.filter(user => !suspended(user)).length);
-    setText("umSuspended", state.users.filter(suspended).length);
-    setText("umUnverified", state.users.filter(user => !user.email_confirmed_at).length);
+    setText("umActive", state.profileFallback ? "—" : state.users.filter(user => !suspended(user)).length);
+    setText("umSuspended", state.profileFallback ? "—" : state.users.filter(suspended).length);
+    setText("umUnverified", state.profileFallback ? "—" : state.users.filter(user => !user.email_confirmed_at).length);
     setText("umReaders", count("reader"));
     setText("umWriters", state.users.filter(user => ["contributor","author","editor","admin","super_admin"].includes(asRole(user))).length);
   }
@@ -95,7 +121,7 @@
     const status = $("umStatusFilter")?.value || "";
     return state.users.filter(user => {
       const text = [user.id,user.full_name,user.username,user.email,user.phone,user.bio].map(v => String(v || "").toLowerCase()).join(" ");
-      const statusMatch = !status || (status === "unverified" ? !user.email_confirmed_at : (status === "suspended" ? suspended(user) : !suspended(user)));
+      const statusMatch = state.profileFallback ? !status : (!status || (status === "unverified" ? !user.email_confirmed_at : (status === "suspended" ? suspended(user) : !suspended(user))));
       return (!query || text.includes(query)) && (!role || asRole(user) === role) && statusMatch;
     });
   }
@@ -107,20 +133,20 @@
     const selectAll = $("umSelectAll"); if (selectAll) selectAll.checked = false;
     if (!list.length) { body.innerHTML = '<tr><td class="um-empty" colspan="8">कोई matching user नहीं मिला।</td></tr>'; setText("umSelectedCount", "0 selected"); return; }
     body.innerHTML = list.map(user => {
-      const role = asRole(user); const isSelf = user.id === state.actorId; const isSuspended = suspended(user); const verified = !!user.email_confirmed_at;
+      const role = asRole(user); const isSelf = user.id === state.actorId; const isSuspended = suspended(user); const verified = !!user.email_confirmed_at; const authKnown = !state.profileFallback;
       return `<tr data-user-row="${escapeHTML(user.id)}">
         <td><input class="um-user-check" type="checkbox" data-user-check="${escapeHTML(user.id)}" aria-label="Select member"></td>
         <td><div class="um-user-identity">${avatar(user)}<span><strong class="um-user-name">${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small class="um-user-handle">@${escapeHTML(user.username || "no-username")}</small></span></div></td>
-        <td>${escapeHTML(user.email || "—")}<small class="um-email-state ${verified ? "um-verified" : "um-unverified"}">${verified ? "Email verified" : "Email not verified"}</small></td>
-        <td><select class="um-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.email || user.full_name || 'member')}" ${isSelf ? "disabled" : ""}>${roles.map(item => `<option value="${item}" ${item === role ? "selected" : ""}>${escapeHTML(roleLabel(item))}</option>`).join("")}</select></td>
-        <td><span class="um-pill ${isSuspended ? "um-pill-suspended" : "um-pill-active"}">${isSuspended ? "Suspended" : "Active"}</span></td>
-        <td>${escapeHTML(formatDate(user.last_sign_in_at))}</td><td>${escapeHTML(formatDate(user.created_at))}</td>
+        <td>${escapeHTML(user.email || "—")}<small class="um-email-state ${authKnown ? (verified ? "um-verified" : "um-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
+        <td><select class="um-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.email || user.full_name || 'member')}" ${isSelf || state.profileFallback ? "disabled" : ""}>${roles.map(item => `<option value="${item}" ${item === role ? "selected" : ""}>${escapeHTML(roleLabel(item))}</option>`).join("")}</select></td>
+        <td><span class="um-pill ${authKnown ? (isSuspended ? "um-pill-suspended" : "um-pill-active") : ""}">${authKnown ? (isSuspended ? "Suspended" : "Active") : "Profile listed"}</span></td>
+        <td>${authKnown ? escapeHTML(formatDate(user.last_sign_in_at)) : "Not available"}</td><td>${escapeHTML(formatDate(user.created_at))}</td>
         <td><div class="um-row-actions">
           <button class="um-mini-btn" type="button" data-view="${escapeHTML(user.id)}">View / Edit</button>
-          <button class="um-mini-btn" type="button" data-role-save="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>Save role</button>
-          <button class="um-mini-btn ${isSuspended ? "" : "danger"}" type="button" data-status="${escapeHTML(user.id)}" ${isSelf || role === "super_admin" ? "disabled" : ""}>${isSuspended ? "Activate" : "Suspend"}</button>
-          ${verified ? "" : `<button class="um-mini-btn" type="button" data-verify="${escapeHTML(user.id)}">Verify email</button>`}
-          <button class="um-mini-btn" type="button" data-reset="${escapeHTML(user.id)}" ${user.email ? "" : "disabled"}>Reset password</button>
+          <button class="um-mini-btn" type="button" data-role-save="${escapeHTML(user.id)}" ${isSelf || state.profileFallback ? "disabled" : ""}>Save role</button>
+          <button class="um-mini-btn ${isSuspended ? "" : "danger"}" type="button" data-status="${escapeHTML(user.id)}" ${isSelf || role === "super_admin" || state.profileFallback ? "disabled" : ""}>${isSuspended ? "Activate" : "Suspend"}</button>
+          ${authKnown && !verified ? `<button class="um-mini-btn" type="button" data-verify="${escapeHTML(user.id)}">Verify email</button>` : ""}
+          <button class="um-mini-btn" type="button" data-reset="${escapeHTML(user.id)}" ${!user.email || state.profileFallback ? "disabled" : ""}>Reset password</button>
         </div></td>
       </tr>`;
     }).join("");
@@ -141,6 +167,7 @@
   function toggleAllVisible(event) { const checked = !!event.target.checked; document.querySelectorAll("[data-user-check]").forEach(input => { input.checked = checked; }); updateSelectedCount(); }
 
   async function changeRole(userId) {
+    if (state.profileFallback) { notify("Role changes require deployment of the rk-user-admin Edge Function.", "error"); return; }
     const user = state.users.find(item => item.id === userId); if (!user) return;
     const selector = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
     const role = selector?.value || asRole(user);
@@ -152,6 +179,7 @@
   }
 
   async function changeStatus(userId) {
+    if (state.profileFallback) { notify("Account status changes require deployment of the rk-user-admin Edge Function.", "error"); return; }
     const user = state.users.find(item => item.id === userId); if (!user) return;
     const next = suspended(user) ? "active" : "suspended";
     const prompt = next === "suspended" ? `Suspend ${user.email || user.id}? New sign-ins and token refreshes will be blocked.` : `Reactivate ${user.email || user.id}?`;
@@ -161,6 +189,7 @@
   }
 
   async function bulkStatus(status) {
+    if (state.profileFallback) { notify("Bulk account controls require deployment of the rk-user-admin Edge Function.", "error"); return; }
     const ids = selectedIds(); if (!ids.length) { notify("पहले कम-से-कम एक user select करें।", "error"); return; }
     const label = status === "suspended" ? "suspend" : "activate";
     if (!window.confirm(`${ids.length} selected account(s) को ${label} करना है? Super Admin और आपका अपना account protected रहेगा.`)) return;
@@ -182,9 +211,9 @@
           <label>Email address<input value="${escapeHTML(user.email || "")}" disabled></label>
           <label class="um-span-2">Bio<textarea id="umEditBio" maxlength="500" rows="4">${escapeHTML(user.bio || "")}</textarea></label>
         </div>
-        <div class="um-profile-meta"><strong>User ID:</strong> ${escapeHTML(user.id)}<br><strong>Role:</strong> ${escapeHTML(roleLabel(asRole(user)))}<br><strong>Account status:</strong> ${suspended(user) ? "Suspended" : "Active"}<br><strong>Email confirmed:</strong> ${user.email_confirmed_at ? escapeHTML(formatDate(user.email_confirmed_at)) : "No"}<br><strong>Joined:</strong> ${escapeHTML(formatDate(user.created_at))}<br><strong>Last sign-in:</strong> ${escapeHTML(formatDate(user.last_sign_in_at))}</div>
+        <div class="um-profile-meta"><strong>User ID:</strong> ${escapeHTML(user.id)}<br><strong>Role:</strong> ${escapeHTML(roleLabel(asRole(user)))}<br><strong>Account status:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : (suspended(user) ? "Suspended" : "Active")}<br><strong>Email confirmed:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : (user.email_confirmed_at ? escapeHTML(formatDate(user.email_confirmed_at)) : "No")}<br><strong>Joined:</strong> ${escapeHTML(formatDate(user.created_at))}<br><strong>Last sign-in:</strong> ${state.profileFallback ? "Not available" : escapeHTML(formatDate(user.last_sign_in_at))}</div>
         <p id="umProfileMessage" class="um-drawer-message" role="status"></p>
-        <div class="um-drawer-actions"><button class="um-btn um-btn-primary" type="submit">Save profile</button><button class="um-btn um-btn-outline" type="button" id="umDrawerCancel">Close</button></div>
+        <div class="um-drawer-actions"><button class="um-btn um-btn-primary" type="submit" ${state.profileFallback ? "disabled" : ""}>Save profile</button><button class="um-btn um-btn-outline" type="button" id="umDrawerCancel">Close</button></div>
       </form>`;
     drawer.hidden = false;
     bind("umDrawerCancel", "click", closeDrawer);
@@ -193,7 +222,8 @@
 
   function closeDrawer() { const drawer = $("umDrawer"); if (drawer) drawer.hidden = true; }
   async function saveProfile(event) {
-    event.preventDefault(); const form = event.currentTarget; const userId = form?.dataset.userId; if (!userId) return;
+    event.preventDefault();
+    if (state.profileFallback) { const message = $("umProfileMessage"); if (message) message.textContent = "Profile editing requires deployment of the rk-user-admin Edge Function."; return; } const form = event.currentTarget; const userId = form?.dataset.userId; if (!userId) return;
     const patch = { user_id:userId, full_name:$("umEditName")?.value.trim() || "", username:$("umEditUsername")?.value.trim() || "", phone:$("umEditPhone")?.value.trim() || "", bio:$("umEditBio")?.value.trim() || "" };
     const message = $("umProfileMessage"); if (message) message.textContent = "Saving profile…";
     try { await callAdmin("update_profile", patch); await loadUsers(); await loadActivity(); showUser(userId); notify("Profile updated.", "success"); }
@@ -219,13 +249,15 @@
   }
 
   async function inviteUser(event) {
-    event.preventDefault(); const full_name = $("umInviteName")?.value.trim() || ""; const email = $("umInviteEmail")?.value.trim().toLowerCase() || "";
+    event.preventDefault();
+    if (state.profileFallback) { notify("Invitations require deployment of the rk-user-admin Edge Function.", "error"); return; } const full_name = $("umInviteName")?.value.trim() || ""; const email = $("umInviteEmail")?.value.trim().toLowerCase() || "";
     if (!full_name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { notify("Full name और valid email भरें।", "error"); return; }
     try { notify("Invitation भेजा जा रहा है…"); await callAdmin("invite_user", { email, full_name, redirect_to:`${location.origin}/index.html` }); $("umInviteForm")?.reset(); await refreshAll(); notify(`Invitation sent to ${email}. New member starts as Reader.`, "success"); }
     catch (error) { notify("Invitation failed: " + error.message, "error"); }
   }
 
   async function loadActivity() {
+    if (state.profileFallback) { const body = $("umActivityRows"); if (body) body.innerHTML = '<tr><td colspan="4">Activity history requires the rk-user-admin Edge Function.</td></tr>'; return; }
     const body = $("umActivityRows"); if (body) body.innerHTML = '<tr><td colspan="4">Loading activity…</td></tr>';
     const result = await callAdmin("list_activity"); state.activities = Array.isArray(result.activities) ? result.activities : [];
     if (!body) return;

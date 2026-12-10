@@ -37,6 +37,8 @@
 4. Function Secrets में project URL, public key और service role secret configured होने चाहिए. Supported names code में लिखे हैं: `SUPABASE_URL`, `SUPABASE_ANON_KEY` या `SUPABASE_PUBLISHABLE_KEY`, और `SUPABASE_SERVICE_ROLE_KEY` या `SUPABASE_SECRET_KEY`.
 5. Service role / secret key केवल Supabase Edge Function Secrets में रहे. इसे `config.js`, frontend JavaScript, GitHub public repo या Netlify frontend environment में expose न करें.
 
+**ध्यान दें:** Frontend ZIP को Netlify पर deploy करने से Edge Function अपने-आप Supabase पर deploy नहीं होता. यदि function उपलब्ध नहीं है, तो User Management केवल RLS-protected `profiles` directory fallback दिखाएगा. Email verification, last sign-in, suspend/reactivate, invitation, role changes, profile edits और activity history चालू करने के लिए ऊपर दिया `rk-user-admin` Edge Function deploy और उसके secrets configure करना आवश्यक है. Fallback में Auth-only जानकारी को अनुमान से Active/Verified नहीं दिखाया जाता.
+
 ### Redirect URLs
 
 Supabase Authentication → URL Configuration → Redirect URLs में `https://rkblogsphere.netlify.app/reset-password.html` और invitation redirect `https://rkblogsphere.netlify.app/index.html` allow करें. अपना live domain बदलने पर URLs भी बदलें.
