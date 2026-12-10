@@ -8,7 +8,7 @@
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1">
-  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase2-v1">
+  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase3-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
@@ -96,11 +96,44 @@
       </nav>
       <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
       <section id="rkg-viewer-details" class="rkg-viewer-details" aria-live="polite"></section>
+      <section class="rkg-engagement" aria-label="Content engagement">
+        <div class="rkg-engagement-toolbar">
+          <div id="rkg-engagement-stats" class="rkg-engagement-stats">Loading engagement…</div>
+          <button id="rkg-engagement-like" class="rkg-like-button" type="button" aria-pressed="false">♡ Like</button>
+        </div>
+        <div id="rkg-engagement-comments" class="rkg-comment-list" aria-live="polite"></div>
+        <form id="rkg-engagement-form" class="rkg-comment-form">
+          <label class="rkg-field" for="rkg-engagement-input">Add a comment</label>
+          <textarea id="rkg-engagement-input" maxlength="1000" rows="2" placeholder="Write a comment (sent for review)…"></textarea>
+          <button class="rkg-primary" type="submit">Post Comment</button>
+        </form>
+      </section>
       <footer class="rkg-viewer-footer"><span id="rkg-viewer-meta"></span><div class="rkg-viewer-footer-actions"><button id="rkg-viewer-share" class="rkg-secondary" type="button">Share</button><button id="rkg-viewer-download" class="rkg-primary" type="button">Download</button></div></footer>
     </div>
   </div>
 
-  <script src="gallery.js?v=20261210-gallery-phase2-v1"></script>
+  <div id="rkg-access-modal" class="rkg-access-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-access-title">
+    <div class="rkg-access-dialog">
+      <header><div><span class="rkg-eyebrow">CONTENT PRIVACY</span><h2 id="rkg-access-title">Manage Access</h2><p id="rkg-access-name"></p></div><button id="rkg-access-close" class="rkg-viewer-close" type="button" aria-label="Close access settings">×</button></header>
+      <label class="rkg-field">Who can view?
+        <select id="rkg-access-visibility">
+          <option value="private">Private — owner and authorized staff only</option>
+          <option value="shared">Shared link — anyone with the link</option>
+          <option value="public">Public — visible in the signed-in Gallery</option>
+        </select>
+      </label>
+      <label class="rkg-field">Share link expiry (optional)
+        <input id="rkg-access-expiry" type="datetime-local">
+        <small>Leave empty for no expiry. Expiry applies to shared links and public access.</small>
+      </label>
+      <label class="rkg-check"><input id="rkg-access-download" type="checkbox" checked> Allow visitors with access to download this file</label>
+      <label class="rkg-check"><input id="rkg-access-comments" type="checkbox" checked> Allow comments (comments are reviewed before publication)</label>
+      <div class="rkg-access-actions"><button id="rkg-access-save" class="rkg-primary" type="button">Save Access Settings</button><button id="rkg-access-copy" class="rkg-secondary" type="button">Save & Copy Share Link</button></div>
+      <p id="rkg-access-message" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <script src="gallery.js?v=20261210-gallery-phase3-v1"></script>
   <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body>

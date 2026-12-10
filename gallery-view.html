@@ -4,7 +4,7 @@
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="View content shared from the RK BlogSphere Media Gallery."><meta name="theme-color" content="#172554">
   <title>Shared Gallery Content | RK BlogSphere</title>
-  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1"><link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase2-v1">
+  <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1"><link rel="stylesheet" href="gallery.css?v=20261210-gallery-phase3-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><link rel="stylesheet" href="ios-origin.css">
 </head>
 <body>
@@ -17,7 +17,19 @@
       <div class="rkg-viewer-tool-group"><button id="rkg-share-fullscreen" type="button" class="rkg-viewer-tool">Fullscreen</button></div>
     </nav>
     <div id="rkg-share-content" class="rkg-share-content" aria-live="polite"></div>
-    <footer class="rkg-share-footer"><span id="rkg-share-meta">RK BlogSphere built-in viewer</span><div class="rkg-share-actions"><button id="rkg-share-copy" class="rkg-secondary" type="button">Copy Link</button><a id="rkg-share-download" class="rkg-primary" href="#" download>Download</a></div></footer>
+    <section class="rkg-engagement rkg-share-engagement" aria-label="Shared content engagement">
+      <div class="rkg-engagement-toolbar">
+        <div id="rkg-share-engagement-stats" class="rkg-engagement-stats">Loading engagement…</div>
+        <button id="rkg-share-like" class="rkg-like-button" type="button" aria-pressed="false">♡ Like</button>
+      </div>
+      <div id="rkg-share-comments" class="rkg-comment-list" aria-live="polite"></div>
+      <form id="rkg-share-comment-form" class="rkg-comment-form">
+        <label class="rkg-field" for="rkg-share-comment-input">Add a comment</label>
+        <textarea id="rkg-share-comment-input" maxlength="1000" rows="2" placeholder="Sign in to comment…"></textarea>
+        <button class="rkg-primary" type="submit">Post Comment</button>
+      </form>
+    </section>
+    <footer class="rkg-share-footer"><span id="rkg-share-meta">RK BlogSphere built-in viewer</span><div class="rkg-share-actions"><button id="rkg-share-copy" class="rkg-secondary" type="button">Copy Link</button><a id="rkg-share-download" class="rkg-primary" href="#" download hidden>Download</a></div></footer>
   </article></main>
-  <script src="gallery-view.js?v=20261210-gallery-phase2-v1"></script><script src="common-header.js?v=20261210-performance-fast-v5"></script><script src="ads.js?v=20261210-ads-media-video-v2"></script>
+  <script src="gallery-view.js?v=20261210-gallery-phase3-v1"></script><script src="common-header.js?v=20261210-performance-fast-v5"></script><script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body></html>

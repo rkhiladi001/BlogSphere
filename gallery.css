@@ -62,3 +62,49 @@
   .rkg-viewer-stage iframe,.rkg-share-content iframe{height:68vh;min-height:360px}
   .rkg-share-footer{align-items:flex-start;flex-direction:column}
 }
+
+/* Phase 3 — privacy, access controls and engagement. */
+.rkg-privacy-badge{display:inline-flex;align-items:center;width:max-content;max-width:100%;margin-top:7px;padding:4px 8px;border-radius:999px;font-size:9px;font-weight:900;letter-spacing:.45px}
+.rkg-privacy-badge.is-private{background:#eef2f7;color:#536178}
+.rkg-privacy-badge.is-shared{background:#fff2d9;color:#8a5b0b}
+.rkg-privacy-badge.is-public{background:#dcfce7;color:#166534}
+.rkg-access-modal{position:fixed;z-index:100001;inset:0;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,12,30,.72)}
+.rkg-access-modal[hidden]{display:none!important}
+.rkg-access-dialog{display:flex;flex-direction:column;gap:14px;width:min(560px,100%);max-height:92vh;overflow:auto;padding:20px;border:1px solid #dce4f0;border-radius:18px;background:#fff;box-shadow:0 25px 90px rgba(0,0,0,.32)}
+.rkg-access-dialog>header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding-bottom:12px;border-bottom:1px solid #e8edf5}
+.rkg-access-dialog h2{margin:3px 0 4px;color:#1d2b48;font-size:20px}
+.rkg-access-dialog header p{margin:0;color:#64748b;font-size:12px;overflow-wrap:anywhere}
+.rkg-access-dialog .rkg-field{display:flex;flex-direction:column;gap:6px;color:#33415f;font-size:12px;font-weight:800}
+.rkg-access-dialog .rkg-field select,.rkg-access-dialog .rkg-field input{width:100%;min-height:42px;padding:9px 11px;border:1px solid #d8e0ee;border-radius:10px;background:#fff;color:#253657;font:inherit;font-weight:500}
+.rkg-access-dialog .rkg-field small{color:#7a879d;font-size:10px;font-weight:500}
+.rkg-check{display:flex;align-items:center;gap:9px;color:#394966;font-size:12px;font-weight:650}
+.rkg-check input{width:17px;height:17px;accent-color:#315ed1}
+.rkg-access-actions{display:flex;gap:9px;flex-wrap:wrap}
+.rkg-access-actions button{min-height:40px}
+#rkg-access-message{min-height:18px;margin:0;color:#52617b;font-size:11px}
+.rkg-engagement{padding:13px 16px;border-top:1px solid #e7ebf2;background:#fff}
+.rkg-engagement-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.rkg-engagement-stats{color:#64748b;font-size:12px;font-weight:750}
+.rkg-like-button{min-height:36px;padding:8px 14px;border:1px solid #f0c7d4;border-radius:999px;background:#fff1f5;color:#ae2858;font:inherit;font-size:12px;font-weight:850;cursor:pointer}
+.rkg-like-button[aria-pressed="true"]{border-color:#e89ab5;background:#ffe0eb;color:#9d174d}
+.rkg-comment-list{display:flex;flex-direction:column;gap:9px;margin-top:12px;max-height:250px;overflow:auto}
+.rkg-comment{padding:10px 11px;border:1px solid #e8edf5;border-radius:11px;background:#fafcff}
+.rkg-comment-head{display:flex;justify-content:space-between;gap:9px;align-items:center}
+.rkg-comment-head strong{color:#31415f;font-size:11px}
+.rkg-comment-head time{color:#8a96a8;font-size:9px}
+.rkg-comment p{margin:7px 0 0;color:#4b5870;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.rkg-comment-status{display:inline-flex;margin-top:7px;padding:3px 7px;border-radius:999px;background:#fff3d8;color:#855a11;font-size:9px;font-weight:800}
+.rkg-comment-empty{margin:0;color:#8792a5;font-size:11px}
+.rkg-comment-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;margin-top:12px}
+.rkg-comment-form .rkg-field{grid-column:1/-1;margin:0;color:#465875;font-size:11px;font-weight:800}
+.rkg-comment-form textarea{width:100%;min-height:68px;resize:vertical;padding:10px 12px;border:1px solid #d9e1ee;border-radius:10px;background:#fff;color:#24334f;font:inherit;font-size:12px}
+.rkg-comment-form button{min-height:38px;white-space:nowrap}
+.rkg-comment-form[hidden]{display:none!important}
+.rkg-viewer-dialog{overflow-y:auto}
+@media(max-width:600px){
+  .rkg-access-dialog{padding:15px;gap:12px}
+  .rkg-access-actions{display:grid;grid-template-columns:1fr}
+  .rkg-engagement{padding:11px}
+  .rkg-comment-form{grid-template-columns:1fr}
+  .rkg-comment-form button{width:100%}
+}

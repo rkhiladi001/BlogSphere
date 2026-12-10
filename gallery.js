@@ -10,6 +10,7 @@
   const MAX_BATCH_FILES = 30;
   const PAGE_SIZE = 100;
   const ROLE_CAN_MANAGE = new Set(["editor", "admin", "super_admin"]);
+  const ROLE_CAN_UPLOAD = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
 
   const ALLOWED = new Map([
     ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"],
@@ -35,7 +36,15 @@
     sort:$("rkg-sort"), countLabel:$("rkg-count-label"), loadMore:$("rkg-load-more"),
     viewer:$("rkg-viewer"), viewerTitle:$("rkg-viewer-title"), viewerDescription:$("rkg-viewer-description"),
     viewerStage:$("rkg-viewer-stage"), viewerMeta:$("rkg-viewer-meta"), viewerClose:$("rkg-viewer-close"),
-    viewerDownload:$("rkg-viewer-download")
+    viewerDownload:$("rkg-viewer-download"), viewerDetails:$("rkg-viewer-details"), viewerShare:$("rkg-viewer-share"),
+    viewerPrev:$("rkg-viewer-prev"), viewerNext:$("rkg-viewer-next"), imageZoomIn:$("rkg-image-zoom-in"),
+    imageZoomOut:$("rkg-image-zoom-out"), imageRotate:$("rkg-image-rotate"), imageReset:$("rkg-image-reset"),
+    viewerSpeed:$("rkg-viewer-speed"), viewerFullscreen:$("rkg-viewer-fullscreen"), pdfOpen:$("rkg-pdf-open"),
+    engagementStats:$("rkg-engagement-stats"), engagementLike:$("rkg-engagement-like"),
+    engagementComments:$("rkg-engagement-comments"), engagementForm:$("rkg-engagement-form"), engagementInput:$("rkg-engagement-input"),
+    accessModal:$("rkg-access-modal"), accessName:$("rkg-access-name"), accessVisibility:$("rkg-access-visibility"),
+    accessExpiry:$("rkg-access-expiry"), accessDownload:$("rkg-access-download"), accessComments:$("rkg-access-comments"),
+    accessSave:$("rkg-access-save"), accessCopy:$("rkg-access-copy"), accessClose:$("rkg-access-close"), accessMessage:$("rkg-access-message")
   };
 
   let db;
@@ -47,6 +56,7 @@
   let activeViewerItem = null;
   let activeViewerUrl = null;
   let activeViewerIndex = -1;
+  let activeAccessItem = null;
   let viewerImageScale = 1;
   let viewerImageRotation = 0;
   let totalRows = 0;
@@ -96,7 +106,8 @@
       role = String(result.data?.role || "reader").toLowerCase();
     }
     const canManage = ROLE_CAN_MANAGE.has(role);
-    ui.panel.hidden = !canManage;
+    const canUpload = ROLE_CAN_UPLOAD.has(role);
+    ui.panel.hidden = !canUpload;
     ui.folderPanel.hidden = !canManage;
   }
 
@@ -399,13 +410,25 @@
       actions.append(button);
     };
     add("View", "primary", () => openViewer(item));
-    add("Share", "", () => shareItem(item));
-    if (item.is_public) add("Stop Share", "danger", () => stopShare(item));
-    add("Download", "", () => downloadItem(item));
-    if (ROLE_CAN_MANAGE.has(role)) add("Delete", "danger", () => deleteItem(item));
+    const canManageItem = Boolean(user && (ROLE_CAN_MANAGE.has(role) || item.uploaded_by === user.id));
+    if (canManageItem) add("Access", "", () => openAccessSettings(item));
+    if (item.visibility === "shared" || item.visibility === "public" || item.is_public) {
+      const visibility = document.createElement("span");
+      visibility.className = `rkg-privacy-badge is-${item.visibility || "shared"}`;
+      visibility.textContent = item.visibility === "public" ? "PUBLIC" : "SHARED LINK";
+      info.append(visibility);
+    } else {
+      const visibility = document.createElement("span");
+      visibility.className = "rkg-privacy-badge is-private";
+      visibility.textContent = "PRIVATE";
+      info.append(visibility);
+    }
+    if (canManageItem && (item.visibility === "shared" || item.visibility === "public" || item.is_public)) add("Revoke Link", "danger", () => stopShare(item));
+    if (item.allow_download !== false) add("Download", "", () => downloadItem(item));
+    if (canManageItem) add("Delete", "danger", () => deleteItem(item));
     card.append(preview, info, actions);
 
-    if (ROLE_CAN_MANAGE.has(role)) {
+    if (canManageItem) {
       const moveRow = document.createElement("div");
       moveRow.className = "rkg-card-move";
       const select = document.createElement("select");
@@ -463,7 +486,7 @@
       const to = from + PAGE_SIZE - 1;
       const { data, error, count } = await db
         .from("gallery_items")
-        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,created_at", { count: "exact" })
+        .select("id,title,description,file_name,storage_bucket,storage_path,mime_type,file_size,media_kind,folder_id,uploaded_by,is_public,share_token,visibility,share_expires_at,allow_download,comments_enabled,created_at", { count: "exact" })
         .order("created_at", { ascending: false })
         .range(from, to);
       if (error) throw error;
@@ -512,7 +535,9 @@
       ["Folder", folderPath(item.folder_id) || "Unsorted"],
       ["Uploaded", item.created_at ? new Date(item.created_at).toLocaleString() : "Not available"],
       ["File size", bytesText(item.file_size)],
-      ["Format", item.mime_type || item.media_kind || "—"]
+      ["Format", item.mime_type || item.media_kind || "—"],
+      ["Access", item.visibility || (item.is_public ? "shared" : "private")],
+      ["Downloads", item.allow_download === false ? "Disabled" : "Allowed"]
     ];
     const fragment = document.createDocumentFragment();
     rows.forEach(([label, value]) => {
@@ -530,6 +555,8 @@
     });
     ui.viewerStage.replaceChildren();
     ui.viewerDetails?.replaceChildren();
+    ui.engagementComments?.replaceChildren();
+    if (ui.engagementStats) ui.engagementStats.textContent = "";
     ui.viewer.hidden = true;
     document.body.style.overflow = "";
     activeViewerItem = null;
@@ -599,9 +626,12 @@
       }
       if (item.media_kind !== "audio") ui.viewerStage.append(element);
       renderViewerDetails(item);
+      if (ui.viewerDownload) ui.viewerDownload.hidden = item.allow_download === false;
       ui.viewer.hidden = false;
       document.body.style.overflow = "hidden";
       setMessage("Opened in RK BlogSphere viewer.");
+      db.rpc("record_rkb_gallery_view", { p_item_id: item.id, p_share_token: null }).catch((error) => console.warn("Gallery view count unavailable", error));
+      loadItemEngagement(item, null);
     } catch (error) {
       setMessage(`Viewer error: ${error.message || "Could not open this item."}`);
     }
@@ -622,6 +652,7 @@
   }
 
   async function downloadItem(item) {
+    if (item.allow_download === false) { setMessage("Downloads are disabled for this content."); return; }
     try {
       setMessage("Preparing download...");
       const { data, error } = await db.storage.from(item.storage_bucket || LEGACY_BUCKET).download(item.storage_path);
@@ -637,44 +668,211 @@
     }
   }
 
-  async function shareItem(item) {
+  function toLocalDateTime(value) {
+    if (!value) return "";
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+    return date.toISOString().slice(0, 16);
+  }
+
+  function openAccessSettings(item) {
+    if (!user || !(ROLE_CAN_MANAGE.has(role) || item.uploaded_by === user.id)) {
+      setMessage("Only the content owner or an authorized manager can change access settings.");
+      return;
+    }
+    activeAccessItem = item;
+    ui.accessName.textContent = item.title || item.file_name;
+    ui.accessVisibility.value = item.visibility || (item.is_public ? "shared" : "private");
+    ui.accessExpiry.value = toLocalDateTime(item.share_expires_at);
+    ui.accessDownload.checked = item.allow_download !== false;
+    ui.accessComments.checked = item.comments_enabled !== false;
+    ui.accessMessage.textContent = "Private is the safest default. Shared links can be revoked or expire.";
+    ui.accessModal.hidden = false;
+    document.body.style.overflow = "hidden";
+  }
+
+  function closeAccessSettings() {
+    if (ui.accessModal) ui.accessModal.hidden = true;
+    activeAccessItem = null;
+    document.body.style.overflow = ui.viewer && !ui.viewer.hidden ? "hidden" : "";
+  }
+
+  async function saveAccessSettings(copyLink = false) {
+    const item = activeAccessItem;
+    if (!item) return;
+    let visibility = ui.accessVisibility.value;
+    if (copyLink && visibility === "private") {
+      visibility = "shared";
+      ui.accessVisibility.value = "shared";
+    }
+    let expiresAt = null;
+    if (ui.accessExpiry.value) {
+      const date = new Date(ui.accessExpiry.value);
+      if (!Number.isFinite(date.getTime()) || date.getTime() <= Date.now()) {
+        ui.accessMessage.textContent = "Choose an expiry time in the future, or leave it empty.";
+        return;
+      }
+      expiresAt = date.toISOString();
+    }
+    if (visibility === "private") expiresAt = null;
+    let token = null;
+    if (visibility !== "private") {
+      token = item.share_token || window.crypto?.randomUUID?.();
+      if (!token) { ui.accessMessage.textContent = "Secure sharing is not supported by this browser."; return; }
+    }
+    ui.accessSave.disabled = true;
+    ui.accessCopy.disabled = true;
     try {
-      let token = item.share_token;
-      if (!item.is_public || !token) {
-        token = window.crypto?.randomUUID?.();
-        if (!token) throw new Error("Secure share link could not be generated on this browser.");
-        const { error } = await db.from("gallery_items").update({ is_public: true, share_token: token }).eq("id", item.id);
-        if (error) throw error;
-        item.is_public = true; item.share_token = token;
-      }
-      const url = new URL(`gallery-view.html?share=${encodeURIComponent(token)}`, location.href).href;
-      if (navigator.share) {
-        try { await navigator.share({ title: item.title || item.file_name, text: "Shared from RK BlogSphere Gallery", url }); setMessage("Share link opened."); return; }
-        catch (error) { if (error.name === "AbortError") return; }
-      }
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(url);
-        setMessage("Public share link copied. Anyone with the link can view this item.");
-      } else {
-        window.prompt("Copy this Gallery share link:", url);
-        setMessage("Share link is ready.");
-      }
+      const payload = {
+        visibility,
+        is_public: visibility !== "private",
+        share_token: token,
+        share_expires_at: expiresAt,
+        allow_download: Boolean(ui.accessDownload.checked),
+        comments_enabled: Boolean(ui.accessComments.checked)
+      };
+      const { error } = await db.from("gallery_items").update(payload).eq("id", item.id);
+      if (error) throw error;
+      Object.assign(item, payload);
       render();
+      ui.accessMessage.textContent = "Access settings saved.";
+      if (copyLink && token) {
+        const url = new URL(`gallery-view.html?share=${encodeURIComponent(token)}`, location.href).href;
+        if (navigator.clipboard?.writeText) {
+          await navigator.clipboard.writeText(url);
+          ui.accessMessage.textContent = "Settings saved and secure share link copied.";
+        } else {
+          window.prompt("Copy this Gallery share link:", url);
+          ui.accessMessage.textContent = "Settings saved. Share link is ready.";
+        }
+      }
+      setMessage(`Access settings updated for “${item.title || item.file_name}”.`);
+      if (!copyLink) window.setTimeout(closeAccessSettings, 450);
     } catch (error) {
-      setMessage(`Share link failed: ${error.message || "Please try again."}`);
+      ui.accessMessage.textContent = `Could not save access settings: ${error.message || "Please try again."}`;
+    } finally {
+      ui.accessSave.disabled = false;
+      ui.accessCopy.disabled = false;
     }
   }
 
+  function shareItem(item) {
+    openAccessSettings(item);
+  }
+
   async function stopShare(item) {
-    if (!window.confirm(`Disable the public share link for “${item.title || item.file_name}”?`)) return;
+    if (!window.confirm(`Revoke the share link for “${item.title || item.file_name}” and make it private?`)) return;
     try {
-      const { error } = await db.from("gallery_items").update({ is_public: false, share_token: null }).eq("id", item.id);
+      const { error } = await db.from("gallery_items").update({
+        visibility: "private", is_public: false, share_token: null, share_expires_at: null
+      }).eq("id", item.id);
       if (error) throw error;
-      item.is_public = false; item.share_token = null;
-      render(); setMessage("Public share link disabled.");
+      Object.assign(item, { visibility: "private", is_public: false, share_token: null, share_expires_at: null });
+      render(); setMessage("Share link revoked. This content is private again.");
     } catch (error) {
-      setMessage(`Could not disable share link: ${error.message || "Please try again."}`);
+      setMessage(`Could not revoke share link: ${error.message || "Please try again."}`);
     }
+  }
+
+  async function loadItemEngagement(item, shareToken = null) {
+    if (!item?.id || !ui.engagementStats) return;
+    ui.engagementStats.textContent = "Loading likes, comments and views…";
+    try {
+      const { data, error } = await db.rpc("get_rkb_gallery_engagement", {
+        p_item_id: item.id, p_share_token: shareToken
+      });
+      if (error) throw error;
+      ui.engagementStats.textContent = `♥ ${data.likes_count || 0} likes · ${data.views_count || 0} views · ${data.comments_count || 0} comments`;
+      ui.engagementLike.hidden = !user;
+      ui.engagementLike.textContent = data.liked_by_me ? "♥ Liked" : "♡ Like";
+      ui.engagementLike.setAttribute("aria-pressed", String(Boolean(data.liked_by_me)));
+      renderCommentList(ui.engagementComments, data.comments || [], item.id, shareToken);
+      ui.engagementForm.hidden = item.comments_enabled === false;
+    } catch (error) {
+      ui.engagementStats.textContent = "Engagement data is unavailable. Apply the Phase 3 SQL setup.";
+      ui.engagementLike.hidden = true;
+      ui.engagementForm.hidden = true;
+      console.warn("Gallery engagement unavailable", error);
+    }
+  }
+
+  function renderCommentList(container, comments, itemId, shareToken) {
+    if (!container) return;
+    container.replaceChildren();
+    if (!comments.length) {
+      const empty = document.createElement("p"); empty.className = "rkg-comment-empty";
+      empty.textContent = "No comments yet."; container.append(empty); return;
+    }
+    comments.forEach((comment) => {
+      const row = document.createElement("article"); row.className = "rkg-comment";
+      const head = document.createElement("div"); head.className = "rkg-comment-head";
+      const author = document.createElement("strong"); author.textContent = comment.author_name || "Member";
+      const date = document.createElement("time"); date.textContent = comment.created_at ? new Date(comment.created_at).toLocaleString() : "";
+      head.append(author, date);
+      const body = document.createElement("p"); body.textContent = comment.body || "";
+      row.append(head, body);
+      if (comment.status === "pending") {
+        const pending = document.createElement("span"); pending.className = "rkg-comment-status"; pending.textContent = "Pending review"; row.append(pending);
+        if (ROLE_CAN_MANAGE.has(role)) {
+          const approve = document.createElement("button"); approve.type = "button"; approve.className = "rkg-card-action"; approve.textContent = "Approve";
+          approve.addEventListener("click", () => moderateComment(comment.id, "approved", itemId, shareToken));
+          const hide = document.createElement("button"); hide.type = "button"; hide.className = "rkg-card-action danger"; hide.textContent = "Hide";
+          hide.addEventListener("click", () => moderateComment(comment.id, "hidden", itemId, shareToken));
+          row.append(approve, hide);
+        }
+      }
+      if (user && (comment.user_id === user.id || ROLE_CAN_MANAGE.has(role))) {
+        const remove = document.createElement("button"); remove.type = "button"; remove.className = "rkg-card-action danger"; remove.textContent = "Delete comment";
+        remove.addEventListener("click", () => deleteComment(comment.id, itemId, shareToken)); row.append(remove);
+      }
+      container.append(row);
+    });
+  }
+
+  async function moderateComment(commentId, status, itemId, shareToken) {
+    try {
+      const { error } = await db.rpc("moderate_rkb_gallery_comment", { p_comment_id: commentId, p_status: status });
+      if (error) throw error;
+      const item = items.find((entry) => entry.id === itemId) || activeViewerItem;
+      if (item) await loadItemEngagement(item, shareToken);
+      setMessage(`Comment ${status}.`);
+    } catch (error) { setMessage(`Comment moderation failed: ${error.message || "Please try again."}`); }
+  }
+
+  async function deleteComment(commentId, itemId, shareToken) {
+    if (!window.confirm("Delete this comment?")) return;
+    try {
+      const { error } = await db.rpc("delete_rkb_gallery_comment", { p_comment_id: commentId });
+      if (error) throw error;
+      const item = items.find((entry) => entry.id === itemId) || activeViewerItem;
+      if (item) await loadItemEngagement(item, shareToken);
+    } catch (error) { setMessage(`Could not delete comment: ${error.message || "Please try again."}`); }
+  }
+
+  async function toggleItemLike() {
+    if (!activeViewerItem) return;
+    try {
+      const { data, error } = await db.rpc("toggle_rkb_gallery_like", { p_item_id: activeViewerItem.id, p_share_token: null });
+      if (error) throw error;
+      await loadItemEngagement(activeViewerItem, null);
+    } catch (error) { setMessage(`Like failed: ${error.message || "Please try again."}`); }
+  }
+
+  async function postItemComment(event) {
+    event.preventDefault();
+    if (!activeViewerItem || !ui.engagementInput) return;
+    const body = String(ui.engagementInput.value || "").trim();
+    if (!body) return;
+    try {
+      const { error } = await db.rpc("add_rkb_gallery_comment", {
+        p_item_id: activeViewerItem.id, p_share_token: null, p_body: body
+      });
+      if (error) throw error;
+      ui.engagementInput.value = "";
+      await loadItemEngagement(activeViewerItem, null);
+      setMessage("Comment submitted and waiting for review.");
+    } catch (error) { setMessage(`Comment failed: ${error.message || "Please try again."}`); }
   }
 
   async function moveItem(item, folderId) {
@@ -715,7 +913,7 @@
   async function uploadFiles() {
     const selected = Array.from(ui.files.files || []);
     if (!selected.length) { setMessage("Select or drop image, video, audio or PDF files first."); return; }
-    if (!user || !ROLE_CAN_MANAGE.has(role)) { setMessage("Only Editors, Admins and Super Admins can upload Gallery content."); return; }
+    if (!user || !ROLE_CAN_UPLOAD.has(role)) { setMessage("Contributor, Author, Editor, Admin or Super Admin access is required to upload Gallery content."); return; }
     if (selected.length > MAX_BATCH_FILES) { setMessage(`Select up to ${MAX_BATCH_FILES} files per batch.`); return; }
 
     const valid = [];
@@ -859,6 +1057,12 @@
     render();
   }));
   ui.viewerClose?.addEventListener("click", clearViewer);
+  ui.accessClose?.addEventListener("click", closeAccessSettings);
+  ui.accessModal?.addEventListener("click", (event) => { if (event.target === ui.accessModal) closeAccessSettings(); });
+  ui.accessSave?.addEventListener("click", () => saveAccessSettings(false));
+  ui.accessCopy?.addEventListener("click", () => saveAccessSettings(true));
+  ui.engagementLike?.addEventListener("click", toggleItemLike);
+  ui.engagementForm?.addEventListener("submit", postItemComment);
   ui.viewer?.addEventListener("click", (event) => { if (event.target === ui.viewer) clearViewer(); });
   document.addEventListener("keydown", (event) => {
     if (!ui.viewer || ui.viewer.hidden) return;
