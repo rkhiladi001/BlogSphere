@@ -352,15 +352,20 @@
   }
 
   async function signedUrl(item) {
-    if (!item?.storage_path) throw new Error("This Gallery record has no Storage file path.");
+    const rawPath = String(item?.storage_path || "").trim();
+    if (!rawPath) throw new Error("This Gallery record has no Storage file path. Check the gallery_items.storage_path value.");
+    // Supabase Storage object keys are relative paths. Older rows occasionally
+    // contain a leading slash; normalize it before requesting the signed URL.
+    const objectPath = rawPath.replace(/^\/+/, "");
     // Older Gallery records may point to the legacy bucket or may not have the
-    // storage_bucket column populated. Try both known buckets before failing.
-    const preferred = item.storage_bucket || BUCKET;
-    const buckets = [...new Set([preferred, BUCKET, LEGACY_BUCKET])];
+    // storage_bucket column populated. Try the saved bucket first, then both
+    // supported Gallery buckets. Do not change or move the original file.
+    const preferred = String(item.storage_bucket || BUCKET).trim();
+    const buckets = [...new Set([preferred, BUCKET, LEGACY_BUCKET].filter(Boolean))];
     const errors = [];
 
     for (const bucket of buckets) {
-      const cacheKey = `${bucket}:${item.storage_path}`;
+      const cacheKey = `${bucket}:${objectPath}`;
       const cached = signedUrlCache.get(cacheKey);
       if (cached && cached.expiresAt > Date.now()) {
         try {
@@ -374,7 +379,7 @@
         }
       }
 
-      const promise = db.storage.from(bucket).createSignedUrl(item.storage_path, 3600).then(({ data, error }) => {
+      const promise = db.storage.from(bucket).createSignedUrl(objectPath, 3600).then(({ data, error }) => {
         if (error || !data?.signedUrl) throw error || new Error("Supabase did not return a signed URL.");
         return data.signedUrl;
       });
@@ -458,10 +463,17 @@
       button.type = "button";
       button.className = `rkg-card-action ${cls || ""}`;
       button.textContent = label;
-      button.addEventListener("click", fn);
+      button.addEventListener("click", (event) => fn(event));
       actions.append(button);
     };
-    add("View", "primary", () => openViewer(item));
+    add("View", "primary", (event) => {
+      event?.preventDefault?.();
+      event?.stopPropagation?.();
+      openViewer(item).catch((error) => {
+        console.error("Gallery View button failed", item?.id, error);
+        setMessage(`Could not open content: ${error.message || "Please refresh and try again."}`);
+      });
+    });
     const canManageItem = Boolean(user && (ROLE_CAN_MANAGE.has(role) || item.uploaded_by === user.id));
     if (canManageItem) add("Access", "", () => openAccessSettings(item));
     if (item.visibility === "shared" || item.visibility === "public" || item.is_public) {
@@ -621,6 +633,7 @@
     ui.engagementComments?.replaceChildren();
     if (ui.engagementStats) ui.engagementStats.textContent = "";
     ui.viewer.hidden = true;
+    ui.viewer.setAttribute("aria-hidden", "true");
     document.body.style.overflow = "";
     activeViewerItem = null;
     activeViewerUrl = null;
@@ -641,38 +654,50 @@
   }
 
   async function openViewer(item, list = filteredItems(), explicitIndex = -1) {
+    if (!item || !item.id) {
+      setMessage("This Gallery item is missing its record ID. Refresh the Gallery and try again.");
+      return;
+    }
+    if (!user || role !== "super_admin") {
+      setMessage("Only the Super Admin can open the private Gallery viewer.");
+      return;
+    }
+    if (!ui.viewer || !ui.viewerStage || !ui.viewerTitle || !ui.viewerMeta) {
+      setMessage("Gallery viewer elements are missing. Refresh the page or redeploy gallery.html.");
+      console.error("Gallery viewer markup is incomplete", ui);
+      return;
+    }
+
+    const currentList = Array.isArray(list) && list.length ? list : filteredItems();
     const requestId = ++viewerRequestId;
     const mediaKind = mediaKindOf(item);
-    const listIndex = explicitIndex >= 0 ? explicitIndex : list.findIndex((entry) => entry.id === item.id);
+    const listIndex = explicitIndex >= 0 ? explicitIndex : currentList.findIndex((entry) => entry.id === item.id);
     activeViewerItem = item;
     activeViewerIndex = listIndex;
     activeViewerUrl = null;
     viewerImageScale = 1;
     viewerImageRotation = 0;
     ui.viewerTitle.textContent = item.title || item.file_name || "Media Viewer";
-    ui.viewerDescription.textContent = item.description || "";
+    if (ui.viewerDescription) ui.viewerDescription.textContent = item.description || "";
     ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)}`;
     ui.viewerStage.replaceChildren();
-    ui.viewerStage.append(emptyState("Opening content…", "Creating a secure media link. This can take a moment for large files."));
+    ui.viewerStage.append(emptyState("Opening content…", "Preparing the secure file link."));
     ui.viewer.hidden = false;
+    ui.viewer.setAttribute("aria-hidden", "false");
     document.body.style.overflow = "hidden";
-    setMessage("Preparing viewer...");
+    setMessage(`Opening ${item.title || item.file_name || "Gallery content"}…`);
 
     try {
       const url = await signedUrl(item);
       if (requestId !== viewerRequestId) return;
-      // Stop any media that may still be playing when moving between items.
-      ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
-        try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
-      });
       activeViewerUrl = url;
       activeViewerIndex = listIndex;
       ui.viewerTitle.textContent = item.title || item.file_name || "Media Viewer";
-      ui.viewerDescription.textContent = item.description || "";
-      ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${list.length}`;
+      if (ui.viewerDescription) ui.viewerDescription.textContent = item.description || "";
+      ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${currentList.length}`;
       ui.viewerStage.replaceChildren();
       if (ui.viewerSpeed) ui.viewerSpeed.value = "1";
-      setViewerControl("navigation", list.length > 1);
+      setViewerControl("navigation", currentList.length > 1);
       setViewerControl("image", mediaKind === "image");
       setViewerControl("playback", mediaKind === "video" || mediaKind === "audio");
       setViewerControl("pdf", mediaKind === "pdf");
@@ -680,62 +705,80 @@
       let element;
       if (mediaKind === "image") {
         element = document.createElement("img");
-        element.src = url;
         element.alt = item.title || item.file_name || "Gallery image";
         element.dataset.rkgViewerImage = "true";
         element.decoding = "async";
+        element.loading = "eager";
+        element.addEventListener("load", () => {
+          if (requestId === viewerRequestId) setMessage("Gallery image opened.");
+        }, { once: true });
         element.addEventListener("error", () => {
           if (requestId !== viewerRequestId) return;
-          ui.viewerStage.replaceChildren(emptyState("Image could not be displayed", "The secure URL was created, but this file could not be loaded. Check the file in Supabase Storage."));
+          ui.viewerStage.replaceChildren(emptyState("Image could not be displayed", "The Storage link was created, but the browser could not load this image. Check that the original file still exists in Supabase Storage."));
+          setMessage("Image loading failed. Please check the stored file.");
         }, { once: true });
         element.addEventListener("dblclick", () => {
           viewerImageScale = viewerImageScale > 1 ? 1 : 2;
           updateViewerImageTransform();
         });
+        ui.viewerStage.append(element);
+        element.src = url;
       } else if (mediaKind === "video") {
         element = document.createElement("video");
-        element.src = url;
         element.controls = true;
         element.playsInline = true;
         element.preload = "metadata";
+        element.setAttribute("controlsList", "nodownload");
         element.addEventListener("error", () => {
-          if (requestId === viewerRequestId) ui.viewerStage.append(emptyState("Video could not be played", "Check that the uploaded video uses a supported format such as MP4 or WebM."));
+          if (requestId === viewerRequestId) {
+            ui.viewerStage.append(emptyState("Video could not be played", "This video may use an unsupported codec or the original file may be missing. MP4 (H.264) and WebM are recommended."));
+            setMessage("Video playback failed. Check its format or Storage file.");
+          }
         }, { once: true });
+        ui.viewerStage.append(element);
+        element.src = url;
+        element.load();
       } else if (mediaKind === "audio") {
         const wrapper = document.createElement("div");
         wrapper.className = "rkg-audio-viewer-card";
         const icon = document.createElement("div"); icon.className = "rkg-audio-viewer-art"; icon.textContent = "♫";
-        const name = document.createElement("strong"); name.textContent = item.title || item.file_name;
+        const name = document.createElement("strong"); name.textContent = item.title || item.file_name || "Audio";
         element = document.createElement("audio");
-        element.src = url;
         element.controls = true;
         element.preload = "metadata";
         element.addEventListener("error", () => {
-          if (requestId === viewerRequestId) wrapper.append(emptyState("Audio could not be played", "Check the audio format and the file stored in Supabase."));
+          if (requestId === viewerRequestId) wrapper.append(emptyState("Audio could not be played", "Check that the original audio file still exists and uses a supported format such as MP3, M4A or WAV."));
         }, { once: true });
         wrapper.append(icon, name, element);
         ui.viewerStage.append(wrapper);
+        element.src = url;
+        element.load();
       } else if (mediaKind === "pdf") {
         element = document.createElement("iframe");
-        element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
         element.title = item.title || "PDF viewer";
         element.loading = "eager";
         element.setAttribute("allow", "fullscreen");
+        element.addEventListener("error", () => {
+          if (requestId === viewerRequestId) ui.viewerStage.replaceChildren(emptyState("PDF preview unavailable", "Use the Open PDF in new tab button to view this document in your browser."));
+        }, { once: true });
+        ui.viewerStage.append(element);
+        element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
       } else {
         throw new Error(`Unsupported Gallery file type: ${item.mime_type || mediaKind || "unknown"}`);
       }
-      if (mediaKind !== "audio") ui.viewerStage.append(element);
+
       renderViewerDetails(item);
       if (ui.viewerDownload) ui.viewerDownload.hidden = item.allow_download === false;
-      setMessage("Opened in RK BlogSphere viewer.");
-      db.rpc("record_rkb_gallery_view", { p_item_id: item.id, p_share_token: null })
+      setMessage("Content viewer opened.");
+      // View-count and engagement calls must never block the media viewer.
+      Promise.resolve(db.rpc("record_rkb_gallery_view", { p_item_id: item.id, p_share_token: null }))
         .then(({ error }) => { if (error) console.warn("Gallery view count unavailable", error); })
         .catch((error) => console.warn("Gallery view count unavailable", error));
       loadItemEngagement(item, null);
     } catch (error) {
       if (requestId !== viewerRequestId) return;
       console.error("Gallery viewer failed", item?.id, error);
-      ui.viewerStage.replaceChildren(emptyState("Content could not be opened", error.message || "Could not create a secure media link. Please check Storage permissions."));
+      ui.viewerStage.replaceChildren(emptyState("Content could not be opened", error.message || "Could not create a secure media link. Check the Super Admin Storage permissions."));
       setMessage(`Viewer error: ${error.message || "Could not open this item."}`);
     }
   }
