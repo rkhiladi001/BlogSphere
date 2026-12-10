@@ -63,6 +63,78 @@
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
 
+  const DEFAULT_RUNNING_MESSAGES = [
+    { text: "Welcome to RK BlogSphere — Read • Learn • Grow" },
+    { text: "Explore the latest articles, learning resources and community updates" },
+    { text: "Sign in to save articles, join discussions and manage your account" }
+  ];
+
+  function normalizeRunningMessages(raw) {
+    let rows = raw;
+    if (typeof rows === "string") {
+      try { rows = JSON.parse(rows || "[]"); } catch { rows = []; }
+    }
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter(item => item && typeof item.text === "string" && item.text.trim())
+      .slice(0, 30)
+      .map(item => {
+        let url = "";
+        const candidate = String(item.url || "").trim();
+        if (candidate) {
+          try {
+            const parsed = new URL(candidate, location.href);
+            if (["http:", "https:"].includes(parsed.protocol)) url = parsed.href;
+          } catch (_) {}
+        }
+        return { text: item.text.trim().slice(0, 160), url };
+      });
+  }
+
+  function renderRunningMessages(raw) {
+    const host = document.getElementById("rkRunningMessageBar");
+    const track = document.getElementById("rkRunningMessageTrack");
+    if (!host || !track) return;
+
+    const messages = normalizeRunningMessages(raw);
+    const rows = messages.length ? messages : DEFAULT_RUNNING_MESSAGES;
+    track.replaceChildren();
+
+    const createGroup = (duplicate = false) => {
+      const group = document.createElement("div");
+      group.className = "rk-running-message-group";
+      if (duplicate) group.setAttribute("aria-hidden", "true");
+
+      rows.forEach((item, index) => {
+        const content = item.url
+          ? document.createElement("a")
+          : document.createElement("span");
+        content.className = "rk-running-message-item";
+        content.textContent = item.text;
+        if (item.url) {
+          content.href = item.url;
+          content.rel = "noopener noreferrer";
+          if (new URL(item.url).origin !== location.origin) content.target = "_blank";
+        }
+        if (duplicate && content.tagName === "A") content.tabIndex = -1;
+        group.appendChild(content);
+
+        const separator = document.createElement("span");
+        separator.className = "rk-running-message-separator";
+        separator.setAttribute("aria-hidden", "true");
+        separator.textContent = "✦";
+        group.appendChild(separator);
+      });
+      return group;
+    };
+
+    track.append(createGroup(false), createGroup(true));
+    const textLength = rows.reduce((total, item) => total + item.text.length, 0);
+    const duration = Math.max(24, Math.min(70, 20 + textLength * 0.12));
+    track.style.setProperty("--rk-running-message-duration", `${duration}s`);
+    host.hidden = false;
+  }
+
   function getInitialDisplayMode() {
     try {
       const saved = localStorage.getItem(MODE_STORAGE_KEY);
@@ -190,8 +262,16 @@
           <nav id="rkNavigation" class="rk-navigation" aria-label="Page links"></nav>
         </div>
       </header>
+
+      <section id="rkRunningMessageBar" class="rk-running-message-bar" aria-label="Website announcements">
+        <span class="rk-running-message-label"><span aria-hidden="true">🔔</span> Updates</span>
+        <div class="rk-running-message-viewport">
+          <div class="rk-running-message-track" id="rkRunningMessageTrack" aria-live="off"></div>
+        </div>
+      </section>
     `;
     document.body.prepend(mount);
+    renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
     if (!document.getElementById("rkIOSOriginStyles")) {
       const themeLink = document.createElement("link");
       themeLink.id = "rkIOSOriginStyles";
@@ -593,6 +673,10 @@
 
       const settings = {};
       (data || []).forEach(row => { settings[row.key] = row.value; });
+
+      // The Super Admin settings panel stores the public ticker in this key.
+      // Always keep a visible default bar when no announcements have been saved.
+      renderRunningMessages(settings.header_ticker_items);
 
       const logo = document.getElementById("rkHeaderLogo");
       const footerLogo = document.querySelector(".rk-footer-logo");

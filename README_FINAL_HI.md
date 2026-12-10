@@ -66,3 +66,15 @@ Supabase Authentication → URL Configuration → Redirect URLs में `https
 ## Test status / limitation
 
 इस source bundle को local archive integrity, JavaScript syntax, TypeScript structural checks, HTML references, and basic CSS balance के लिए validate किया गया है. किसी निजी live Supabase session, Netlify deployment, actual user invite/email delivery, or real account action को यहाँ test नहीं किया गया है. Deploy करने के बाद test users से पहले verify करें.
+
+
+### User Management Edge Function — Hindi deploy guide
+
+`README_EDGE_FUNCTION_HI.md` में Supabase Dashboard से `rk-user-admin` deploy करने और सुरक्षित keys configure करने के steps दिए गए हैं. Mobile directory cards का responsive CSS भी इस update में है.
+
+
+## Running Message Bar (Header के नीचे चलने वाला संदेश)
+- Website का shared header अब हर मुख्य page पर continuously scrolling announcement bar दिखाता है।
+- Default messages अपने-आप दिखेंगे, इसलिए शुरुआत में कोई database setting जरूरी नहीं है।
+- Messages बदलने के लिए Super Admin → Website Settings → Running Announcement Bar में message लिखें, वैकल्पिक HTTP/HTTPS link जोड़ें, Add Message दबाएँ और फिर Save Announcement Bar करें।
+- एक बार में अधिकतम 30 messages रखे जा सकते हैं। Mobile पर bar responsive है और hover/focus करने पर scroll रुकता है।

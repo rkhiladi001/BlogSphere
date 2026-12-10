@@ -599,3 +599,93 @@ body > header.p5-topbar {
   .rk-auth-btn, .rk-logout-btn { min-height: 36px !important; padding: 7px 10px !important; font-size: 11px !important; white-space: nowrap; }
   .rk-notification-panel { right: -45px; width: min(360px, calc(100vw - 20px)); }
 }
+
+
+/* Permanent public running announcement bar below both shared header rows. */
+.rk-running-message-bar {
+  width: 100%;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(90deg, #071b3d 0%, #0b438e 52%, #102e67 100%);
+  border-bottom: 2px solid #ffc247;
+  box-shadow: 0 3px 10px rgba(5, 20, 48, .16);
+  box-sizing: border-box;
+}
+.rk-running-message-bar[hidden] { display: none !important; }
+.rk-running-message-label {
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
+  min-height: 42px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 16px;
+  color: #15213a;
+  background: linear-gradient(135deg, #ffd66b, #ffb52d);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: .45px;
+  text-transform: uppercase;
+  box-shadow: 5px 0 12px rgba(0,0,0,.15);
+}
+.rk-running-message-viewport {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.rk-running-message-track {
+  width: max-content;
+  min-width: max-content;
+  display: flex;
+  align-items: center;
+  animation: rkRunningMessageScroll var(--rk-running-message-duration, 34s) linear infinite;
+  will-change: transform;
+}
+.rk-running-message-group {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  min-width: max-content;
+}
+.rk-running-message-item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 0 16px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+}
+a.rk-running-message-item:hover, a.rk-running-message-item:focus-visible {
+  color: #ffe08a;
+  text-decoration: underline;
+  outline-offset: -4px;
+}
+.rk-running-message-separator {
+  color: #ffd166;
+  font-size: 13px;
+  opacity: .95;
+}
+.rk-running-message-bar:hover .rk-running-message-track,
+.rk-running-message-bar:focus-within .rk-running-message-track {
+  animation-play-state: paused;
+}
+@keyframes rkRunningMessageScroll {
+  from { transform: translate3d(0, 0, 0); }
+  to { transform: translate3d(-50%, 0, 0); }
+}
+@media (max-width: 640px) {
+  .rk-running-message-bar, .rk-running-message-label, .rk-running-message-item { min-height: 38px; }
+  .rk-running-message-label { padding: 0 10px; font-size: 10px; gap: 5px; }
+  .rk-running-message-item { padding: 0 12px; font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk-running-message-track { animation: none; transform: none; }
+}

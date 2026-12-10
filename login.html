@@ -9,7 +9,17 @@
   <link rel="icon" href="rk-blogsphere-header-logo.png">
   <style>
     :root{color-scheme:light;--navy:#17153d;--purple:#6339d6;--violet:#8a5cf6;--ink:#1b2440;--muted:#64708a;--line:#e4e8f2;--paper:#f6f7fc}
-    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#e6e0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#dce9ff 0,transparent 34%),var(--paper);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:grid;place-items:center;padding:20px}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#e6e0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#dce9ff 0,transparent 34%),var(--paper);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:20px}
+    .auth-running-bar{width:100%;min-height:40px;display:flex;align-items:center;overflow:hidden;border:1px solid #f1c65b;border-radius:12px;background:linear-gradient(90deg,#071b3d,#0b438e 52%,#102e67);color:#fff;box-shadow:0 5px 18px #10254a20}
+    .auth-running-label{flex:0 0 auto;min-height:40px;display:flex;align-items:center;padding:0 13px;background:linear-gradient(135deg,#ffd66b,#ffb52d);color:#15213a;font-size:11px;font-weight:900;text-transform:uppercase}
+    .auth-running-viewport{min-width:0;overflow:hidden;white-space:nowrap}
+    .auth-running-track{width:max-content;display:flex;align-items:center;animation:authRunningScroll 34s linear infinite}
+    .auth-running-group{display:flex;align-items:center;flex:0 0 auto}
+    .auth-running-group span{padding:0 15px;font-size:12px;font-weight:750}
+    .auth-running-sep{color:#ffd166}
+    .auth-running-bar:hover .auth-running-track{animation-play-state:paused}
+    @keyframes authRunningScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+    @media(prefers-reduced-motion:reduce){.auth-running-track{animation:none}}
     .auth-layout{width:min(100%,980px);min-height:620px;display:grid;grid-template-columns: .9fr 1.1fr;background:#fff;border:1px solid #e8eaf2;border-radius:28px;overflow:hidden;box-shadow:0 28px 85px #1c24521c}
     .auth-visual{position:relative;overflow:hidden;padding:42px 38px;color:#fff;background:linear-gradient(145deg,#17153d,#39228b 57%,#7047db);display:flex;flex-direction:column;justify-content:space-between;min-height:620px}
     .auth-visual:before,.auth-visual:after{content:"";position:absolute;border-radius:50%;border:1px solid #ffffff22;pointer-events:none}.auth-visual:before{width:370px;height:370px;right:-180px;top:110px}.auth-visual:after{width:270px;height:270px;right:-130px;top:160px}
@@ -21,6 +31,13 @@
   </style>
 </head>
 <body>
+  <section class="auth-running-bar" aria-label="Website announcements">
+    <strong class="auth-running-label">🔔 Updates</strong>
+    <div class="auth-running-viewport"><div class="auth-running-track" aria-hidden="true">
+      <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
+      <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
+    </div></div>
+  </section>
   <main class="auth-layout">
     <aside class="auth-visual" aria-label="RK BlogSphere welcome">
       <div class="brand"><img src="rk-blogsphere-header-logo.png" alt="RK BlogSphere logo"><span><strong>RK BlogSphere</strong><small>READ · LEARN · GROW</small></span></div>

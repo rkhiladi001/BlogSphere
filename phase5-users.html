@@ -7,7 +7,7 @@
   <title>User Management | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="phase5-admin.css?v=20261209-final">
-  <link rel="stylesheet" href="common-header.css?v=20261209-final">
+  <link rel="stylesheet" href="common-header.css?v=20261210-running-message-v1">
   <link rel="stylesheet" href="ios-origin.css?v=20261209-final">
   <link rel="stylesheet" href="phase5-users.css?v=20261209-rebuild1">
 </head>
@@ -41,7 +41,7 @@
 
     <div id="umApp" hidden>
       <section class="um-stat-grid" aria-label="User statistics">
-        <article class="um-stat"><span>Total Members</span><strong id="umTotal">0</strong><small>Auth accounts</small></article>
+        <article class="um-stat"><span>Total Members</span><strong id="umTotal">0</strong><small id="umTotalLabel">Auth accounts</small></article>
         <article class="um-stat"><span>Active</span><strong id="umActive">0</strong><small>Can sign in</small></article>
         <article class="um-stat"><span>Suspended</span><strong id="umSuspended">0</strong><small>Sign-in blocked</small></article>
         <article class="um-stat"><span>Email Unverified</span><strong id="umUnverified">0</strong><small>Awaiting confirmation</small></article>
@@ -120,6 +120,6 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <script src="phase5-users.js?v=20261210-profile-fallback1"></script>
-  <script src="common-header.js?v=20261210-dashboard-session-v2"></script>
+  <script src="common-header.js?v=20261210-running-message-v1"></script>
 </body>
 </html>
