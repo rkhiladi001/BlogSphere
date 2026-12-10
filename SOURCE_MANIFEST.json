@@ -15,5 +15,26 @@
   "auth_flow_status": "Dashboard now waits for the shared persisted Supabase session; header no longer false-redirects Dashboard during session restore.",
   "live_login_tested": false,
   "dashboard_auto_login_fix": "2026-12-10: shared session listener registered before getSession; dashboard session restore retry; no early header redirect.",
-  "live_dashboard_login_tested": false
+  "live_dashboard_login_tested": false,
+  "features": [
+    {
+      "name": "Super Admin Advertisement Manager",
+      "date": "2026-12-10",
+      "capabilities": [
+        "HTTPS image banner ads",
+        "Google AdSense units",
+        "placements: header, homepage, articles, footer",
+        "enable/pause/remove ads",
+        "public read via get_public_site_ads RPC"
+      ],
+      "live_supabase_tested": false,
+      "live_netlify_tested": false
+    }
+  ],
+  "advertisements": {
+    "admin_location": "Super Admin > Website Settings > Advertisement Manager",
+    "public_rpc": "get_public_site_ads",
+    "setting_key": "site_ads",
+    "live_tested": false
+  }
 }

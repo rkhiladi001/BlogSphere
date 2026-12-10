@@ -35,6 +35,7 @@ let overview = {};
 let settings = {};
 let publicLinks = [];
 let headerTickerItems = [];
+let siteAds = [];
 let vaultKey = null;
 let vaultControl = null;
 const encoder = new TextEncoder();
@@ -247,6 +248,10 @@ function setupEvents() {
   });
   bind("p5AddTickerItem", "click", addTickerItem);
   bind("p5SaveTickerItems", "click", saveTickerItems);
+  bind("p5AdType", "change", toggleAdTypeFields);
+  bind("p5AddAd", "click", addSiteAd);
+  bind("p5SaveAds", "click", saveSiteAds);
+  bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
     if (!button) return;
@@ -448,15 +453,15 @@ function renderUsers() {
     const authKnown = !userListProfileFallback;
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
-      <td><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
-      <td>${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
-      <td>${escapeHTML(user.phone || "—")}</td>
-      <td><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
-      <td><span class="p5-user-status ${authKnown ? (suspended ? "is-suspended" : "is-active") : ""}">${authKnown ? (suspended ? "Suspended" : "Active") : "Profile listed"}</span></td>
-      <td>${authKnown ? escapeHTML(formatDate(user.last_sign_in_at)) : "Not available"}</td>
-      <td>${escapeHTML(formatDate(user.created_at))}</td>
-      <td><div class="p5-user-actions">
+      <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
+      <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
+      <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
+      <td data-label="Status"><span class="p5-user-status ${authKnown ? (suspended ? "is-suspended" : "is-active") : ""}">${authKnown ? (suspended ? "Suspended" : "Active") : "Profile listed"}</span></td>
+      <td data-label="Last sign-in">${authKnown ? escapeHTML(formatDate(user.last_sign_in_at)) : "Not available"}</td>
+      <td data-label="Joined">${escapeHTML(formatDate(user.created_at))}</td>
+      <td data-label="Actions"><div class="p5-user-actions">
         <button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View / Edit</button>
         <button class="btn" type="button" data-role-save="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>Save Role</button>
         <button class="btn ${suspended ? "" : "secondary"}" type="button" data-user-action="${suspended ? "activate" : "suspend"}" data-user-id="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>${suspended ? "Activate" : "Suspend"}</button>
@@ -1200,6 +1205,127 @@ async function saveTickerItems() {
   } catch (error) { message("Announcement save failed: " + error.message); }
 }
 
+function normalizeSiteAds(value) {
+  let rows = value;
+  if (typeof rows === "string") { try { rows = JSON.parse(rows || "[]"); } catch { rows = []; } }
+  if (!Array.isArray(rows)) return [];
+  return rows.filter(item => item && typeof item === "object" && typeof item.title === "string")
+    .slice(0, 20)
+    .map(item => ({
+      id: String(item.id || `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80),
+      title: item.title.trim().slice(0, 100),
+      type: item.type === "adsense" ? "adsense" : "image",
+      placement: ["header", "home", "article", "footer"].includes(item.placement) ? item.placement : "header",
+      enabled: item.enabled !== false,
+      image_url: String(item.image_url || "").slice(0, 2000),
+      target_url: String(item.target_url || "").slice(0, 2000),
+      alt: String(item.alt || "").slice(0, 140),
+      adsense_client: String(item.adsense_client || "").slice(0, 50),
+      adsense_slot: String(item.adsense_slot || "").slice(0, 30)
+    }));
+}
+
+function toggleAdTypeFields() {
+  const isAdsense = $("p5AdType")?.value === "adsense";
+  if ($("p5ImageAdFields")) $("p5ImageAdFields").hidden = isAdsense;
+  if ($("p5AdSenseFields")) $("p5AdSenseFields").hidden = !isAdsense;
+}
+
+function renderSiteAdsEditor() {
+  const host = $("p5AdsList");
+  if (!host) return;
+  if (!siteAds.length) {
+    host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add a banner or AdSense unit above.</p>';
+    return;
+  }
+  const placementNames = { header: "Below header", home: "Homepage", article: "Articles page", footer: "Above footer" };
+  host.innerHTML = siteAds.map((ad, index) => `
+    <article class="p5-ad-row">
+      <div class="p5-ad-row-main">
+        <strong>${escapeHTML(ad.title)}</strong>
+        <span>${ad.type === "adsense" ? "Google AdSense" : "Image banner"} · ${escapeHTML(placementNames[ad.placement] || ad.placement)}</span>
+      </div>
+      <span class="p5-ad-status ${ad.enabled ? "is-enabled" : "is-disabled"}">${ad.enabled ? "Enabled" : "Paused"}</span>
+      <div class="p5-ad-row-actions">
+        <button type="button" class="btn secondary" data-ad-toggle="${index}">${ad.enabled ? "Pause" : "Enable"}</button>
+        <button type="button" class="p5-remove-link" data-ad-remove="${index}">Remove</button>
+      </div>
+    </article>`).join("");
+}
+
+function validateAdUrl(value, required = false) {
+  const raw = String(value || "").trim();
+  if (!raw && !required) return "";
+  try {
+    const url = new URL(raw);
+    if (url.protocol !== "https:") throw new Error();
+    return url.href;
+  } catch {
+    throw new Error("Enter a valid HTTPS URL.");
+  }
+}
+
+function addSiteAd() {
+  try {
+    if (siteAds.length >= 20) throw new Error("You can configure up to 20 advertisements.");
+    const title = $("p5AdTitle").value.trim();
+    const type = $("p5AdType").value;
+    const placement = $("p5AdPlacement").value;
+    if (!title) throw new Error("Enter an advertisement title.");
+    if (!["header", "home", "article", "footer"].includes(placement)) throw new Error("Choose a valid ad placement.");
+    const ad = {
+      id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      type,
+      placement,
+      enabled: $("p5AdEnabled").checked
+    };
+    if (type === "image") {
+      ad.image_url = validateAdUrl($("p5AdImageUrl").value, true);
+      ad.target_url = validateAdUrl($("p5AdTargetUrl").value, false);
+      ad.alt = $("p5AdAlt").value.trim().slice(0, 140) || title;
+    } else {
+      ad.adsense_client = $("p5AdsenseClient").value.trim();
+      ad.adsense_slot = $("p5AdsenseSlot").value.trim();
+      if (!/^ca-pub-\d{10,30}$/.test(ad.adsense_client)) throw new Error("Enter a valid AdSense Publisher ID, for example ca-pub-1234567890123456.");
+      if (!/^\d{5,20}$/.test(ad.adsense_slot)) throw new Error("Enter a valid numeric AdSense Ad Slot ID.");
+    }
+    siteAds.push(ad);
+    $("p5AdTitle").value = "";
+    $("p5AdImageUrl").value = "";
+    $("p5AdTargetUrl").value = "";
+    $("p5AdAlt").value = "";
+    $("p5AdsenseClient").value = "";
+    $("p5AdsenseSlot").value = "";
+    renderSiteAdsEditor();
+    message("Advertisement added. Press Save Advertisements to publish it.");
+  } catch (error) {
+    message("Ad validation: " + error.message);
+  }
+}
+
+function handleSiteAdListAction(event) {
+  const toggle = event.target.closest("[data-ad-toggle]");
+  const remove = event.target.closest("[data-ad-remove]");
+  if (toggle) {
+    const index = Number(toggle.dataset.adToggle);
+    if (siteAds[index]) siteAds[index].enabled = !siteAds[index].enabled;
+    renderSiteAdsEditor();
+  } else if (remove) {
+    siteAds.splice(Number(remove.dataset.adRemove), 1);
+    renderSiteAdsEditor();
+  }
+}
+
+async function saveSiteAds() {
+  try {
+    await saveSiteSetting("site_ads", siteAds);
+    message("Advertisements saved. They will appear in the selected public placements after the public ads SQL and website deployment are complete.");
+  } catch (error) {
+    message("Advertisement save failed: " + error.message);
+  }
+}
+
 function randomBytes(length) {
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
@@ -1610,6 +1736,9 @@ async function loadSettings() {
     renderPublicLinksEditor();
     headerTickerItems = normalizeTickerItems(settings.header_ticker_items || []);
     renderTickerItemsEditor();
+    siteAds = normalizeSiteAds(settings.site_ads || []);
+    renderSiteAdsEditor();
+    toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
   } catch (error) {
