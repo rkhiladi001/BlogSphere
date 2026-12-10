@@ -56,6 +56,13 @@ body > header.p5-topbar {
   height: 122px;
   object-fit: contain;
   object-position: center;
+  /* White backplate keeps the uploaded brand logo clear on the dark header. */
+  background: #ffffff;
+  padding: 6px;
+  border: 1px solid rgba(255,255,255,.92);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(0,0,0,.16);
+  box-sizing: border-box;
 }
 
 .rk-brand-copy {

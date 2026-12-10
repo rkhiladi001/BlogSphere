@@ -621,6 +621,65 @@
     return value == null ? "" : (typeof value === "string" ? value : String(value));
   }
 
+  let siteLogoObserver = null;
+  let currentSiteLogoURL = "";
+
+  function isSiteLogoImage(img) {
+    if (!(img instanceof HTMLImageElement)) return false;
+    if (img.dataset.rkSiteLogo === "true") return true;
+    if (img.matches(
+      ".rk-header-logo-img, .rk-footer-logo, .rkb-logo-image, .rkb-home-brandline img, .rk-home-brand-logo, .brand img, .mobile-brand img, .rk-footer-brand-link img"
+    )) return true;
+    const src = (img.getAttribute("src") || "").split("?")[0].toLowerCase();
+    return /(?:^|\/)rk-(?:blogspheere-logo|blogsphere-header-logo)\.png$/.test(src);
+  }
+
+  function applySiteLogoToImage(img, logoURL) {
+    if (!isSiteLogoImage(img)) return;
+    img.dataset.rkSiteLogo = "true";
+    if (img.getAttribute("src") !== logoURL) img.src = logoURL;
+    img.onerror = () => {
+      const fallback = DEFAULT_LOGO;
+      if (!img.src.endsWith(fallback)) img.src = fallback;
+    };
+  }
+
+  function applySiteLogoEverywhere(rawURL) {
+    const logoURL = settingValue(rawURL).trim();
+    if (!logoURL) return;
+    currentSiteLogoURL = logoURL;
+    window.RK_SITE_LOGO_URL = logoURL;
+
+    document.querySelectorAll("img").forEach(img => applySiteLogoToImage(img, logoURL));
+
+    // Keep browser tab icon and share previews in sync with the selected brand logo.
+    const iconLinks = document.querySelectorAll('link[rel~="icon"]');
+    if (iconLinks.length) iconLinks.forEach(link => { link.href = logoURL; });
+    else {
+      const icon = document.createElement("link");
+      icon.rel = "icon";
+      icon.href = logoURL;
+      document.head.appendChild(icon);
+    }
+    const ogImage = document.querySelector('meta[property="og:image"]');
+    if (ogImage) ogImage.content = logoURL;
+    const twitterImage = document.querySelector('meta[name="twitter:image"]');
+    if (twitterImage) twitterImage.content = logoURL;
+
+    // Some logo elements (for example home article cards) are created after page load.
+    // Observe inserted nodes so they automatically receive the same saved site logo.
+    if (!siteLogoObserver && document.body && "MutationObserver" in window) {
+      siteLogoObserver = new MutationObserver(records => {
+        records.forEach(record => record.addedNodes.forEach(node => {
+          if (!(node instanceof Element)) return;
+          if (node instanceof HTMLImageElement) applySiteLogoToImage(node, currentSiteLogoURL);
+          node.querySelectorAll?.("img").forEach(img => applySiteLogoToImage(img, currentSiteLogoURL));
+        }));
+      });
+      siteLogoObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  }
+
   function renderPublicLinks(raw) {
     const old = document.getElementById("rkPublicLinks");
     if (old) old.remove();
@@ -713,17 +772,10 @@
         footerCopyrightName.textContent = settingValue(settings.site_name).trim();
       }
       const logoURL = settingValue(settings.site_logo_url).trim() || DEFAULT_LOGO;
-      if (logo) {
-        logo.src = logoURL;
-        logo.onerror = () => {
-          if (logo.src.endsWith(DEFAULT_LOGO)) return;
-          logo.src = DEFAULT_LOGO;
-        };
-      }
-      if (footerLogo) {
-        footerLogo.src = logoURL || DEFAULT_FOOTER_LOGO;
-        footerLogo.onerror = () => { footerLogo.src = DEFAULT_FOOTER_LOGO; };
-      }
+      // One saved Super Admin logo is reused across every site-brand image.
+      applySiteLogoEverywhere(logoURL);
+      if (logo) logo.dataset.rkSiteLogo = "true";
+      if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
 
       const themeMap = {
         classic: ["#f7f8fc", "#1d4ed8", "#ffffff", "#172033"],

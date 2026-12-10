@@ -27,7 +27,8 @@
     .visual-copy{position:relative;z-index:1;max-width:380px}.visual-kicker{font-size:11px;letter-spacing:2px;font-weight:900;color:#d9d1ff}.visual-copy h1{font-size:clamp(32px,4vw,48px);line-height:1.08;margin:16px 0}.visual-copy h1 em{font-style:normal;color:#d8c9ff}.visual-copy p{color:#e1dcf7;line-height:1.7;font-size:15px}.visual-points{display:grid;gap:12px;margin-top:28px;color:#f4f1ff;font-size:14px}.visual-points span:before{content:"✦";color:#c5b5ff;margin-right:10px}.visual-foot{position:relative;z-index:1;color:#d9d1ff;font-size:12px}
     .auth-panel{padding:clamp(26px,5vw,58px);display:flex;flex-direction:column;justify-content:center}.mobile-brand{display:none}.eyebrow{color:var(--purple);font-size:11px;font-weight:900;letter-spacing:2px}.auth-panel h2{font-size:clamp(28px,3vw,36px);margin:12px 0 8px;letter-spacing:-1px}.subtitle{color:var(--muted);line-height:1.6;margin:0 0 28px;font-size:14px}.mode-switch{display:flex;gap:5px;padding:5px;background:#f1f2f8;border-radius:13px;margin-bottom:24px}.mode-switch button{flex:1;border:0;border-radius:9px;padding:11px 12px;background:transparent;color:#69738a;font-weight:800;cursor:pointer}.mode-switch button.active{background:#fff;color:#3c258f;box-shadow:0 2px 8px #1b245211}
     form{display:grid;gap:9px}label{font-size:13px;font-weight:800;color:#333e59;margin-top:6px}input{width:100%;height:48px;border:1px solid var(--line);border-radius:11px;padding:0 14px;font:inherit;color:var(--ink);outline:none;background:#fff}input:focus{border-color:#8562e9;box-shadow:0 0 0 3px #8664e922}.primary{margin-top:10px;height:50px;border:0;border-radius:12px;background:linear-gradient(100deg,#4d2ab4,#8050e6);color:#fff;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 8px 20px #623bd333}.primary:disabled{opacity:.65;cursor:wait}.auth-message{min-height:22px;margin:8px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}.links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:14px}.links button,.links a{border:0;background:none;padding:0;color:#5b3ac2;font-size:13px;font-weight:800;text-decoration:none;cursor:pointer}.back-home{display:inline-flex;align-items:center;gap:7px;margin-top:32px;color:#6a748c;font-size:13px;font-weight:700;text-decoration:none}.privacy-note{margin:20px 0 0;color:#8992a6;font-size:11px;line-height:1.6}
-    @media(max-width:720px){body{padding:12px;display:block}.auth-layout{display:block;min-height:0;max-width:520px;margin:12px auto;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
+    .auth-visual .brand img{background:#fff;padding:7px;border:1px solid #e5e7eb;border-radius:12px;object-fit:contain;box-shadow:0 3px 12px rgba(0,0,0,.12)}
+    @media(max-width:720px){body{padding:12px;display:block}.auth-layout{display:block;min-height:0;max-width:520px;margin:12px auto;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 2px 8px rgba(20,30,60,.12)}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
   </style>
 </head>
 <body>
@@ -149,6 +150,28 @@
       return client;
     }
 
+    function applyLoginSiteLogo(rawURL) {
+      const logoURL = String(rawURL || '').trim();
+      if (!logoURL) return;
+      document.querySelectorAll('.auth-visual .brand img, .mobile-brand img, link[rel~="icon"]').forEach(node => {
+        if (node instanceof HTMLImageElement) node.src = logoURL;
+        else node.href = logoURL;
+      });
+    }
+
+    async function loadLoginSiteLogo() {
+      try {
+        const db = getClient();
+        if (!db) return;
+        const { data, error } = await db.from('site_settings').select('value').eq('key', 'site_logo_url').maybeSingle();
+        if (error) throw error;
+        const value = typeof data?.value === 'string' ? data.value : '';
+        if (value) applyLoginSiteLogo(value);
+      } catch (error) {
+        console.warn('RK BlogSphere site logo setting could not be loaded on login:', error);
+      }
+    }
+
     function setMode(nextMode, updateUrl = true) {
       mode = nextMode === 'signup' ? 'signup' : 'login';
       const signup = mode === 'signup';
@@ -256,6 +279,7 @@
 
     setMode(mode, false);
     loadAuthRunningTicker();
+    loadLoginSiteLogo();
     // Keep the login form visible even when the Supabase CDN or client is unavailable.
     if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {
       showMessage('Login form is ready, but the secure login library could not load. Check your internet connection and refresh.', true);

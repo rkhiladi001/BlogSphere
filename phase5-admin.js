@@ -1793,7 +1793,7 @@ async function uploadLogo(){
     await saveSiteSetting("site_logo_url",url);
     $("p5LogoPreview").innerHTML=`<img src="${escapeHTML(url)}" alt="Logo preview" style="max-width:240px;max-height:130px;object-fit:contain">`;
     if(window.RK_HEADER?.refresh)await window.RK_HEADER.refresh();
-    message("Logo uploaded and saved. Header logo is updated.");
+    message("Logo uploaded and saved. Website logo is updated across the site.");
   }catch(e){message("Logo upload failed: "+e.message+" (rk-website-assets bucket/policies check karein)");}
 }
 
