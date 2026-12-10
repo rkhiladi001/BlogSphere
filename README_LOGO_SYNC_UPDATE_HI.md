@@ -1,17 +1,19 @@
-RK BlogSphere — Shared Website Logo Update
+RK BlogSphere — Website Logo Upload & Global Sync Fix (v2)
 
-Changes in this update:
-1. Header logo now has a white background/backplate, subtle border and rounded corners.
-2. Super Admin > Website Logo Upload continues to save the selected image to the existing `site_logo_url` setting.
-3. The shared header applies that saved URL to all site-brand images, including header, footer, homepage hero, older page-brand locations and dynamically inserted article-card brand logos.
-4. The selected logo is also applied to favicon and Open Graph/Twitter preview image metadata.
-5. The standalone login page reads the same `site_logo_url` setting and updates its desktop/mobile brand logos.
-6. Updating the logo from Super Admin calls the existing shared header refresh method; no new SQL or Storage bucket is required.
-7. Header logo has a white backplate to remain clear against the dark header.
+This update fixes the end-to-end logo upload path.
 
-Deploy:
-- Extract the complete ZIP and deploy all files to Netlify.
-- No Supabase SQL change is needed for this source update.
-- Keep the existing `rk-website-assets` bucket and existing Super Admin upload policy.
+1. Creates the dedicated public Supabase Storage bucket `rk-website-assets` (2 MB max; PNG/JPG/WEBP/SVG).
+2. Public visitors can read logo objects. Only accounts whose `profiles.role` is `super_admin` can upload, update, or delete logo objects.
+3. Adds the narrow public RPC `get_public_site_logo()`; it returns only the `site_logo_url` setting, without exposing all of `site_settings`.
+4. Super Admin upload now checks the current session and role, reports missing bucket/RLS errors clearly, saves `site_logo_url`, and updates the current page immediately.
+5. Shared header and Login page fetch the selected logo through the public RPC, so it also appears to signed-out visitors when `site_settings` is protected.
+6. Header logo white backplate is forced with CSS and inline style.
+7. All shared-header and Super Admin JS/CSS cache versions are refreshed.
 
-Only changed files are also included in the updated-files ZIP.
+INSTALLATION (REQUIRED)
+A. Open Supabase SQL Editor and run `RK_BlogSphere_Logo_Setup.sql` once. This creates the bucket, scoped Storage policies and public-safe RPC.
+B. Deploy all contents of the complete ZIP to the Netlify site root.
+C. In Super Admin > Website Settings > Website Logo Upload, upload PNG/JPG/WEBP/SVG up to 2 MB.
+D. Reopen the website or hard refresh. The logo is shared across header, footer, homepage brand images, legacy brand images, login/signup and favicon/social preview metadata.
+
+No service-role key is used in browser code. Existing pages and other features are retained.

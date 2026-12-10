@@ -1776,25 +1776,82 @@ async function handleVaultFileAction(event) {
 function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}
 async function saveTheme(){const chosen=document.querySelector('input[name="rkTheme"]:checked');if(!chosen){message("Choose a design first.");return;}try{message("Saving UI theme...");await saveSiteSetting("ui_theme",chosen.value);message("Theme saved. It will be applied on supported pages.");}catch(e){message("Theme save failed: "+e.message);}}
 async function uploadLogo(){
-  const file=$("p5LogoFile").files?.[0];
-  if(!file){message("Choose a logo file.");return;}
-  if(file.size>2*1024*1024){message("Logo must be 2 MB or smaller.");return;}
-  const allowed=["image/png","image/jpeg","image/webp","image/svg+xml"];
-  if(!allowed.includes(file.type)){message("Upload PNG, JPG, WEBP or SVG logo.");return;}
-  try{
-    message("Uploading logo...");
-    const {data:session}=await db.auth.getSession();
-    if(!session.session)throw Error("Please log in again.");
-    const ext=(file.name.split(".").pop()||"png").replace(/[^a-z0-9]/gi,"");
-    const path=`site-logo-${Date.now()}.${ext}`;
-    const up=await db.storage.from("rk-website-assets").upload(path,file,{upsert:true,contentType:file.type});
-    if(up.error)throw up.error;
-    const url=db.storage.from("rk-website-assets").getPublicUrl(path).data.publicUrl;
-    await saveSiteSetting("site_logo_url",url);
-    $("p5LogoPreview").innerHTML=`<img src="${escapeHTML(url)}" alt="Logo preview" style="max-width:240px;max-height:130px;object-fit:contain">`;
-    if(window.RK_HEADER?.refresh)await window.RK_HEADER.refresh();
-    message("Logo uploaded and saved. Website logo is updated across the site.");
-  }catch(e){message("Logo upload failed: "+e.message+" (rk-website-assets bucket/policies check karein)");}
+  const input = $("p5LogoFile");
+  const file = input?.files?.[0];
+  if (!file) { message("Choose a logo file first."); return; }
+
+  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  if (!allowed.includes(file.type)) {
+    message("Logo format not supported. Choose PNG, JPG, WEBP or SVG.");
+    return;
+  }
+  if (file.size > 2 * 1024 * 1024) {
+    message("Logo must be 2 MB or smaller.");
+    return;
+  }
+
+  let uploadedPath = "";
+  try {
+    message("Checking Super Admin session and uploading logo...");
+    const { data: authData, error: authError } = await db.auth.getUser();
+    if (authError) throw authError;
+    const user = authData?.user;
+    if (!user) throw new Error("Your login session is missing. Sign in again.");
+
+    const { data: profile, error: profileError } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+    if (String(profile?.role || "").toLowerCase() !== "super_admin") {
+      throw new Error("Only Super Admin can update the website logo.");
+    }
+
+    const extension = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!extension) throw new Error("Could not determine logo file extension.");
+    uploadedPath = `site-branding/logo-${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${extension}`;
+
+    const { error: uploadError } = await db.storage
+      .from("rk-website-assets")
+      .upload(uploadedPath, file, {
+        upsert: false,
+        contentType: file.type,
+        cacheControl: "3600"
+      });
+    if (uploadError) {
+      if (/bucket.*not found|not found/i.test(uploadError.message || "")) {
+        throw new Error("Storage bucket rk-website-assets is missing. Run RK_BlogSphere_Logo_Setup.sql in Supabase SQL Editor, then retry.");
+      }
+      throw uploadError;
+    }
+
+    const baseURL = db.storage.from("rk-website-assets").getPublicUrl(uploadedPath).data?.publicUrl;
+    if (!baseURL) throw new Error("Could not create a public logo URL. Check the rk-website-assets bucket.");
+    const logoURL = `${baseURL}${baseURL.includes("?") ? "&" : "?"}v=${Date.now()}`;
+
+    try {
+      await saveSiteSetting("site_logo_url", logoURL);
+    } catch (settingError) {
+      await db.storage.from("rk-website-assets").remove([uploadedPath]).catch(() => {});
+      uploadedPath = "";
+      throw new Error("Logo file uploaded, but saving site_logo_url failed: " + settingError.message);
+    }
+
+    settings.site_logo_url = logoURL;
+    const preview = $("p5LogoPreview");
+    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+
+    // Immediately update current page; public pages use the same safe RPC after refresh.
+    if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
+    else document.querySelectorAll(".rk-header-logo-img,.rk-footer-logo,.rkb-logo-image,.brand img,.mobile-brand img").forEach(img => { img.src = logoURL; });
+
+    if (input) input.value = "";
+    message("Logo uploaded and saved. Refresh the site to see the same logo on every page.");
+  } catch (error) {
+    console.error("RK BlogSphere logo upload failed:", error);
+    message("Logo upload failed: " + (error?.message || String(error)));
+  }
 }
 
 async function loadSettings() {

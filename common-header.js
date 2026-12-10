@@ -229,7 +229,7 @@
       <header class="rk-top-header" aria-label="Website brand and account controls">
         <div class="rk-top-inner">
           <a class="rk-brand" href="index.html" aria-label="RK BlogSphere home">
-            <img id="rkHeaderLogo" class="rk-header-logo-img" src="${DEFAULT_LOGO}" alt="RK BlogSphere logo">
+            <img id="rkHeaderLogo" class="rk-header-logo-img" src="${DEFAULT_LOGO}" alt="RK BlogSphere logo" style="background:#fff!important;padding:6px;border:1px solid rgba(255,255,255,.95);border-radius:12px;box-shadow:0 3px 12px rgba(0,0,0,.16);box-sizing:border-box">
             <span class="rk-brand-copy">
               <strong class="rk-brand-name">RK BlogSphere</strong>
               <span class="rk-brand-tagline">Read <i>•</i> Learn <i>•</i> Grow</span>
@@ -739,6 +739,21 @@
     }
   }
 
+  async function loadPublicSiteLogo(db) {
+    try {
+      const { data, error } = await db.rpc("get_public_site_logo");
+      if (error) throw error;
+      const logoURL = settingValue(data).trim();
+      if (logoURL && /^https:\/\/[^\s]+$/i.test(logoURL)) {
+        applySiteLogoEverywhere(logoURL);
+        return true;
+      }
+    } catch (error) {
+      console.warn("RK BlogSphere public logo RPC unavailable; trying protected settings for signed-in admins:", error);
+    }
+    return false;
+  }
+
   async function applySiteSettings() {
     const db = getClient();
     if (!db) {
@@ -746,9 +761,9 @@
       return;
     }
 
-    // Load ticker independently so a protected site_settings table cannot
-    // prevent the public announcement strip from being populated.
+    // These public-safe RPCs work even when site_settings has no anon SELECT policy.
     await loadPublicRunningMessages(db);
+    await loadPublicSiteLogo(db);
 
     try {
       const { data, error } = await db.from("site_settings").select("key,value");
@@ -892,6 +907,7 @@
       // independent auth lookup during page startup.
       getContext: () => activeHeaderContext,
       getSession: () => activeHeaderContext?.session || null,
+      applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
       refresh: async () => {
         const next = await getAuthContext();
         activeHeaderContext = next;

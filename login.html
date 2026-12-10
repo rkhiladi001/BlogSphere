@@ -160,15 +160,27 @@
     }
 
     async function loadLoginSiteLogo() {
+      const db = getClient();
+      if (!db) return;
       try {
-        const db = getClient();
-        if (!db) return;
+        const { data, error } = await db.rpc('get_public_site_logo');
+        if (error) throw error;
+        const value = typeof data === 'string' ? data.trim() : '';
+        if (value && /^https:\/\/[^\s]+$/i.test(value)) {
+          applyLoginSiteLogo(value);
+          return;
+        }
+      } catch (error) {
+        console.warn('RK BlogSphere public logo RPC unavailable on login:', error);
+      }
+      // Compatibility fallback for installations that already allow public reads.
+      try {
         const { data, error } = await db.from('site_settings').select('value').eq('key', 'site_logo_url').maybeSingle();
         if (error) throw error;
-        const value = typeof data?.value === 'string' ? data.value : '';
+        const value = typeof data?.value === 'string' ? data.value.trim() : '';
         if (value) applyLoginSiteLogo(value);
       } catch (error) {
-        console.warn('RK BlogSphere site logo setting could not be loaded on login:', error);
+        console.warn('RK BlogSphere site logo fallback could not be loaded on login:', error);
       }
     }
 
