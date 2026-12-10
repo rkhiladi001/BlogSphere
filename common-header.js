@@ -663,9 +663,33 @@
     }
   }
 
+  async function loadPublicRunningMessages(db) {
+    // Read only the public announcement value through a narrowly-scoped RPC.
+    // This avoids requiring anon users to SELECT the entire site_settings table.
+    try {
+      const { data, error } = await db.rpc("get_public_header_ticker");
+      if (error) throw error;
+      renderRunningMessages(data);
+      return true;
+    } catch (error) {
+      console.warn("RK BlogSphere public announcements could not be loaded:", error);
+      // Keep a visible fallback. Saved announcements will appear after the
+      // get_public_header_ticker SQL function has been deployed.
+      renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
+      return false;
+    }
+  }
+
   async function applySiteSettings() {
     const db = getClient();
-    if (!db) return;
+    if (!db) {
+      renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
+      return;
+    }
+
+    // Load ticker independently so a protected site_settings table cannot
+    // prevent the public announcement strip from being populated.
+    await loadPublicRunningMessages(db);
 
     try {
       const { data, error } = await db.from("site_settings").select("key,value");
@@ -673,10 +697,6 @@
 
       const settings = {};
       (data || []).forEach(row => { settings[row.key] = row.value; });
-
-      // The Super Admin settings panel stores the public ticker in this key.
-      // Always keep a visible default bar when no announcements have been saved.
-      renderRunningMessages(settings.header_ticker_items);
 
       const logo = document.getElementById("rkHeaderLogo");
       const footerLogo = document.querySelector(".rk-footer-logo");

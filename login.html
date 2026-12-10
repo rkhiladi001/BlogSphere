@@ -15,7 +15,7 @@
     .auth-running-viewport{min-width:0;overflow:hidden;white-space:nowrap}
     .auth-running-track{width:max-content;display:flex;align-items:center;animation:authRunningScroll 34s linear infinite}
     .auth-running-group{display:flex;align-items:center;flex:0 0 auto}
-    .auth-running-group span{padding:0 15px;font-size:12px;font-weight:750}
+    .auth-running-group span,.auth-running-group a{padding:0 15px;font-size:12px;font-weight:750;color:inherit;text-decoration:none}
     .auth-running-sep{color:#ffd166}
     .auth-running-bar:hover .auth-running-track{animation-play-state:paused}
     @keyframes authRunningScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -33,7 +33,7 @@
 <body>
   <section class="auth-running-bar" aria-label="Website announcements">
     <strong class="auth-running-label">🔔 Updates</strong>
-    <div class="auth-running-viewport"><div class="auth-running-track" aria-hidden="true">
+    <div class="auth-running-viewport"><div class="auth-running-track" id="authRunningTrack" aria-hidden="true">
       <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
       <div class="auth-running-group"><span>Welcome to RK BlogSphere — Read • Learn • Grow</span><b class="auth-running-sep">✦</b><span>Explore the latest articles, learning resources and community updates</span><b class="auth-running-sep">✦</b><span>Sign in to save articles and join the conversation</span><b class="auth-running-sep">✦</b></div>
     </div></div>
@@ -82,6 +82,61 @@
       const box = $('authMessage');
       box.textContent = text || '';
       box.style.color = isError ? '#b42332' : '#16804a';
+    }
+
+    function renderAuthRunningTicker(raw) {
+      let rows = raw;
+      if (typeof rows === 'string') {
+        try { rows = JSON.parse(rows || '[]'); } catch (_) { rows = []; }
+      }
+      if (!Array.isArray(rows)) return;
+      rows = rows.filter(item => item && typeof item.text === 'string' && item.text.trim()).slice(0, 30);
+      if (!rows.length) return; // Keep the built-in fallback announcements.
+      const track = $('authRunningTrack');
+      if (!track) return;
+      track.replaceChildren();
+      for (const duplicate of [false, true]) {
+        const group = document.createElement('div');
+        group.className = 'auth-running-group';
+        if (duplicate) group.setAttribute('aria-hidden', 'true');
+        rows.forEach((item, index) => {
+          let link = '';
+          if (typeof item.url === 'string' && item.url.trim()) {
+            try {
+              const candidate = new URL(item.url.trim(), location.href);
+              if (candidate.protocol === 'https:' || candidate.protocol === 'http:') link = candidate.href;
+            } catch (_) {}
+          }
+          const node = link ? document.createElement('a') : document.createElement('span');
+          node.textContent = item.text.trim().slice(0, 160);
+          if (link) {
+            node.href = link;
+            node.rel = 'noopener noreferrer';
+            if (new URL(link).origin !== location.origin) node.target = '_blank';
+            if (duplicate) node.tabIndex = -1;
+          }
+          group.appendChild(node);
+          const separator = document.createElement('b');
+          separator.className = 'auth-running-sep';
+          separator.textContent = '✦';
+          group.appendChild(separator);
+        });
+        track.appendChild(group);
+      }
+      const length = rows.reduce((sum, item) => sum + item.text.length, 0);
+      track.style.animationDuration = `${Math.max(24, Math.min(70, 20 + length * 0.12))}s`;
+    }
+
+    async function loadAuthRunningTicker() {
+      try {
+        const db = getClient();
+        if (!db) return;
+        const { data, error } = await db.rpc('get_public_header_ticker');
+        if (error) throw error;
+        renderAuthRunningTicker(data);
+      } catch (error) {
+        console.warn('RK BlogSphere login announcements could not be loaded:', error);
+      }
     }
 
     function getClient() {
@@ -200,6 +255,7 @@
     });
 
     setMode(mode, false);
+    loadAuthRunningTicker();
     // Keep the login form visible even when the Supabase CDN or client is unavailable.
     if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {
       showMessage('Login form is ready, but the secure login library could not load. Check your internet connection and refresh.', true);
