@@ -1,137 +1,84 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
-  <link rel="dns-prefetch" href="//zyajlhvpccoftutarkot.supabase.co">
-<title>Write Article - RK BlogSphere</title>
-<meta name="description" content="Write and share your stories on RK BlogSphere.">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Create, edit, preview and publish articles on RK BlogSphere.">
+<title>Advanced Article Studio | RK BlogSphere</title>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="dns-prefetch" href="//zyajlhvpccoftutarkot.supabase.co">
 <link rel="stylesheet" href="style.css">
-<style>
-.page-container{
-max-width:900px;
-margin:40px auto;
-padding:20px;
-}
-.page-container form{
-display:grid;
-gap:15px;
-}
-.page-container input,
-.page-container textarea,
-.page-container select{
-width:100%;
-padding:14px;
-border-radius:12px;
-}
-.page-title{
-margin-bottom:20px;
-}
-.page-note{
-padding:15px;
-border-radius:12px;
-margin-bottom:20px;
-}
-</style>
-<link rel="stylesheet" href="common-header.css?v=20261212-account-security-v1">
-  <link rel="stylesheet" href="ios-origin.css">
-</head>
-<body>
-
-<header class="topbar">
-<a class="brand" href="index.html">
-<img src="rk-blogspheere-logo.png"
-alt="RK BlogSphere"
-class="rkb-logo-image rkb-header-logo">
-</a>
-
-<nav>
-<a href="index.html">Home</a>
-<a href="write.html">Write</a>
-<a href="dashboard.html">Dashboard</a>
-<a href="about.html">About</a>
-<a href="contact.html">Contact</a>
-</nav>
-</header>
-
-<main class="page-container">
-
-<h1 class="page-title">Write Your Article</h1>
-
-<div class="page-note muted">
-Share your ideas, knowledge and stories with
-the RK BlogSphere community.
-</div>
-
-<div id="writePrompt" class="muted">
-Login and author permission will be required
-to submit an article.
-</div>
-
-<form id="postForm">
-
-<input id="postTitle"
-type="text"
-placeholder="Article title"
-required>
-
-<input id="postExcerpt"
-type="text"
-placeholder="Short description">
-
-<select id="postCategory">
-<option value="">Choose category</option>
-</select>
-
-<textarea id="postContent"
-rows="12"
-placeholder="Write your article here..."
-required></textarea>
-
-<label>
-Cover image (optional)
-<input id="coverFile"
-type="file"
-accept="image/*">
-</label>
-
-<button class="btn" type="submit">
-Submit Article
-</button>
-
-<p id="postMessage" aria-live="polite"></p>
-
-</form>
-
-</main>
-
-<footer>
-<p>© <span id="year"></span> RK BlogSphere</p>
-</footer>
-
-<div id="modal" class="modal" hidden>
-<div class="modalcard">
-<button id="closeModal" class="close">×</button>
-
-<div class="rkb-logo-frame">
-<img src="rk-blogspheere-logo.png"
-class="rkb-logo-image rkb-auth-logo"
-alt="RK BlogSphere">
-</div>
-
-<div id="modalContent"></div>
-</div>
-</div>
-
+<link rel="stylesheet" href="phase2.css?v=20261212-article-studio-v2">
+<link rel="stylesheet" href="common-header.css?v=20261212-article-studio-v1">
+<link rel="stylesheet" href="ios-origin.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-
-<script src="common-header.js?v=20261212-user-controls-v2"></script>
-</body>
-</html>
-
-<script src="app.js?v=20261212-user-controls-v2"></script>
-</body>
-</html>
+</head>
+<body>
+<header class="p2-header"><a href="index.html" class="p2-brand">RK BlogSphere</a><nav><a href="index.html">Home</a><a href="phase2-articles.html">Articles</a><a href="dashboard.html">Dashboard</a></nav></header>
+<main class="p2-container p2-studio">
+  <section class="p2-studio-hero">
+    <div><p class="p2-eyebrow">RK BLOGSPHERE · CREATOR WORKSPACE</p><h1>Advanced Article Studio</h1><p>Write, design, optimize, preview and submit your story.</p></div>
+    <div class="p2-save-state"><span id="p2-save-indicator" class="p2-save-dot"></span><span id="p2-save-status">Not saved yet</span></div>
+  </section>
+  <div id="p2-message" role="status" aria-live="polite"></div>
+  <form id="p2-form" novalidate>
+    <input type="hidden" id="p2-post-id">
+    <div class="p2-studio-layout">
+      <div class="p2-main-column">
+        <section class="p2-card p2-card-main">
+          <label for="p2-title">Article Title</label><input id="p2-title" maxlength="120" placeholder="Write a clear, engaging headline..." required>
+          <label for="p2-subtitle">Subtitle</label><input id="p2-subtitle" maxlength="240" placeholder="Optional supporting headline">
+          <label for="p2-excerpt">Article Excerpt</label><textarea id="p2-excerpt" maxlength="240" rows="3" placeholder="A short summary shown on article cards and search results."></textarea>
+          <div class="p2-field-grid"><div><label for="p2-category">Category</label><select id="p2-category"><option value="">Select category</option></select></div><div><label for="p2-language">Language</label><select id="p2-language"><option value="en">English</option><option value="hi">Hindi</option><option value="hinglish">Hinglish</option><option value="other">Other</option></select></div></div>
+          <label for="p2-tags">Tags <small>Comma separated</small></label><input id="p2-tags" placeholder="technology, education, news">
+        </section>
+        <section class="p2-card">
+          <div class="p2-section-head"><div><h2>Article Content</h2><p>Use the toolbar or insert ready-made content blocks.</p></div><span class="p2-tip">Tip: use headings to build a table of contents.</span></div>
+          <div class="p2-toolbar-group"><div class="p2-toolbar" aria-label="Text formatting">
+            <button type="button" data-cmd="undo" title="Undo">↶</button><button type="button" data-cmd="redo" title="Redo">↷</button><span class="p2-toolbar-sep"></span>
+            <select id="p2-block-format" aria-label="Block format"><option value="p">Paragraph</option><option value="h1">Heading 1</option><option value="h2">Heading 2</option><option value="h3">Heading 3</option><option value="h4">Heading 4</option><option value="h5">Heading 5</option><option value="h6">Heading 6</option><option value="pre">Code block</option></select>
+            <button type="button" data-cmd="bold"><b>B</b></button><button type="button" data-cmd="italic"><i>I</i></button><button type="button" data-cmd="underline"><u>U</u></button><button type="button" data-cmd="strikeThrough"><s>S</s></button><button type="button" data-cmd="superscript">x²</button><button type="button" data-cmd="subscript">x₂</button><button type="button" data-cmd="indent">Indent</button><button type="button" data-cmd="outdent">Outdent</button><button type="button" data-cmd="removeFormat">Clear format</button>
+            <button type="button" data-cmd="justifyLeft" title="Align left">≡L</button><button type="button" data-cmd="justifyCenter" title="Align center">≡C</button><button type="button" data-cmd="justifyRight" title="Align right">≡R</button>
+            <button type="button" data-cmd="insertUnorderedList">• List</button><button type="button" data-cmd="insertOrderedList">1. List</button><button type="button" id="p2-find-replace">Find & Replace</button><button type="button" id="p2-link-btn">Link</button><button type="button" id="p2-unlink-btn">Unlink</button><button type="button" id="p2-quote-btn">Quote</button><button type="button" id="p2-hr-btn">Divider</button>
+            <label class="p2-style-control">Text <input type="color" id="p2-text-color" value="#222222" aria-label="Text color"></label><label class="p2-style-control">Highlight <input type="color" id="p2-highlight-color" value="#fff2a8" aria-label="Highlight color"></label><select id="p2-font-family" aria-label="Font family"><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Times New Roman">Times New Roman</option><option value="Verdana">Verdana</option><option value="Trebuchet MS">Trebuchet</option></select><select id="p2-font-size" aria-label="Font size"><option value="3">Normal</option><option value="2">Small</option><option value="4">Large</option><option value="5">Larger</option><option value="6">Huge</option></select>
+          </div></div>
+          <div class="p2-insert-tools"><span>Insert:</span><button type="button" id="p2-insert-image">Image</button><button type="button" id="p2-insert-video">Video</button><button type="button" id="p2-insert-audio">Audio</button><button type="button" id="p2-insert-pdf">PDF</button><button type="button" id="p2-insert-embed">YouTube / Vimeo</button><button type="button" id="p2-insert-table">Table</button><button type="button" id="p2-insert-toc">Table of Contents</button><button type="button" id="p2-insert-info">Info Box</button><button type="button" id="p2-insert-warning">Warning Box</button><button type="button" id="p2-insert-keypoints">Key Takeaways</button><button type="button" id="p2-insert-proscons">Pros & Cons</button><button type="button" id="p2-insert-faq">FAQ</button><button type="button" id="p2-insert-cta">Call to Action</button><button type="button" id="p2-insert-html" hidden>Safe HTML Block</button><button type="button" id="p2-insert-url">Media URL / Gallery Link</button><button type="button" id="p2-insert-carousel">Image Carousel</button><button type="button" id="p2-insert-compare">Image Compare</button><button type="button" id="p2-insert-review">Product / Review Card</button><button type="button" id="p2-insert-author">Author Bio Card</button><button type="button" id="p2-insert-download">Download Button</button><button type="button" id="p2-insert-related">Related Article</button></div>
+          <div class="p2-media-format"><label for="p2-media-width">Selected media width</label><select id="p2-media-width"><option value="100%">100%</option><option value="75%">75%</option><option value="50%">50%</option><option value="25%">25%</option></select><label for="p2-media-align">Alignment</label><select id="p2-media-align"><option value="center">Center</option><option value="left">Left</option><option value="right">Right</option></select><label for="p2-media-alt">Image alt text</label><input id="p2-media-alt" type="text" placeholder="Describe selected image"><button type="button" id="p2-apply-media">Apply to selected media</button></div>
+          <input type="file" id="p2-media-file" accept="image/*,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/x-m4a,audio/wav,audio/x-wav,audio/ogg,audio/webm,audio/aac,application/pdf" hidden>
+          <div id="p2-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Article content editor" class="p2-editor" data-placeholder="Start writing your article here..."></div>
+          <div class="p2-stats"><span>Words: <b id="p2-word-count">0</b></span><span>Characters: <b id="p2-char-count">0</b></span><span>Reading time: <b id="p2-reading-time">0 min</b></span><span id="p2-selection-info">Select a block to style it</span><span>Goal: <input id="p2-writing-goal" type="number" min="100" max="20000" step="100" value="1000" style="width:85px;min-height:28px;padding:3px"> words</span></div>
+        </section>
+        <section class="p2-card p2-animation-card">
+          <div class="p2-section-head"><div><h2>Block Animation</h2><p>Choose a block in the editor, then apply an entrance effect.</p></div></div>
+          <div class="p2-field-grid"><div><label for="p2-animation">Animation</label><select id="p2-animation"><option value="none">None</option><option value="fade">Fade In</option><option value="fade-up">Fade Up</option><option value="slide-left">Slide from Left</option><option value="slide-right">Slide from Right</option><option value="zoom">Zoom In</option><option value="stagger">Stagger Reveal</option></select></div><div><label for="p2-animation-trigger">Trigger</label><select id="p2-animation-trigger"><option value="scroll">On Scroll</option><option value="load">On Page Load</option><option value="hover">On Hover</option></select></div><div><label for="p2-animation-duration">Duration (ms)</label><input type="number" id="p2-animation-duration" min="150" max="2000" step="50" value="600"></div><div><label for="p2-animation-delay">Delay (ms)</label><input type="number" id="p2-animation-delay" min="0" max="2000" step="50" value="0"></div></div>
+          <div class="p2-actions-inline"><button type="button" id="p2-apply-animation">Apply to selected block</button><button type="button" id="p2-remove-animation" class="p2-secondary">Remove animation</button><label class="p2-check"><input type="checkbox" id="p2-global-animation" checked> Enable reader animations</label></div>
+        </section>
+        <section class="p2-card"><div class="p2-section-head"><div><h2>SEO & Search Preview</h2><p>Improve how your article appears in search engines.</p></div><span id="p2-seo-score" class="p2-score">SEO checklist</span></div>
+          <label for="p2-seo-title">SEO Title <small id="p2-seo-title-count">0/70</small></label><input id="p2-seo-title" maxlength="70" placeholder="Search result title">
+          <label for="p2-seo-description">Meta Description <small id="p2-seo-description-count">0/170</small></label><textarea id="p2-seo-description" maxlength="170" rows="3" placeholder="Describe this article in 150–170 characters."></textarea>
+          <div class="p2-field-grid"><div><label for="p2-focus-keyword">Focus Keyword</label><input id="p2-focus-keyword" maxlength="100" placeholder="Main keyword"></div><div><label for="p2-canonical-url">Canonical URL</label><input id="p2-canonical-url" type="url" placeholder="https://... (optional)"></div></div>
+          <label for="p2-slug">Article URL Slug</label><input id="p2-slug" maxlength="220" placeholder="article-url-slug">
+          <div class="p2-search-preview"><span>GOOGLE SEARCH PREVIEW</span><strong id="p2-search-title">Your article title</strong><small id="p2-search-url">rkblogsphere.netlify.app</small><p id="p2-search-description">Your SEO description will appear here.</p></div>
+          <ul id="p2-seo-checklist" class="p2-seo-checklist"></ul>
+        </section>
+      </div>
+      <aside class="p2-side-column">
+        <section class="p2-card"><h2>Publishing</h2><label for="p2-cover">Cover Image URL</label><input id="p2-cover" type="url" placeholder="https://...">
+          <div class="p2-upload-row"><button type="button" id="p2-cover-upload">Upload cover</button><input type="file" id="p2-cover-file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif" hidden></div><div id="p2-image-preview-wrap"><img id="p2-image-preview" alt="Cover preview" hidden></div>
+          <label class="p2-check"><input type="checkbox" id="p2-featured"> Feature this article (subject to editorial permission)</label>
+          <label for="p2-schedule">Schedule Date & Time</label><input id="p2-schedule" type="datetime-local"><p class="p2-help">Authors and Contributors submit scheduled requests for review. Approved scheduled articles are published by the database scheduler.</p>
+          <div class="p2-publish-actions"><button type="button" id="p2-save-draft">Save Draft</button><button type="button" id="p2-publish-now" hidden>Publish Now</button><button type="button" id="p2-duplicate-article" class="p2-secondary">Duplicate Article</button><button type="button" id="p2-save-schedule" class="p2-secondary">Save / Request Schedule</button><button type="button" id="p2-preview-btn" class="p2-secondary">Preview Article</button><button type="submit" id="p2-submit">Submit for Review</button></div>
+        </section>
+        <section class="p2-card"><div class="p2-section-head"><div><h2>Version History</h2><p>Restore an earlier saved version.</p></div><button type="button" id="p2-refresh-revisions" class="p2-secondary">Refresh</button></div><div id="p2-revisions"><p class="p2-muted">Save an article to start creating versions.</p></div></section>
+        <section class="p2-card"><h2>Writing Statistics</h2><div class="p2-stats-grid"><div><b id="p2-stat-words">0</b><small>Words</small></div><div><b id="p2-stat-chars">0</b><small>Characters</small></div><div><b id="p2-stat-minutes">0</b><small>Reading minutes</small></div></div><p id="p2-writing-progress" class="p2-muted">0% of 1000 words</p><button type="button" id="p2-focus-mode" class="p2-secondary">Distraction-free mode</button></section>
+        <section class="p2-card" id="p2-global-motion-card" hidden><h2>Global Article Animations</h2><p class="p2-muted">Super Admin settings for the published article reader.</p><label class="p2-check"><input type="checkbox" id="p2-motion-enabled" checked> Enable article animations globally</label><div class="p2-field-grid"><div><label for="p2-motion-effect">Default effect</label><select id="p2-motion-effect"><option value="none">None</option><option value="fade">Fade In</option><option value="fade-up">Fade Up</option><option value="slide-left">Slide Left</option><option value="slide-right">Slide Right</option><option value="zoom">Zoom In</option></select></div><div><label for="p2-motion-intensity">Intensity</label><select id="p2-motion-intensity"><option value="low">Low</option><option value="medium" selected>Medium</option><option value="high">High</option></select></div></div><label class="p2-check"><input type="checkbox" id="p2-motion-mobile" checked> Enable on mobile</label><label class="p2-check"><input type="checkbox" id="p2-motion-images" checked> Animate images</label><label class="p2-check"><input type="checkbox" id="p2-motion-scroll" checked> Enable scroll animations</label><label class="p2-check"><input type="checkbox" id="p2-motion-reduced" checked> Respect device reduced-motion setting</label><div class="p2-actions-inline"><button type="button" id="p2-save-global-motion">Save global settings</button></div></section>
+      </aside>
+    </div>
+  </form>
+  <section id="p2-preview-panel" class="p2-card p2-preview-panel" hidden><div class="p2-section-head"><h2>Article Preview</h2><div><button type="button" id="p2-preview-mobile" class="p2-secondary">Mobile</button><button type="button" id="p2-preview-desktop" class="p2-secondary">Desktop</button><button type="button" id="p2-close-preview" class="p2-secondary">Close</button></div></div><article id="p2-preview-content"></article></section>
+</main>
+<script src="phase2.js?v=20261212-article-studio-v2"></script>
+<script src="common-header.js?v=20261212-article-studio-v2"></script>
+<script src="ads.js?v=20261212-article-studio-v1"></script>
+</body></html>

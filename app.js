@@ -1658,7 +1658,7 @@
     host.innerHTML = '<p>Loading articles awaiting review...</p>';
     try {
       const { data, error } = await state.db.from('posts')
-        .select('id,title,excerpt,author_name,status,created_at,category_id')
+        .select('id,title,excerpt,author_name,status,created_at,category_id,scheduled_at')
         .eq('status', 'pending')
         .order('created_at', { ascending: true });
       if (error) throw error;
@@ -1677,14 +1677,14 @@
       return;
     }
     host.innerHTML = state.moderationPosts.map(post => `
-      <article class="rk-review-card"><div><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p><small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · ${esc(post.status)}</small></div><div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="published">Approve & Publish</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button></div></article>
+      <article class="rk-review-card"><div><h3>${esc(post.title || 'Untitled article')}</h3><p>${esc(post.excerpt || 'No excerpt provided.')}</p><small>By ${esc(post.author_name || 'Author')} · ${esc(formatDate(post.created_at))} · ${esc(post.status)}</small></div><div class="rk-review-actions"><button type="button" data-review-view="${esc(post.id)}">Preview</button><button type="button" class="rk-review-approve" data-moderate-post="${esc(post.id)}" data-moderate-status="${post.scheduled_at && new Date(post.scheduled_at) > new Date() ? 'scheduled' : 'published'}">${post.scheduled_at && new Date(post.scheduled_at) > new Date() ? 'Approve & Schedule' : 'Approve & Publish'}</button><button type="button" class="rk-review-reject" data-moderate-post="${esc(post.id)}" data-moderate-status="rejected">Reject</button></div></article>
     `).join('');
   }
 
   async function moderatePost(postId, nextStatus) {
     if (!canModeratePosts()) { alert('Editor/Admin permission required.'); return; }
-    if (!['published','rejected'].includes(nextStatus)) return;
-    const label = nextStatus === 'published' ? 'publish' : 'reject';
+    if (!['published','scheduled','rejected'].includes(nextStatus)) return;
+    const label = nextStatus === 'published' ? 'publish' : (nextStatus === 'scheduled' ? 'schedule' : 'reject');
     if (!confirm(`Are you sure you want to ${label} this article?`)) return;
     try {
       const { error } = await state.db.from('posts')
@@ -1692,7 +1692,7 @@
         .eq('id', postId)
         .eq('status', 'pending');
       if (error) throw error;
-      alert(nextStatus === 'published' ? 'Article published.' : 'Article rejected.');
+      alert(nextStatus === 'published' ? 'Article published.' : (nextStatus === 'scheduled' ? 'Article approved and scheduled. The database scheduler will publish it at the selected time.' : 'Article rejected.'));
       await Promise.all([loadModerationQueue(), loadPosts(), loadUserPosts()]);
       renderRolePanel();
     } catch (error) {
