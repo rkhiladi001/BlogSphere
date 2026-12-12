@@ -1,0 +1,72 @@
+RK BLOGSPHERE — QR SHARE + MULTI-LANGUAGE ERROR FIX
+
+इस fix में क्या बदला गया है
+
+1) QR Share अब किसी external QR CDN पर निर्भर नहीं है। नया rk-qrcode.js website के साथ local file के रूप में load होगा। मोबाइल पर QR card, Copy Link, Share और Download QR पहले की तरह रहेंगे।
+2) QR library load failure होने पर अब duplicate error message नहीं दिखेगा। यदि local file upload नहीं हुई तो स्पष्ट error दिखाई देगा।
+3) Multi-language mode में Supabase Edge Function failure का संदेश ज्यादा स्पष्ट होगा। 404, 401/403 और network/function reachability errors के लिए अलग निर्देश दिखेंगे।
+4) rk-translate-site Edge Function में GET health check जोड़ा गया है। इससे deployment और Google API secret status जाँचा जा सकेगा।
+5) बाकी website files, roles, Vault encryption, media, Supabase tables और design logic को नहीं बदला गया है।
+
+PART A — GitHub / Netlify files
+
+Updated Files ZIP extract करें और ये files उसी path पर replace/upload करें:
+- common-header.js (website root)
+- rk-qrcode.js (website root में नई file)
+- rk-qrcode-LICENSE.txt (website root में नई license file)
+- नीचे दिए गए 22 HTML files में common-header.js का cache version update है; ZIP में शामिल files को replace करें.
+
+Supabase files भी रखें:
+- supabase/functions/rk-translate-site/index.ts
+- supabase/config.toml
+
+इसके बाद GitHub में Commit Changes करें और Netlify deployment पूरा होने दें। केवल common-header.js replace करना पर्याप्त नहीं है; rk-qrcode.js file भी website root में upload होनी चाहिए।
+
+PART B — Translation Edge Function fix
+
+Health check के लिए Supabase Dashboard → Edge Functions → rk-translate-site → Test खोलें. Request method GET चुनकर Send Request करें. (कुछ gateway/browser cases में सीधे URL खोलने पर apikey header नहीं जाता; ऐसी स्थिति में Dashboard का Test panel उपयोग करें.)
+
+Expected JSON:
+- "ok": true और "service": "rk-translate-site" का अर्थ function deploy हो चुका है.
+- "configured": true का अर्थ GOOGLE_TRANSLATE_API_KEY secret मौजूद है; इससे key की validity confirm नहीं होती.
+- "configured": false आए तो Google Cloud Translation API key को Supabase secret में add करें.
+
+अगर Test में 404 / Function not found आए:
+1. Supabase Dashboard खोलें: https://supabase.com/dashboard/project/zyajlhvpccoftutarkot/functions
+2. Edge Function का नाम बिल्कुल rk-translate-site रखें.
+3. इस ZIP के supabase/functions/rk-translate-site/index.ts का पूरा code deploy करें.
+4. Function settings में Verify JWT को OFF करें. इस translation endpoint को website के signed-out visitors भी call करते हैं; repo की supabase/config.toml में भी verify_jwt = false है.
+5. Redeploy function करें और health URL दोबारा खोलें.
+
+अगर "configured": false आए:
+1. Google Cloud Console में Cloud Translation API enable करें और API key बनाएँ. Billing और usage budget/quota configure करें.
+2. Supabase Dashboard → Project Settings → Edge Functions → Secrets में secret जोड़ें:
+   Name: GOOGLE_TRANSLATE_API_KEY
+   Value: आपकी Google Cloud Translation API key
+3. Secret save करने के बाद rk-translate-site को redeploy करें.
+4. Health URL refresh करके "configured": true देखें.
+
+Google API key को config.js, HTML, JavaScript या public GitHub files में कभी न डालें। इसे केवल Supabase Function Secret में रखें।
+
+PART C — Final mobile test
+
+1. Netlify site खोलें और browser में reload करें.
+2. Header → QR Share खोलें. QR code दिखना चाहिए, चाहे jsDelivr CDN उपलब्ध न हो.
+3. दूसरे phone से QR scan करें. URL RK BlogSphere home page खोलना चाहिए.
+4. Copy Link और Download QR भी जाँचें.
+5. Header language select में हिन्दी चुनें. पहली बार अनुवाद के लिए Supabase function + Google secret दोनों सही होने चाहिए.
+6. English चुनने पर page का original text वापस आना चाहिए.
+
+Error समझें:
+- "function was not found" / 404 = Edge Function deploy नहीं हुई या function नाम गलत है.
+- 401/403 = Verify JWT setting / function access configuration जाँचें.
+- "configured": false / 503 = GOOGLE_TRANSLATE_API_KEY secret मौजूद नहीं है.
+- "Cannot reach" = Supabase project URL, network, deploy या CORS request बाधित है. Supabase Edge Function Logs में latest request/error देखें.
+
+सुरक्षा और सीमाएँ
+- Translation page पर दिखने वाले text का machine translation करती है; database का original article content नहीं बदलती.
+- Vault के credential/private content areas translation scanner से exclude हैं.
+- Google Cloud Translation API usage पर charges लग सकते हैं; usage quota और billing budget set करें.
+- QR code local browser canvas में बनता है; QR generate करने के लिए external QR CDN आवश्यक नहीं है.
+
+Live Supabase / Google Cloud / Netlify deployment इस package से अपने-आप नहीं होता। Health URL, function secret और deploy steps ऊपर follow करने होंगे।

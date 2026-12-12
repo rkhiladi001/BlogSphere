@@ -625,15 +625,38 @@
     return nodes;
   }
 
+  async function describeTranslationRequestError(error) {
+    const context = error?.context;
+    if (context && typeof context.clone === "function") {
+      const response = context.clone();
+      let payload = null;
+      try { payload = await response.json(); } catch (_) {}
+      if (response.status === 404) {
+        return "Translation service rk-translate-site was not found. Deploy this Supabase Edge Function, then refresh the website.";
+      }
+      if (response.status === 401 || response.status === 403) {
+        return "Supabase blocked translation. Set Verify JWT to OFF for rk-translate-site, then redeploy the function.";
+      }
+      if (payload?.error) return String(payload.error);
+      if (response.status >= 500) {
+        return "Translation service returned a server error. Check rk-translate-site logs and the GOOGLE_TRANSLATE_API_KEY secret in Supabase.";
+      }
+    }
+    if (error?.name === "FunctionsFetchError" || /Failed to send a request to the Edge Function/i.test(String(error?.message || ""))) {
+      return "Cannot reach rk-translate-site. Confirm this function is deployed in the same Supabase project, Verify JWT is OFF, and the browser/network is not blocking Supabase requests.";
+    }
+    return error?.message || "Translation service request failed.";
+  }
+
   async function invokeSiteTranslation(texts, targetLanguage) {
     const client = getClient();
-    if (!client?.functions?.invoke) throw new Error("Website translation service is not connected.");
+    if (!client?.functions?.invoke) throw new Error("Supabase is not connected. Check config.js and the Supabase client script.");
     const { data, error } = await client.functions.invoke("rk-translate-site", {
       body: { targetLanguage, texts }
     });
-    if (error) throw new Error(error.message || "Translation service request failed.");
+    if (error) throw new Error(await describeTranslationRequestError(error));
     if (!Array.isArray(data?.translations) || data.translations.length !== texts.length) {
-      throw new Error(data?.error || "Translation service returned an incomplete result.");
+      throw new Error(data?.error || "Translation service returned an incomplete result. Check the Supabase Edge Function response.");
     }
     return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
   }
@@ -787,14 +810,23 @@
   }
 
   function loadQrCodeLibrary() {
-    if (window.QRCode?.toCanvas) return Promise.resolve(window.QRCode);
+    if (window.RKQRCode?.toCanvas) return Promise.resolve(window.RKQRCode);
     if (window.__rkQrCodeLoading) return window.__rkQrCodeLoading;
     window.__rkQrCodeLoading = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";
+      script.src = new URL("rk-qrcode.js?v=20261212-local-qr-v1", document.baseURI).href;
       script.async = true;
-      script.onload = () => window.QRCode?.toCanvas ? resolve(window.QRCode) : reject(new Error("QR creator did not initialize."));
-      script.onerror = () => reject(new Error("Could not load the QR-code library. Check your internet connection."));
+      script.onload = () => {
+        if (window.RKQRCode?.toCanvas) resolve(window.RKQRCode);
+        else {
+          window.__rkQrCodeLoading = null;
+          reject(new Error("The local QR generator did not initialize. Confirm rk-qrcode.js is uploaded to the website root."));
+        }
+      };
+      script.onerror = () => {
+        window.__rkQrCodeLoading = null;
+        reject(new Error("Local QR generator file is missing. Upload rk-qrcode.js to the website root and redeploy."));
+      };
       document.head.appendChild(script);
     });
     return window.__rkQrCodeLoading;
@@ -819,13 +851,13 @@
     if (loading) { loading.hidden = false; loading.textContent = "Preparing QR code…"; }
     canvas.hidden = true;
     try {
-      const QRCode = await loadQrCodeLibrary();
-      await QRCode.toCanvas(canvas, url, { width: 280, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
+      const QRGenerator = await loadQrCodeLibrary();
+      await QRGenerator.toCanvas(canvas, url, { width: 280, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
       canvas.hidden = false;
       if (loading) loading.hidden = true;
     } catch (error) {
       if (loading) { loading.hidden = false; loading.textContent = error?.message || "QR code unavailable."; }
-      if (status) status.textContent = error?.message || "QR code unavailable.";
+      if (status) status.textContent = "";
     }
   }
 
