@@ -1,0 +1,16 @@
+{
+  "project": "RK BlogSphere",
+  "update": "User-supplied standalone role dashboard integration",
+  "files_changed": ["dashboard.html", "dashboard.css", "dashboard.js"],
+  "database_migration_required": false,
+  "uses_existing_supabase_client": true,
+  "uses_existing_shared_header_footer": true,
+  "integration_fixes": [
+    "Use login.html instead of unavailable auth.html",
+    "Use rkb_auth_return_to for post-login dashboard redirect",
+    "Insert required categories.slug field",
+    "Verify moderation update returned a row before displaying success",
+    "Load dashboard.css with cache-busted stylesheet reference"
+  ],
+  "live_environment_tested": false
+}

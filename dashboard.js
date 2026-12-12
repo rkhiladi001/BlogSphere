@@ -188,9 +188,20 @@
   }
   async function moderateArticle(id, status) {
     if (!canModerate() || !['published','rejected'].includes(status)) return;
-    const { error } = await state.db.from('posts').update({status}).eq('id',id).eq('status','pending');
-    if (error) alert(`Could not update article: ${error.message}. Check the posts UPDATE policy.`);
-    else alert(status === 'published' ? 'Article published.' : 'Article rejected.');
+    const action = status === 'published' ? 'publish' : 'reject';
+    if (!confirm(`Are you sure you want to ${action} this article?`)) return;
+    try {
+      const update = status === 'published'
+        ? { status, published_at: new Date().toISOString() }
+        : { status };
+      const { data, error } = await state.db.from('posts')
+        .update(update).eq('id',id).eq('status','pending').select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('No pending article was updated. It may have changed already, or your Supabase UPDATE policy denied the action.');
+      alert(status === 'published' ? 'Article published.' : 'Article rejected.');
+    } catch (error) {
+      alert(`Could not ${action} article: ${error.message}`);
+    }
     await Promise.all([loadModeration(state.db),loadOverview(state.db),loadRecentArticles(state.db)]);
   }
 
@@ -204,13 +215,28 @@
     host.innerHTML = data.map(category => `<span class="db-category-chip">${escapeHTML(category.name || category.title || 'Category')}${canManageCategories() ? ` <button type="button" class="db-category-delete" data-delete-category="${escapeHTML(category.id)}" aria-label="Delete ${escapeHTML(category.name || 'category')}">×</button>` : ''}</span>`).join('');
   }
 
+  function makeCategorySlug(value) {
+    const base = String(value || '')
+      .normalize('NFKD')
+      .toLowerCase()
+      .trim()
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '');
+    return base || `category-${Date.now().toString(36)}`;
+  }
+
   async function addCategory() {
     if (!canManageCategories()) return;
     const input = $('dbCategoryName');
     const name = input?.value.trim();
     if (!name) return;
-    const { error } = await state.db.from('categories').insert({ name });
-    if (error) { alert(`Category could not be added: ${error.message}`); return; }
+    const slug = makeCategorySlug(name);
+    const { error } = await state.db.from('categories').insert({ name, slug, description: '' });
+    if (error) {
+      alert(`Category could not be added: ${error.message}. Category name and URL slug must be unique.`);
+      return;
+    }
     input.value = '';
     await loadCategories(state.db);
   }
@@ -262,8 +288,8 @@
 
   function bindEvents() {
     document.addEventListener('click',event => {
-      const authLink = event.target.closest('#dbGuest a[href^="auth.html"]');
-      if (authLink) { try { localStorage.setItem('rkb_after_login','dashboard.html'); } catch (_) {} }
+      const authLink = event.target.closest('#dbGuest a[href^="login.html"]');
+      if (authLink) { try { localStorage.setItem('rkb_auth_return_to','dashboard.html'); } catch (_) {} }
     });
     $('dbRefreshBtn')?.addEventListener('click',refreshDashboard);
     $('dbRetryBtn')?.addEventListener('click',refreshDashboard);
@@ -282,7 +308,7 @@
       const style = document.createElement('link');
       style.id = 'rkDashboardStyles';
       style.rel = 'stylesheet';
-      style.href = 'dashboard.css?v=20261209-2';
+      style.href = 'dashboard.css?v=20261212-dashboard-v1';
       document.head.appendChild(style);
     }
     bindEvents();

@@ -1,0 +1,58 @@
+RK BlogSphere — Uploaded Dashboard Integration
+===============================================
+
+इस update में user द्वारा दिए गए dashboard.html, dashboard.css और dashboard.js को मौजूदा RK BlogSphere website में integrate किया गया है। Existing Supabase project, config.js, common-header.js, common-header.css, site header/footer, login flow, article studio और अन्य website modules preserve किए गए हैं।
+
+बदली हुई files:
+1. dashboard.html
+2. dashboard.css (नई file)
+3. dashboard.js (नई file)
+
+Integration fixes:
+- Dashboard अब app.js पर निर्भर नहीं है; यह standalone dashboard.js से session और role workspace load करता है।
+- Existing website login page login.html का उपयोग किया गया है; auth.html का गलत reference हटाया गया है।
+- Sign In/Sign Up के बाद dashboard पर लौटने के लिए login page का सही localStorage key rkb_auth_return_to उपयोग होता है।
+- Category insert में required slug और description fields भेजे जाते हैं; categories table में slug NOT NULL होने पर insert fail नहीं होगा।
+- Article moderation में confirmation और update result verification जोड़ा गया है, ताकि zero-row/RLS failure को success न बताया जाए।
+- dashboard.css सीधे page head में cache-busted link से load होती है।
+- Existing common-header.js shared header, footer, mode toggle, notification bell, ticker और site settings inject करता है।
+
+Dashboard features:
+- Reader, Contributor, Author, Editor, Admin और Super Admin role-based dashboard.
+- Account card, role badge, dashboard status, refresh/retry.
+- Published articles, personal articles, pending review और Super Admin user counts.
+- Role-specific feature cards और quick navigation.
+- My Articles & Drafts list.
+- Editor/Admin/Super Admin moderation queue with Publish/Reject.
+- Editor/Admin/Super Admin category list, add and delete.
+- Recently published article cards.
+- Responsive mobile and dark mode styling.
+- Guest login/signup entry and return-to-dashboard flow.
+
+Install steps:
+1. GitHub repository का backup लें.
+2. Updated Files ZIP extract करें.
+3. dashboard.html और dashboard.js को project root में replace करें; dashboard.css को project root में नई file के रूप में रखें.
+4. GitHub Commit Changes करें और Netlify deployment पूरा होने दें.
+5. Browser में dashboard.html hard refresh करें या Incognito tab से test करें.
+
+Database:
+- इस targeted Dashboard integration के लिए नया SQL जरूरी नहीं है.
+- Existing Supabase RLS ही final permissions तय करती है.
+- Category insert के लिए existing categories table में name और slug fields required माने गए हैं (existing site schema के अनुसार).
+- Moderation actions तभी सफल होंगे जब existing posts UPDATE policy Editor/Admin/Super Admin को अनुमति देती हो.
+
+Test checklist:
+- Guest से login/signup करके Dashboard return path देखें.
+- हर छह roles से login कर role-specific feature cards verify करें.
+- Published articles, personal drafts, pending review, categories और counts load करें.
+- Editor/Admin/Super Admin account से test category create/delete करें.
+- Test pending article पर Publish/Reject action चलाएँ.
+- Mobile width और light/dark mode verify करें.
+
+Validation:
+- dashboard.js Node syntax check pass.
+- dashboard.html में dashboard.js के सभी literal DOM IDs मौजूद.
+- Required CSS/JS/config paths मौजूद.
+- ZIP integrity check pass.
+- Live Netlify/Supabase login, RLS और database operations इस environment से run नहीं किए गए हैं.
