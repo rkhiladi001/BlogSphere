@@ -1202,9 +1202,21 @@ function addTickerItem() {
 async function saveTickerItems() {
   try {
     await saveSiteSetting("header_ticker_items", headerTickerItems);
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    message("Running announcements saved. They are now shown below the header for all visitors.");
-  } catch (error) { message("Announcement save failed: " + error.message); }
+    // Verify the public RPC rather than telling the admin that the bar is live
+    // when its public-read function has not yet been installed in Supabase.
+    const { data, error } = await db.rpc("get_public_header_ticker");
+    if (error) {
+      window.RK_HEADER?.setRunningMessages?.(headerTickerItems);
+      message("Announcement data saved, but the public Running Message service is not ready. Run RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql in Supabase, then reload the website.");
+      return;
+    }
+    const publicRows = typeof data === "string" ? JSON.parse(data || "[]") : data;
+    if (window.RK_HEADER?.refreshRunningMessages) await window.RK_HEADER.refreshRunningMessages();
+    else window.RK_HEADER?.setRunningMessages?.(publicRows || headerTickerItems);
+    message("Running announcements saved and verified for public display.");
+  } catch (error) {
+    message("Announcement save failed: " + error.message);
+  }
 }
 
 function normalizeSiteAds(value) {
@@ -1326,7 +1338,7 @@ async function uploadAdMedia(kind) {
     fileInput.value = "";
     message(`${isImage ? "Image" : "Video"} uploaded. Its URL has been added to the advertisement form. Now press Add Advertisement and then Save Advertisements.`);
   } catch (error) {
-    message(`${isImage ? "Image" : "Video"} upload failed: ${error.message}. Check the rk-ad-media bucket and Super Admin storage policies.`);
+    message(`${isImage ? "Image" : "Video"} upload failed: ${error.message}. Run the rk-ad-media bucket and policy section in RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql, then try again.`);
   }
 }
 
@@ -1395,7 +1407,19 @@ function handleSiteAdListAction(event) {
 async function saveSiteAds() {
   try {
     await saveSiteSetting("site_ads", siteAds);
-    message("Advertisements saved. They will appear in the selected public placements after the public ads SQL and website deployment are complete.");
+    const { data, error } = await db.rpc("get_public_site_ads");
+    if (error) {
+      message("Advertisements saved, but the public ads service is not ready. Run RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql in Supabase, then reload the website.");
+      return;
+    }
+    const publicRows = typeof data === "string" ? JSON.parse(data || "[]") : data;
+    const activeIds = new Set((Array.isArray(publicRows) ? publicRows : []).map(item => String(item.id)));
+    const missing = siteAds.filter(item => item.enabled && !activeIds.has(String(item.id)));
+    if (missing.length) {
+      message(`Advertisements were saved, but ${missing.length} enabled ad(s) are not accepted by the public feed. Check that the media URL is HTTPS, its type and placement are valid, and the ad is enabled.`);
+      return;
+    }
+    message("Advertisements saved and verified by the public ads service. Refresh the public pages to see them.");
   } catch (error) {
     message("Advertisement save failed: " + error.message);
   }

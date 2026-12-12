@@ -7,6 +7,8 @@
   'use strict';
 
   const MAX_ADS = 20;
+  let lastPublicAds = [];
+  let latePlacementObserver = null;
   const validHttpUrl = (value, httpsOnly = false) => {
     try {
       const url = new URL(String(value || '').trim());
@@ -29,11 +31,17 @@
   function placementTarget(placement) {
     if (placement === 'header') {
       const header = document.getElementById('siteHeader');
-      return header ? { parent: header, before: null } : null;
+      // The shared header contains both navigation rows and the ticker. Insert
+      // the ad after the whole shell, not inside its flex/header layout.
+      return header?.parentElement
+        ? { parent: header.parentElement, before: header.nextElementSibling }
+        : null;
     }
     if (placement === 'home') {
       const hero = document.getElementById('home');
-      return hero?.parentElement ? { parent: hero.parentElement, before: hero.nextElementSibling } : null;
+      if (hero?.parentElement) return { parent: hero.parentElement, before: hero.nextElementSibling };
+      const main = document.querySelector('main');
+      return main ? { parent: main, before: main.firstElementChild } : null;
     }
     if (placement === 'article') {
       if (!/^(phase2-articles|phase3-reader)\.html$/i.test(location.pathname.split('/').pop() || '')) return null;
@@ -179,8 +187,12 @@
     if (typeof ads === 'string') {
       try { ads = JSON.parse(ads || '[]'); } catch (_) { ads = []; }
     }
-    if (!Array.isArray(ads)) return;
+    if (!Array.isArray(ads)) {
+      console.warn('RK BlogSphere public ads feed returned an unexpected response.');
+      return;
+    }
     ads = ads.slice(0, MAX_ADS).filter(ad => ad && ad.enabled === true);
+    lastPublicAds = ads;
 
     // Reset only ad containers; never rewrite the shared site header or page content.
     document.querySelectorAll('.rk-ad-placement').forEach(node => node.remove());
@@ -195,18 +207,35 @@
     document.querySelectorAll('.rk-ad-placement').forEach(host => {
       if (!host.children.length) host.remove();
     });
+
+    // Some pages create the shared footer only after the header has restored
+    // the Supabase session. Re-render once that footer is inserted so footer
+    // ads are not silently skipped on those pages.
+    if (ads.some(ad => ad.placement === 'footer') && !document.getElementById('rk-ad-placement-footer') && !latePlacementObserver) {
+      latePlacementObserver = new MutationObserver(() => {
+        const footer = document.getElementById('rkSiteFooter') || document.querySelector('body > footer, body footer');
+        if (!footer || !lastPublicAds.some(ad => ad.placement === 'footer')) return;
+        latePlacementObserver.disconnect();
+        latePlacementObserver = null;
+        renderAds(lastPublicAds);
+      });
+      latePlacementObserver.observe(document.body, { childList: true, subtree: true });
+    }
   }
 
   async function init() {
     const client = getClient();
-    if (!client) return;
+    if (!client) {
+      console.warn('RK BlogSphere ads were not initialized: Supabase config/client is missing on this page.');
+      return;
+    }
     try {
       const { data, error } = await client.rpc('get_public_site_ads');
       if (error) throw error;
       renderAds(data);
     } catch (error) {
       // Ads are optional and must never block the website if the RPC is not deployed.
-      console.warn('RK BlogSphere ads are unavailable:', error);
+      console.warn('RK BlogSphere ads are unavailable. Check get_public_site_ads and the site_ads setting:', error);
     }
   }
 

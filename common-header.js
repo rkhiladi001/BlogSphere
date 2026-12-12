@@ -53,6 +53,7 @@
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
   let headerNotificationRows = [];
+  let headerNotificationChannel = null;
 
   // Footer intentionally contains no internal page-navigation buttons.
   // Admin-configured external links may still appear in the separate useful-links area.
@@ -443,11 +444,20 @@
 
     list.innerHTML = rows.map(row => {
       const title = escapeHTML(row.title || "Website notification");
-      const message = escapeHTML(row.message || row.content || "You have a new update from RK BlogSphere.");
+      const message = escapeHTML(row.message || row.content || row.body || "You have a new update from RK BlogSphere.");
       const date = escapeHTML(formatNotificationDate(row.created_at));
       const unread = row.is_read !== true;
-      const postLink = row.post_id
-        ? `<a class="rk-notification-open" href="phase3-reader.html?id=${encodeURIComponent(row.post_id)}">Open article</a>`
+      let actionHref = "";
+      const suppliedURL = String(row.action_url || row.url || "").trim();
+      if (suppliedURL) {
+        try {
+          const parsed = new URL(suppliedURL, location.href);
+          if (["http:", "https:"].includes(parsed.protocol)) actionHref = parsed.href;
+        } catch (_) {}
+      }
+      if (!actionHref && row.post_id) actionHref = `phase3-reader.html?id=${encodeURIComponent(row.post_id)}`;
+      const postLink = actionHref
+        ? `<a class="rk-notification-open" href="${escapeHTML(actionHref)}">${row.post_id ? "Open article" : "Open update"}</a>`
         : "";
       const readAction = unread && row.id != null
         ? `<button type="button" class="rk-notification-read" data-rk-read-id="${escapeHTML(row.id)}">Mark read</button>`
@@ -487,7 +497,7 @@
     try {
       const { data, error } = await db
         .from("notifications")
-        .select("id,title,message,content,post_id,is_read,created_at")
+        .select("*")
         .eq("user_id", context.session.user.id)
         .order("created_at", { ascending: false })
         .limit(50);
@@ -499,6 +509,34 @@
       console.warn("RK BlogSphere header notifications could not be loaded:", error);
       list.innerHTML = `<div class="rk-notification-empty"><strong>Notifications unavailable</strong><p>Please try again from My Account.</p><button type="button" class="rk-notification-retry" data-rk-notification-retry>Try again</button></div>`;
       updateNotificationCount([]);
+    }
+  }
+
+  function subscribeHeaderNotifications(context = activeHeaderContext) {
+    const db = getClient();
+    const userId = context?.session?.user?.id;
+    if (headerNotificationChannel && db?.removeChannel) {
+      try { db.removeChannel(headerNotificationChannel); } catch (_) {}
+      headerNotificationChannel = null;
+    }
+    if (!db || !userId || typeof db.channel !== "function") return;
+
+    try {
+      headerNotificationChannel = db
+        .channel(`rkb-header-notifications-${userId}`)
+        .on("postgres_changes", {
+          event: "*",
+          schema: "public",
+          table: "notifications",
+          filter: `user_id=eq.${userId}`
+        }, () => {
+          // Refresh only the notification bell; never reload the current page.
+          loadHeaderNotifications(activeHeaderContext);
+        })
+        .subscribe();
+    } catch (error) {
+      console.warn("RK BlogSphere notification live updates are unavailable:", error);
+      headerNotificationChannel = null;
     }
   }
 
@@ -901,6 +939,7 @@
       applySiteSettings(),
       loadHeaderNotifications(context)
     ]);
+    subscribeHeaderNotifications(context);
 
     const authClient = getClient();
     if (authClient && !window.__rkHeaderAuthListener) {
@@ -915,12 +954,14 @@
             renderNavigation(next.role);
             renderAuth(next);
             await loadHeaderNotifications(next);
+            subscribeHeaderNotifications(next);
           } catch (error) {
             console.warn("RK BlogSphere header session refresh failed:", error);
             activeHeaderContext = { role: "guest", session: null, profile: null };
             renderAuth(activeHeaderContext);
             renderNavigation("guest");
             await loadHeaderNotifications(activeHeaderContext);
+            subscribeHeaderNotifications(activeHeaderContext);
           }
         }, 0);
       });
@@ -944,6 +985,12 @@
       getContext: () => activeHeaderContext,
       getSession: () => activeHeaderContext?.session || null,
       applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
+      setRunningMessages: raw => renderRunningMessages(raw),
+      refreshRunningMessages: async () => {
+        const db = getClient();
+        if (!db) return false;
+        return loadPublicRunningMessages(db);
+      },
       refresh: async () => {
         const next = await getAuthContext();
         activeHeaderContext = next;
