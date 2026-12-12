@@ -9,8 +9,8 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261212-vault-export-multilang-v1">
-<link rel="stylesheet" href="common-header.css?v=20261212-mini-utility-header-v1">
+<link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
+<link rel="stylesheet" href="common-header.css?v=20261212-header-3d-design-v2">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
 
@@ -432,6 +432,21 @@ Save Contact Email
 
 <div class="p5-setting"><h3>Website Logo Upload</h3><p>Upload PNG, JPG, SVG or WebP (max 2 MB). One saved logo updates the header, footer, login page and other site logo locations. Uses Supabase Storage bucket <code>rk-website-assets</code>.</p><input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button class="btn" id="p5UploadLogo" type="button">Upload Logo</button><div id="p5LogoPreview"></div></div>
 <div class="p5-setting"><h3>Website Colors</h3><label>Header color <input type="color" id="p5HeaderColor" value="#111827"></label><label>Footer color <input type="color" id="p5FooterColor" value="#111827"></label><label>Text color <input type="color" id="p5TextColor" value="#172033"></label><label>Page background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label><label>Primary color <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label><button class="btn" id="p5SaveColors" type="button">Save Website Colors</button></div>
+
+<section class="p5-setting p5-header-design-studio" aria-labelledby="p5HeaderDesignTitle">
+  <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN CONTROL</span><h3 id="p5HeaderDesignTitle">3D Header Design Studio</h3><p>Customize all three shared header bars, 3D button colours, logo/name outline animations and brand backplates. Changes are saved for the whole website.</p></div><span class="p5-section-icon">✦</span></div>
+  <div class="p5-header-design-grid">
+    <fieldset><legend>1. Mini Utility Header</legend><label>Background colour<input type="color" id="p5UtilityHeaderColor" value="#071f45"></label><label>Header style<select id="p5UtilityHeaderStyle"><option value="solid">Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+    <fieldset><legend>2. Website Brand Header</legend><label>Background colour<input type="color" id="p5BrandHeaderColor" value="#0b2e62"></label><label>Header style<select id="p5BrandHeaderStyle"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+    <fieldset><legend>3. Navigation Header</legend><label>Background colour<input type="color" id="p5NavHeaderColor" value="#123d73"></label><label>Header style<select id="p5NavHeaderStyle"><option value="solid" selected>Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+    <fieldset><legend>3D Header Buttons</legend><label>Normal background<input type="color" id="p5HeaderButtonColor" value="#164276"></label><label>Tap / pressed background<input type="color" id="p5HeaderButtonPressedColor" value="#0b2d58"></label><label>Button text<input type="color" id="p5HeaderButtonTextColor" value="#ffffff"></label></fieldset>
+    <fieldset><legend>Website Logo Effects</legend><label>Outline animation<select id="p5LogoAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="float">Floating glow</option></select></label><label>Outline colour<input type="color" id="p5LogoOutlineColor" value="#75d5ff"></label><label>Logo background colour<input type="color" id="p5LogoBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5LogoBackgroundTransparent" checked> Remove logo background</label></fieldset>
+    <fieldset><legend>Website Name Effects</legend><label>Outline animation<select id="p5NameAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="shimmer">Shimmer</option></select></label><label>Outline colour<input type="color" id="p5NameOutlineColor" value="#ffd166"></label><label>Name background colour<input type="color" id="p5NameBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5NameBackgroundTransparent" checked> Remove name background</label></fieldset>
+    <fieldset><legend>QR Flash Card Style</legend><label>QR card design<select id="p5QrCardStyle"><option value="royal">Royal blue</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="midnight">Midnight</option></select></label><p class="p5-header-design-help">Share and Download will use the same branded card, including the current website logo, name and link.</p></fieldset>
+  </div>
+  <div class="p5-header-design-actions"><button class="btn" id="p5SaveHeaderAppearance" type="button">Save Header Design</button><button class="btn secondary" id="p5ResetHeaderAppearance" type="button">Reset Header Design</button><small>Changes are stored in the existing site_settings table. No new SQL table is required.</small></div>
+</section>
+
 <section class="p5-link-manager p5-setting" aria-labelledby="p5UsefulLinksTitle">
   <div class="p5-vault-heading"><div><span class="p5-eyebrow">SHARED RESOURCES</span><h3 id="p5UsefulLinksTitle">Useful Website Links</h3><p>These links appear in the public website footer for all visitors.</p></div><span class="p5-section-icon">↗</span></div>
   <div class="p5-link-entry-grid">
@@ -607,8 +622,8 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261212-vault-export-v1"></script>
+<script src="phase5-admin.js?v=20261212-header-design-v1"></script>
 
-<script src="common-header.js?v=20261212-mini-utility-header-v1"></script>
+<script src="common-header.js?v=20261212-header-3d-design-v2"></script>
 </body>
 </html>

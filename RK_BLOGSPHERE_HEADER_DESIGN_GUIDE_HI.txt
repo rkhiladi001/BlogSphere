@@ -1,0 +1,67 @@
+RK BLOGSPHERE – 3D HEADER DESIGN + ALL PUBLISHED ARTICLES UPDATE
+================================================================
+
+इस पैकेज में क्या बदला गया है
+-----------------------------
+1) तीन अलग Header bars के लिए Super Admin settings:
+   • Mini Utility Header
+   • Website Brand Header
+   • Navigation Header
+   हर header का background colour और style अलग से चुन सकते हैं:
+   Solid, Gradient और Raised Gradient.
+
+2) Header buttons का 3D look:
+   • Normal background colour
+   • Tap / pressed background colour
+   • Button text colour
+   Notification, language, mode, logout, QR share, navigation और sign-in controls पर styling लागू होती है।
+
+3) Logo और Website Name branding:
+   • Logo और site name की animation अलग-अलग चुनें।
+   • Glow, Pulse, Rainbow, Floating Glow / Shimmer विकल्प।
+   • Outline colour अलग चुनें।
+   • Logo और Website Name का background colour अलग चुनें या “Remove background” से transparent करें।
+
+4) Logout button लाल रंग में दिखेगा। यह केवल signed-in user को दिखाई देगा।
+
+5) QR Share:
+   • गोल QR button header, homepage floating share controls, article reader और media viewer के Share control के पास उपलब्ध है।
+   • QR card पर current website name, current website logo और website link आते हैं।
+   • Super Admin QR card palette चुन सकता है: Royal Blue, Ocean, Sunset या Midnight.
+   • Download Card preview में दिखने वाले palette/layout के अनुरूप branded PNG बनाता है।
+   • Browser image-file sharing support करता है तो Share Card PNG share करेगा। अगर support नहीं है तो वही PNG download होगी, जिसे Downloads से share किया जा सकता है।
+
+6) Articles:
+   • Home और Articles page सभी Published posts को 1,000-row range batches में लोड करते हैं।
+   • Home page पर सभी published articles की cards grid में दिखाई जाती हैं।
+   • Draft, pending या rejected posts public Home feed में नहीं आते।
+
+INSTALLATION – HINDI STEPS
+--------------------------
+1) Updated Files ZIP extract करें।
+2) ZIP की files को अपनी GitHub repository के website root में सही नामों के साथ replace करें। Files को अलग-अलग subfolder में न डालें।
+3) rk-qrcode.js को website root में जरूर रखें। QR code इसी local file से generate होता है।
+4) सभी changes GitHub में Commit Changes करें।
+5) Netlify पर latest deployment सफल होने दें।
+6) Mobile browser में website खोलकर hard refresh करें या browser cache clear करें।
+
+SUPER ADMIN SETTINGS
+-------------------
+1) Super Admin account से login करें।
+2) Super Admin Control Center खोलें।
+3) Website Settings section में जाएँ।
+4) “3D Header Design Studio” में तीनों headers के colour/style, button colours और logo/name effects चुनें।
+5) Changes का live preview देखकर “Save Header Design” दबाएँ।
+6) Reset Header Design से default settings वापस लगा सकते हैं।
+
+DATABASE / SECURITY
+-------------------
+• नया Supabase project नहीं बनाना है।
+• इस update में कोई नई SQL table या migration नहीं है।
+• Header appearance मौजूदा site_settings table में key = 'header_appearance' और JSON value के रूप में save होती है।
+• Super Admin dashboard का existing role check बना रहता है। Supabase में site_settings update policy को आपके मौजूदा setup के अनुसार authenticated Super Admin को update की अनुमति देनी चाहिए।
+• Frontend में service-role key नहीं जोड़ी गई है।
+
+TESTING NOTES
+-------------
+Local static checks में modified JavaScript syntax, CSS parsing, मुख्य HTML structure/ID uniqueness और ZIP integrity जाँची गई। Live Netlify deployment, आपके production Supabase RLS policies, वास्तविक device file-sharing UI और custom logo की cross-origin canvas availability को इस environment से verify नहीं किया जा सकता। Deployment के बाद QR card में current logo दिखना और Super Admin save operation सफल होना जांचें।

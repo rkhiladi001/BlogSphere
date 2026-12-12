@@ -170,3 +170,53 @@ html[data-rk-mode="dark"] .p5-vault-section-create,html[data-rk-mode="dark"] .p5
 @media(max-width:560px){.p5-vault-workspace-actions{width:100%;justify-content:stretch}.p5-vault-workspace-actions .btn{flex:1 1 100%}}
 .p5-vault-workspace-head .p5-vault-workspace-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 @media(max-width:560px){.p5-vault-workspace-head .p5-vault-workspace-actions{width:100%;flex-direction:column;align-items:stretch}.p5-vault-workspace-head .p5-vault-workspace-actions .btn{width:100%}}
+
+
+/* Super Admin 3D Header Design Studio */
+.p5-header-design-studio{margin-top:18px;padding:16px;border:1px solid #d9e3f3;border-radius:18px;background:linear-gradient(145deg,#fbfdff,#f4f7ff)}
+.p5-header-design-studio .p5-vault-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.p5-header-design-studio .p5-vault-heading h3{margin:4px 0 6px;color:#1c345d;font-size:19px}
+.p5-header-design-studio .p5-vault-heading p{margin:0;color:#6c7d96;font-size:12px;line-height:1.5}
+.p5-header-design-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.p5-header-design-grid fieldset{min-width:0;margin:0;padding:13px;border:1px solid #dbe5f3;border-radius:13px;background:#fff;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.p5-header-design-grid legend{padding:0 6px;color:#294574;font-size:12px;font-weight:900}
+.p5-header-design-grid label{display:flex;min-width:0;flex-direction:column;gap:6px;margin:0;color:#455a79;font-size:11px;font-weight:800}
+.p5-header-design-grid input[type=color]{width:100%;height:38px;padding:3px;border:1px solid #d5deec;border-radius:8px;background:#fff;cursor:pointer}
+.p5-header-design-grid select{width:100%;min-width:0;min-height:38px;padding:8px;border:1px solid #d5deec;border-radius:8px;background:#fff;color:#233958;font:inherit;font-size:12px}
+.p5-header-design-grid .p5-header-transparent{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:7px;font-size:11px}
+.p5-header-design-grid .p5-header-transparent input{width:16px;height:16px;accent-color:#385bd1}
+.p5-header-design-grid input:disabled{opacity:.4;cursor:not-allowed}
+.p5-header-design-help{grid-column:1/-1;margin:0;color:#71819a;font-size:11px;line-height:1.5}
+.p5-header-design-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.p5-header-design-actions small{flex:1 1 100%;color:#71819a;font-size:11px}
+html[data-rk-mode="dark"] .p5-header-design-studio{background:#16243a;border-color:#354865}
+html[data-rk-mode="dark"] .p5-header-design-studio .p5-vault-heading h3,html[data-rk-mode="dark"] .p5-header-design-grid legend{color:#e6edff}
+html[data-rk-mode="dark"] .p5-header-design-grid fieldset{background:#1c2a42;border-color:#3a4b68}
+html[data-rk-mode="dark"] .p5-header-design-grid label{color:#c3cee2}
+html[data-rk-mode="dark"] .p5-header-design-grid select{background:#111c30;border-color:#3a4b68;color:#e4ecfb}
+@media(max-width:650px){.p5-header-design-grid{grid-template-columns:1fr}.p5-header-design-grid fieldset{grid-template-columns:1fr 1fr}.p5-header-design-actions .btn{flex:1 1 100%}}
+
+
+/* Super Admin 3D Header Design Studio */
+.p5-header-design-studio{margin-top:18px;padding:16px;border:1px solid #d9e3f3;border-radius:18px;background:linear-gradient(145deg,#fbfdff,#f4f7ff)}
+.p5-header-design-studio .p5-vault-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.p5-header-design-studio .p5-vault-heading h3{margin:4px 0 6px;color:#1c345d;font-size:19px}
+.p5-header-design-studio .p5-vault-heading p{margin:0;color:#6c7d96;font-size:12px;line-height:1.5}
+.p5-header-design-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.p5-header-design-grid fieldset{min-width:0;margin:0;padding:13px;border:1px solid #dbe5f3;border-radius:13px;background:#fff;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.p5-header-design-grid legend{padding:0 6px;color:#294574;font-size:12px;font-weight:900}
+.p5-header-design-grid label{display:flex;min-width:0;flex-direction:column;gap:6px;margin:0;color:#455a79;font-size:11px;font-weight:800}
+.p5-header-design-grid input[type=color]{width:100%;height:38px;padding:3px;border:1px solid #d5deec;border-radius:8px;background:#fff;cursor:pointer}
+.p5-header-design-grid select{width:100%;min-width:0;min-height:38px;padding:8px;border:1px solid #d5deec;border-radius:8px;background:#fff;color:#233958;font:inherit;font-size:12px}
+.p5-header-design-grid .p5-header-transparent{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;gap:7px;font-size:11px}
+.p5-header-design-grid .p5-header-transparent input{width:16px;height:16px;accent-color:#385bd1}
+.p5-header-design-grid input:disabled{opacity:.4;cursor:not-allowed}
+.p5-header-design-help{grid-column:1/-1;margin:0;color:#71819a;font-size:11px;line-height:1.5}
+.p5-header-design-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.p5-header-design-actions small{flex:1 1 100%;color:#71819a;font-size:11px}
+html[data-rk-mode="dark"] .p5-header-design-studio{background:#16243a;border-color:#354865}
+html[data-rk-mode="dark"] .p5-header-design-studio .p5-vault-heading h3,html[data-rk-mode="dark"] .p5-header-design-grid legend{color:#e6edff}
+html[data-rk-mode="dark"] .p5-header-design-grid fieldset{background:#1c2a42;border-color:#3a4b68}
+html[data-rk-mode="dark"] .p5-header-design-grid label{color:#c3cee2}
+html[data-rk-mode="dark"] .p5-header-design-grid select{background:#111c30;border-color:#3a4b68;color:#e4ecfb}
+@media(max-width:650px){.p5-header-design-grid{grid-template-columns:1fr}.p5-header-design-grid fieldset{grid-template-columns:1fr 1fr}.p5-header-design-actions .btn{flex:1 1 100%}}

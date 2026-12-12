@@ -244,6 +244,11 @@ function setupEvents() {
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveColors", "click", saveColors);
+  bind("p5SaveHeaderAppearance", "click", saveHeaderAppearance);
+  bind("p5ResetHeaderAppearance", "click", resetHeaderAppearance);
+  const headerDesignControls = document.querySelectorAll("#p5-settings [id^='p5UtilityHeader'],#p5-settings [id^='p5BrandHeader'],#p5-settings [id^='p5NavHeader'],#p5-settings [id^='p5HeaderButton'],#p5-settings [id^='p5Logo'],#p5-settings [id^='p5Name'],#p5-settings #p5QrCardStyle");
+  headerDesignControls.forEach(control => control.addEventListener("input", previewHeaderAppearance));
+  headerDesignControls.forEach(control => control.addEventListener("change", previewHeaderAppearance));
   bind("p5AddPublicLink", "click", addPublicLink);
   bind("p5SavePublicLinks", "click", savePublicLinks);
   bind("p5PublicLinksList", "click", event => {
@@ -2447,11 +2452,90 @@ async function uploadLogo(){
   }
 }
 
+function parseHeaderDesign(value) {
+  if (typeof value === "string") { try { value = JSON.parse(value); } catch (_) { value = {}; } }
+  return value && typeof value === "object" ? value : {};
+}
+
+function collectHeaderAppearance() {
+  return {
+    utility: { color: $("p5UtilityHeaderColor")?.value || "#071f45", style: $("p5UtilityHeaderStyle")?.value || "solid" },
+    brand: { color: $("p5BrandHeaderColor")?.value || "#0b2e62", style: $("p5BrandHeaderStyle")?.value || "gradient" },
+    nav: { color: $("p5NavHeaderColor")?.value || "#123d73", style: $("p5NavHeaderStyle")?.value || "solid" },
+    buttons: { color: $("p5HeaderButtonColor")?.value || "#164276", pressedColor: $("p5HeaderButtonPressedColor")?.value || "#0b2d58", textColor: $("p5HeaderButtonTextColor")?.value || "#ffffff" },
+    logo: { animation: $("p5LogoAnimation")?.value || "glow", outlineColor: $("p5LogoOutlineColor")?.value || "#75d5ff", background: $("p5LogoBackgroundTransparent")?.checked ? "transparent" : ($("p5LogoBackground")?.value || "#ffffff") },
+    name: { animation: $("p5NameAnimation")?.value || "glow", outlineColor: $("p5NameOutlineColor")?.value || "#ffd166", background: $("p5NameBackgroundTransparent")?.checked ? "transparent" : ($("p5NameBackground")?.value || "#ffffff") },
+    qrCardStyle: $("p5QrCardStyle")?.value || "royal"
+  };
+}
+
+function populateHeaderAppearance(raw) {
+  const value = parseHeaderDesign(raw);
+  const assign = (id, v) => { const el = $(id); if (el && v != null) el.value = v; };
+  assign("p5UtilityHeaderColor", value.utility?.color || "#071f45"); assign("p5UtilityHeaderStyle", value.utility?.style || "solid");
+  assign("p5BrandHeaderColor", value.brand?.color || "#0b2e62"); assign("p5BrandHeaderStyle", value.brand?.style || "gradient");
+  assign("p5NavHeaderColor", value.nav?.color || "#123d73"); assign("p5NavHeaderStyle", value.nav?.style || "solid");
+  assign("p5HeaderButtonColor", value.buttons?.color || "#164276"); assign("p5HeaderButtonPressedColor", value.buttons?.pressedColor || "#0b2d58"); assign("p5HeaderButtonTextColor", value.buttons?.textColor || "#ffffff");
+  assign("p5LogoAnimation", value.logo?.animation || "glow"); assign("p5LogoOutlineColor", value.logo?.outlineColor || "#75d5ff");
+  assign("p5NameAnimation", value.name?.animation || "glow"); assign("p5NameOutlineColor", value.name?.outlineColor || "#ffd166");
+  assign("p5QrCardStyle", value.qrCardStyle || "royal");
+  const logoTransparent = value.logo?.background == null || value.logo?.background === "transparent";
+  const nameTransparent = value.name?.background == null || value.name?.background === "transparent";
+  if ($("p5LogoBackgroundTransparent")) $("p5LogoBackgroundTransparent").checked = logoTransparent;
+  if ($("p5NameBackgroundTransparent")) $("p5NameBackgroundTransparent").checked = nameTransparent;
+  assign("p5LogoBackground", logoTransparent ? "#ffffff" : value.logo.background);
+  assign("p5NameBackground", nameTransparent ? "#ffffff" : value.name.background);
+  toggleHeaderBackgroundInputs();
+}
+
+function toggleHeaderBackgroundInputs() {
+  const logo = $("p5LogoBackgroundTransparent"), name = $("p5NameBackgroundTransparent");
+  if ($("p5LogoBackground")) $("p5LogoBackground").disabled = !!logo?.checked;
+  if ($("p5NameBackground")) $("p5NameBackground").disabled = !!name?.checked;
+}
+
+function previewHeaderAppearance() {
+  toggleHeaderBackgroundInputs();
+  const value = collectHeaderAppearance();
+  window.RK_HEADER?.applyHeaderAppearance?.(value);
+}
+
+async function saveHeaderAppearance() {
+  try {
+    const value = collectHeaderAppearance();
+    message("Saving the three header designs and 3D branding effects…");
+    await saveSiteSetting("header_appearance", value);
+    window.RK_HEADER?.applyHeaderAppearance?.(value);
+    message("Header design saved. The utility, brand and navigation headers now use the new colours and styles across the website.");
+    await loadLogs();
+  } catch (error) {
+    message("Header design save failed: " + error.message);
+  }
+}
+
+async function resetHeaderAppearance() {
+  const defaults = {
+    utility:{color:"#071f45",style:"solid"}, brand:{color:"#0b2e62",style:"gradient"}, nav:{color:"#123d73",style:"solid"},
+    buttons:{color:"#164276",pressedColor:"#0b2d58",textColor:"#ffffff"},
+    logo:{animation:"glow",outlineColor:"#75d5ff",background:"transparent"},
+    name:{animation:"glow",outlineColor:"#ffd166",background:"transparent"}, qrCardStyle:"royal"
+  };
+  try {
+    message("Restoring the default header design…");
+    await saveSiteSetting("header_appearance", defaults);
+    populateHeaderAppearance(defaults);
+    window.RK_HEADER?.applyHeaderAppearance?.(defaults);
+    message("Default header design restored.");
+    await loadLogs();
+  } catch (error) { message("Could not reset header design: " + error.message); }
+}
+
 async function loadSettings() {
   try {
     const {data:rows,error}=await db.from("site_settings").select("key,value");
     if(error)throw error;
     settings = Object.fromEntries((rows||[]).map(row=>[row.key,row.value]));
+    populateHeaderAppearance(settings.header_appearance || {});
 
     $("p5SiteName").value = settings.site_name || "";
     $("p5SiteDescription").value = settings.site_description || "";

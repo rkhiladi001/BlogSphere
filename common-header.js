@@ -52,6 +52,7 @@
   const MODE_STORAGE_KEY = "rkb_ui_mode";
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
+  let currentSiteName = "RK BlogSphere";
   let headerNotificationRows = [];
   let headerNotificationChannel = null;
 
@@ -296,8 +297,8 @@
             </span>
           </a>
           <div class="rk-account-tools" aria-label="Website sharing and account">
-            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" aria-haspopup="dialog" aria-controls="rkShareModal">
-              <span class="rk-tool-icon" aria-hidden="true">▦</span><span class="rk-tool-label">QR Share</span>
+            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" data-rk-open-qr aria-haspopup="dialog" aria-controls="rkShareModal" aria-label="Share website QR card" title="Share website QR card">
+              <span class="rk-tool-icon" aria-hidden="true">▦</span>
             </button>
             <div id="authArea" class="rk-auth-area" aria-label="Account controls" aria-live="polite">
               <span class="rk-auth-loading">Checking account…</span>
@@ -322,18 +323,25 @@
       <div id="rkShareModal" class="rk-share-modal" hidden>
         <section class="rk-share-card" role="dialog" aria-modal="true" aria-labelledby="rkShareTitle">
           <button id="rkShareClose" class="rk-share-close" type="button" aria-label="Close QR share card">×</button>
-          <span class="rk-share-kicker">SHARE RK BLOGSPHERE</span>
-          <h2 id="rkShareTitle">Scan to open the website</h2>
-          <p>Scan this QR code with your phone camera to visit RK BlogSphere.</p>
-          <div class="rk-share-qr-wrap"><canvas id="rkShareQrCanvas" width="280" height="280" aria-label="QR code for RK BlogSphere website"></canvas><span id="rkShareQrLoading">Preparing QR code…</span></div>
+          <div id="rkQrFlashcard" class="rk-qr-flashcard" data-style="royal">
+            <div class="rk-qr-brand-row">
+              <img id="rkQrBrandLogo" src="${DEFAULT_LOGO}" alt="Website logo" crossorigin="anonymous">
+              <div class="rk-qr-brand-copy"><span class="rk-share-kicker">OFFICIAL WEBSITE</span><strong id="rkQrBrandName">RK BlogSphere</strong><small>Read • Learn • Grow</small></div>
+            </div>
+            <h2 id="rkShareTitle">Scan to open the website</h2>
+            <p class="rk-qr-intro">Scan this QR code with your phone camera to visit our website.</p>
+            <div class="rk-share-qr-wrap"><canvas id="rkShareQrCanvas" width="280" height="280" aria-label="QR code for the website"></canvas><span id="rkShareQrLoading">Preparing QR code…</span></div>
+            <div class="rk-qr-link-panel"><span>WEBSITE LINK</span><strong id="rkQrDisplayUrl">https://rkblogsphere.netlify.app/</strong></div>
+          </div>
           <label class="rk-share-url-label" for="rkShareUrl">Website link</label>
           <input id="rkShareUrl" class="rk-share-url" type="text" readonly>
           <p id="rkShareStatus" class="rk-share-status" role="status" aria-live="polite"></p>
-          <div class="rk-share-actions"><button id="rkShareCopy" type="button">Copy Link</button><button id="rkShareNative" type="button">Share</button><button id="rkShareDownload" type="button">Download QR</button></div>
+          <div class="rk-share-actions"><button id="rkShareCopy" type="button">Copy Link</button><button id="rkShareNative" type="button">Share Card</button><button id="rkShareDownload" type="button">Download Card</button></div>
         </section>
       </div>
     `;
     document.body.prepend(mount);
+    applyHeaderAppearance({});
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
     // Load the native header skin last so Origin/iOS page styles never restyle
     // the shared header. This file changes only #siteHeader, not page content.
@@ -341,7 +349,7 @@
       const headerStyles = document.createElement("link");
       headerStyles.id = "rkNativeHeaderStyles";
       headerStyles.rel = "stylesheet";
-      headerStyles.href = "rk-header-native.css?v=20261212-native-header-v1";
+      headerStyles.href = "rk-header-native.css?v=20261212-header-3d-design-v2";
       document.head.appendChild(headerStyles);
     }
     if (!document.getElementById("rkHomeRedesignStyles")) {
@@ -846,6 +854,29 @@
     return new URL("index.html", location.href).href;
   }
 
+  function getQrCardPalette(style) {
+    const palettes = {
+      royal: ["#071b3d", "#3758c8", "#8b5cf6", "#ffffff"],
+      ocean: ["#063b4b", "#087e8b", "#39b6c8", "#ffffff"],
+      sunset: ["#5a1e32", "#d65342", "#f3a64a", "#ffffff"],
+      midnight: ["#080d20", "#1d2d50", "#5f3bb5", "#ffffff"]
+    };
+    return palettes[style] || palettes.royal;
+  }
+
+  function syncQrCardBrand(url) {
+    const brandName = document.getElementById("rkQrBrandName");
+    const brandLogo = document.getElementById("rkQrBrandLogo");
+    const displayUrl = document.getElementById("rkQrDisplayUrl");
+    const name = currentSiteName || "RK BlogSphere";
+    const logo = currentSiteLogoURL || document.getElementById("rkHeaderLogo")?.src || DEFAULT_LOGO;
+    if (brandName) brandName.textContent = name;
+    if (brandLogo && brandLogo.src !== logo) brandLogo.src = logo;
+    if (displayUrl) displayUrl.textContent = url;
+    const card = document.getElementById("rkQrFlashcard");
+    if (card) card.dataset.style = window.RK_HEADER_QR_STYLE || "royal";
+  }
+
   async function openWebsiteQrCard() {
     const modal = document.getElementById("rkShareModal");
     const canvas = document.getElementById("rkShareQrCanvas");
@@ -857,17 +888,18 @@
     document.body.classList.add("rk-share-open");
     const url = getWebsiteShareUrl();
     urlInput.value = url;
+    syncQrCardBrand(url);
     if (status) status.textContent = "";
     if (loading) { loading.hidden = false; loading.textContent = "Preparing QR code…"; }
     canvas.hidden = true;
     try {
       const QRGenerator = await loadQrCodeLibrary();
-      await QRGenerator.toCanvas(canvas, url, { width: 280, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
+      await QRGenerator.toCanvas(canvas, url, { width: 320, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
       canvas.hidden = false;
       if (loading) loading.hidden = true;
     } catch (error) {
       if (loading) { loading.hidden = false; loading.textContent = error?.message || "QR code unavailable."; }
-      if (status) status.textContent = "";
+      if (status) status.textContent = "QR code could not be prepared. Check that rk-qrcode.js is uploaded.";
     }
   }
 
@@ -877,10 +909,120 @@
     document.body.classList.remove("rk-share-open");
   }
 
+  function roundRect(ctx, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + width, y, x + width, y + height, r);
+    ctx.arcTo(x + width, y + height, x, y + height, r);
+    ctx.arcTo(x, y + height, x, y, r);
+    ctx.arcTo(x, y, x + width, y, r);
+    ctx.closePath();
+  }
+
+  function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxLines = 2) {
+    const words = String(text || "").split(/\s+/);
+    let line = "", lineCount = 0;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > maxWidth && line) {
+        ctx.fillText(line, x, y + lineCount * lineHeight);
+        lineCount += 1;
+        line = word;
+        if (lineCount >= maxLines - 1) break;
+      } else line = test;
+    }
+    if (lineCount < maxLines && line) ctx.fillText(line, x, y + lineCount * lineHeight);
+  }
+
+  async function loadQrLogoForExport() {
+    const logoURL = currentSiteLogoURL || document.getElementById("rkHeaderLogo")?.src || DEFAULT_LOGO;
+    return new Promise(resolve => {
+      const image = new Image();
+      image.crossOrigin = "anonymous";
+      let settled = false;
+      const finish = value => { if (settled) return; settled = true; resolve(value); };
+      image.onload = () => finish(image);
+      image.onerror = () => finish(null);
+      image.src = logoURL;
+      window.setTimeout(() => finish(null), 2200);
+    });
+  }
+
+  async function createQrFlashcardBlob() {
+    const qr = document.getElementById("rkShareQrCanvas");
+    if (!qr || qr.hidden || !qr.width) throw new Error("QR code is not ready yet.");
+    const url = getWebsiteShareUrl();
+    const name = currentSiteName || "RK BlogSphere";
+    const palette = getQrCardPalette(window.RK_HEADER_QR_STYLE || "royal");
+    const [start, middle, end, foreground] = palette;
+    const canvas = document.createElement("canvas");
+    canvas.width = 900;
+    canvas.height = 1260;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Your browser could not create the QR share image.");
+
+    // Keep the downloadable/shareable card visually aligned with the on-screen card:
+    // one full gradient panel, white logo/QR tiles and a translucent website-link panel.
+    const bg = ctx.createLinearGradient(0, 0, 900, 1260);
+    bg.addColorStop(0, start); bg.addColorStop(.58, middle); bg.addColorStop(1, end);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 1260);
+    ctx.globalAlpha = .13;
+    for (let i = 0; i < 9; i += 1) {
+      ctx.beginPath(); ctx.arc(70 + i * 105, 125 + (i % 4) * 260, 82, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff"; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = "rgba(255,255,255,.2)"; ctx.lineWidth = 3;
+    roundRect(ctx, 28, 28, 844, 1204, 36); ctx.stroke();
+
+    const logo = await loadQrLogoForExport();
+    ctx.save();
+    roundRect(ctx, 90, 82, 150, 150, 28); ctx.fillStyle = "rgba(255,255,255,.97)"; ctx.fill();
+    if (logo) {
+      const scale = Math.min(122 / logo.width, 122 / logo.height);
+      const w = logo.width * scale, h = logo.height * scale;
+      ctx.drawImage(logo, 165 - w / 2, 157 - h / 2, w, h);
+    } else {
+      ctx.fillStyle = foreground; ctx.font = "900 48px Arial"; ctx.textAlign = "center";
+      ctx.fillText(name.split(/\s+/).map(part => part[0]).join("").slice(0, 3).toUpperCase(), 165, 176);
+    }
+    ctx.restore();
+
+    ctx.textAlign = "left"; ctx.fillStyle = foreground;
+    ctx.font = "800 18px Arial"; ctx.fillText("OFFICIAL WEBSITE", 278, 112);
+    ctx.font = "900 42px Arial"; wrapCanvasText(ctx, name, 278, 176, 505, 48, 2);
+    ctx.font = "600 19px Arial"; ctx.fillText("Read  •  Learn  •  Grow", 278, 236);
+
+    ctx.textAlign = "center"; ctx.fillStyle = foreground;
+    ctx.font = "900 38px Arial"; ctx.fillText("Scan to open the website", 450, 350);
+    ctx.fillStyle = "rgba(255,255,255,.88)"; ctx.font = "500 20px Arial";
+    ctx.fillText("Scan this QR code with your phone camera", 450, 390);
+
+    ctx.save(); ctx.shadowColor = "rgba(0,0,0,.2)"; ctx.shadowBlur = 24; ctx.shadowOffsetY = 9;
+    roundRect(ctx, 190, 438, 520, 520, 30); ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.restore();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(qr, 220, 468, 460, 460);
+    ctx.imageSmoothingEnabled = true;
+
+    ctx.save();
+    roundRect(ctx, 90, 1000, 720, 126, 18);
+    ctx.fillStyle = "rgba(5,13,35,.24)"; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.22)"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    ctx.textAlign = "left"; ctx.fillStyle = "rgba(255,255,255,.82)";
+    ctx.font = "800 16px Arial"; ctx.fillText("WEBSITE LINK", 120, 1040);
+    ctx.fillStyle = "#ffffff"; ctx.font = "700 22px Arial";
+    wrapCanvasText(ctx, url, 120, 1080, 660, 30, 2);
+    ctx.textAlign = "center"; ctx.fillStyle = foreground; ctx.font = "800 15px Arial";
+    ctx.fillText("THANK YOU FOR VISITING", 450, 1190);
+
+    return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error("Could not export the QR share card.")), "image/png"));
+  }
+
   async function handleQrShareAction(action) {
     const url = document.getElementById("rkShareUrl")?.value || getWebsiteShareUrl();
     const status = document.getElementById("rkShareStatus");
-    const canvas = document.getElementById("rkShareQrCanvas");
     try {
       if (action === "copy") {
         if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
@@ -889,19 +1031,27 @@
           if (!document.execCommand("copy")) throw new Error("Copy was blocked by this browser.");
         }
         if (status) status.textContent = "Website link copied.";
-      } else if (action === "share") {
-        if (navigator.share) await navigator.share({ title: "RK BlogSphere", text: "Visit RK BlogSphere", url });
-        else {
-          await navigator.clipboard.writeText(url);
-          if (status) status.textContent = "Share is not available here; link copied instead.";
+      } else if (action === "share" || action === "download") {
+        const blob = await createQrFlashcardBlob();
+        const file = new File([blob], "RK-BlogSphere-QR-Share-Card.png", { type: "image/png" });
+        if (action === "share") {
+          if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+            await navigator.share({ title: currentSiteName, text: `Visit ${currentSiteName}: ${url}`, files: [file] });
+            if (status) status.textContent = "Styled QR share card shared.";
+          } else {
+            const blobUrl = URL.createObjectURL(blob);
+            const anchor = document.createElement("a");
+            anchor.href = blobUrl; anchor.download = file.name; anchor.click();
+            window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+            if (status) status.textContent = "This browser cannot share image files directly. The same styled QR card has been downloaded; share that PNG from your Downloads.";
+          }
+        } else {
+          const anchor = document.createElement("a");
+          const blobUrl = URL.createObjectURL(blob);
+          anchor.href = blobUrl; anchor.download = file.name; anchor.click();
+          window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
+          if (status) status.textContent = "Styled QR flash card downloaded.";
         }
-      } else if (action === "download") {
-        if (!canvas || canvas.hidden) throw new Error("The QR code is not ready yet.");
-        const anchor = document.createElement("a");
-        anchor.href = canvas.toDataURL("image/png");
-        anchor.download = "RK-BlogSphere-Website-QR.png";
-        anchor.click();
-        if (status) status.textContent = "QR card image downloaded.";
       }
     } catch (error) {
       if (status) status.textContent = error?.message || "Could not complete this share action.";
@@ -919,7 +1069,7 @@
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
 
-      const shareButton = target.closest("#rkShareToggle");
+      const shareButton = target.closest("#rkShareToggle, [data-rk-open-qr]");
       if (shareButton) { event.preventDefault(); await openWebsiteQrCard(); return; }
       if (target.closest("#rkShareClose") || target.id === "rkShareModal") { event.preventDefault(); closeWebsiteQrCard(); return; }
       const qrAction = target.closest("[data-rk-qr-action]");
@@ -1195,6 +1345,59 @@
     return false;
   }
 
+  function parseHeaderAppearance(raw) {
+    if (typeof raw === "string") { try { raw = JSON.parse(raw); } catch (_) { raw = {}; } }
+    const value = raw && typeof raw === "object" ? raw : {};
+    return {
+      utility: { color: value.utility?.color || "#071f45", style: value.utility?.style || "solid" },
+      brand: { color: value.brand?.color || "#0b2e62", style: value.brand?.style || "gradient" },
+      nav: { color: value.nav?.color || "#123d73", style: value.nav?.style || "solid" },
+      buttons: { color: value.buttons?.color || "#164276", pressedColor: value.buttons?.pressedColor || "#0b2d58", textColor: value.buttons?.textColor || "#ffffff" },
+      logo: { animation: value.logo?.animation || "glow", outlineColor: value.logo?.outlineColor || "#75d5ff", background: value.logo?.background ?? "transparent" },
+      name: { animation: value.name?.animation || "glow", outlineColor: value.name?.outlineColor || "#ffd166", background: value.name?.background ?? "transparent" },
+      qrCardStyle: value.qrCardStyle || "royal"
+    };
+  }
+
+  function applyHeaderAppearance(raw) {
+    const settings = parseHeaderAppearance(raw);
+    const mount = document.getElementById("siteHeader");
+    if (!mount) return settings;
+    const parts = [
+      [".rk-utility-header", settings.utility],
+      [".rk-top-header", settings.brand],
+      [".rk-nav-header", settings.nav]
+    ];
+    parts.forEach(([selector, config]) => {
+      const node = mount.querySelector(selector);
+      if (!node) return;
+      node.dataset.rkHeaderStyle = ["solid", "gradient", "raised"].includes(config.style) ? config.style : "solid";
+      node.style.setProperty("--rk-part-bg", config.color);
+    });
+    mount.style.setProperty("--rk-header-button-bg", settings.buttons.color);
+    mount.style.setProperty("--rk-header-button-pressed-bg", settings.buttons.pressedColor);
+    mount.style.setProperty("--rk-header-button-text", settings.buttons.textColor);
+
+    const logo = document.getElementById("rkHeaderLogo");
+    if (logo) {
+      logo.dataset.rkLogoAnimation = settings.logo.animation;
+      logo.style.setProperty("--rk-logo-outline", settings.logo.outlineColor);
+      logo.style.setProperty("--rk-logo-backplate", settings.logo.background === "transparent" ? "transparent" : settings.logo.background);
+      logo.dataset.rkLogoBg = settings.logo.background === "transparent" ? "transparent" : "custom";
+    }
+    const name = mount.querySelector(".rk-brand-name");
+    if (name) {
+      name.dataset.rkNameAnimation = settings.name.animation;
+      name.style.setProperty("--rk-name-outline", settings.name.outlineColor);
+      name.style.setProperty("--rk-name-backplate", settings.name.background === "transparent" ? "transparent" : settings.name.background);
+      name.dataset.rkNameBg = settings.name.background === "transparent" ? "transparent" : "custom";
+    }
+    window.RK_HEADER_QR_STYLE = settings.qrCardStyle;
+    const flashcard = document.getElementById("rkQrFlashcard");
+    if (flashcard) flashcard.dataset.style = settings.qrCardStyle;
+    return settings;
+  }
+
   async function applySiteSettings() {
     const db = getClient();
     if (!db) {
@@ -1206,7 +1409,7 @@
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "header_color", "footer_color",
-      "text_color", "background_color", "primary_color", "public_links"
+      "text_color", "background_color", "primary_color", "public_links", "header_appearance"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1232,7 +1435,9 @@
     const footerBrandName = document.querySelector(".rk-footer-site-name");
     const footerCopyrightName = document.querySelector(".rk-footer-copyright-name");
     if (brandName && settingValue(settings.site_name).trim()) {
-      brandName.textContent = settingValue(settings.site_name).trim();
+      currentSiteName = settingValue(settings.site_name).trim();
+      window.RK_SITE_NAME = currentSiteName;
+      brandName.textContent = currentSiteName;
     }
     if (footerBrandName && settingValue(settings.site_name).trim()) {
       footerBrandName.textContent = settingValue(settings.site_name).trim();
@@ -1294,6 +1499,7 @@
     if (textColor) document.body.style.color = textColor;
 
     renderPublicLinks(settings.public_links || []);
+    applyHeaderAppearance(settings.header_appearance || {});
   }
 
   async function initializeHeader() {
@@ -1366,6 +1572,8 @@
       getContext: () => activeHeaderContext,
       getSession: () => activeHeaderContext?.session || null,
       applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
+      applyHeaderAppearance: raw => applyHeaderAppearance(raw),
+      getSiteName: () => currentSiteName,
       setRunningMessages: raw => renderRunningMessages(raw),
       refreshRunningMessages: async () => {
         const db = getClient();

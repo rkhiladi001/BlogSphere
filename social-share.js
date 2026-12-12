@@ -22,7 +22,7 @@
 
     const style = document.createElement('style');
     style.textContent = `
-      #rkSocialShare a {
+      #rkSocialShare a, #rkSocialShare .rk-social-qr-button {
         width: 44px;
         height: 44px;
         border-radius: 50%;
@@ -35,9 +35,11 @@
         font-weight: 800;
         box-shadow: 0 3px 12px #0003;
         transition: transform 0.2s ease;
+        border: 0;
+        cursor: pointer;
       }
 
-      #rkSocialShare a:hover {
+      #rkSocialShare a:hover, #rkSocialShare .rk-social-qr-button:hover {
         transform: scale(1.12);
       }
 
@@ -47,7 +49,7 @@
           gap: 7px !important;
         }
 
-        #rkSocialShare a {
+        #rkSocialShare a, #rkSocialShare .rk-social-qr-button {
           width: 36px !important;
           height: 36px !important;
           font-size: 14px !important;
@@ -119,6 +121,17 @@
     });
 
     box.appendChild(copy);
+
+    const qr = document.createElement('button');
+    qr.type = 'button';
+    qr.className = 'rk-social-qr-button';
+    qr.title = 'Share website QR flash card';
+    qr.setAttribute('aria-label', 'Share website QR flash card');
+    qr.textContent = '▦';
+    qr.style.background = 'linear-gradient(145deg,#164276,#3758c8)';
+    qr.addEventListener('click', () => document.getElementById('rkShareToggle')?.click());
+    box.appendChild(qr);
+
     document.body.appendChild(box);
   }
 

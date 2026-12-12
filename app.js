@@ -771,67 +771,42 @@
     return category?.name || 'Uncategorized';
   }
 
-  // LOAD POSTS
+  // LOAD ALL PUBLISHED POSTS. Supabase commonly caps one response at 1,000 rows,
+  // so retrieve ordered range pages until the complete public feed has loaded.
   async function loadPosts() {
     if (!state.db) return;
-
     const host = $('posts');
     if (!host) return;
-
-    setStatus('Loading articles...');
-
+    setStatus('Loading all published articles...');
     try {
-      let query = state.db
-        .from('posts')
-        .select('*')
-        // Keep the public Home feed limited to approved/published content.
-        // eq() works with both TEXT and PostgreSQL ENUM status columns.
-        .eq('status', 'published');
-
       const sort = $('articleSort')?.value || 'newest';
-      if (sort === 'oldest') query = query.order('created_at', { ascending: true });
-      else if (sort === 'title') query = query.order('title', { ascending: true });
-      else query = query.order('created_at', { ascending: false });
-
       const search = $('searchInput')?.value.trim();
       const category = $('categoryFilter')?.value;
-
-      if (search) {
-        query = query.ilike('title', `%${search}%`);
-      }
-
-      if (category) {
-        query = query.eq('category_id', category);
-      }
-
-      query = query.limit(24);
       const requestId = ++state.homeRequestId;
-      const { data, error } = await query;
-
-      if (error) throw error;
-
+      const allRows = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        let query = state.db.from('posts').select('*').eq('status', 'published');
+        if (sort === 'oldest') query = query.order('created_at', { ascending: true });
+        else if (sort === 'title') query = query.order('title', { ascending: true });
+        else query = query.order('created_at', { ascending: false });
+        query = query.order('id', { ascending: true });
+        if (search) query = query.ilike('title', `%${search}%`);
+        if (category) query = query.eq('category_id', category);
+        const { data, error } = await query.range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const batch = data || [];
+        allRows.push(...batch);
+        if (batch.length < pageSize) break;
+      }
       if (requestId !== state.homeRequestId) return;
-      state.posts = data || [];
-
+      state.posts = allRows;
       renderFeaturedPosts();
       renderPosts();
-
-      setStatus(
-        state.posts.length
-          ? `${state.posts.length} articles found.`
-          : 'No articles found.'
-      );
-
+      setStatus(state.posts.length ? `${state.posts.length} published articles found.` : 'No articles found.');
     } catch (error) {
       console.error('Posts loading errors:', error);
-
-      host.innerHTML = `
-        <div class="empty">
-          <h3>Unable to load articles</h3>
-          <p>${esc(error.message)}</p>
-        </div>
-      `;
-
+      host.innerHTML = `<div class="empty"><h3>Unable to load articles</h3><p>${esc(error.message)}</p></div>`;
       setStatus('Unable to load articles.');
     }
   }
