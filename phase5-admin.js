@@ -38,6 +38,12 @@ let headerTickerItems = [];
 let siteAds = [];
 let vaultKey = null;
 let vaultControl = null;
+let vaultSections = [];
+let activeVaultSectionId = null;
+let activeVaultMediaPreviewUrl = null;
+let activeVaultMediaPreviewName = null;
+const VAULT_MEDIA_BUCKET = "rk-super-admin-vault-media";
+const VAULT_MEDIA_MAX_BYTES = 50 * 1024 * 1024;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const VAULT_CHECK_TEXT = "RK_BLOGSPHERE_PRIVATE_VAULT_UNLOCK_V1";
@@ -211,7 +217,7 @@ function setupNavigation() {
 
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
-      if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); }
+      if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
 }
@@ -275,9 +281,18 @@ function setupEvents() {
   bind("p5VaultLock", "click", lockVault);
   bind("p5VaultAdd", "click", addVaultRecord);
   bind("p5VaultUploadZip", "click", uploadVaultZip);
-  bind("p5VaultRefresh", "click", () => { loadVaultRecords(); loadVaultFiles(); });
+  bind("p5VaultRefresh", "click", () => { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); });
   bind("p5VaultRecords", "click", handleVaultRecordAction);
   bind("p5VaultFiles", "click", handleVaultFileAction);
+  bind("p5VaultCreateSection", "click", createVaultSection);
+  bind("p5VaultSectionCards", "click", handleVaultSectionAction);
+  bind("p5VaultSectionBack", "click", closeVaultSection);
+  bind("p5VaultUploadMedia", "click", uploadVaultMedia);
+  bind("p5VaultMediaList", "click", handleVaultMediaAction);
+  bind("p5VaultMediaViewerClose", "click", closeVaultMediaViewer);
+  bind("p5VaultMediaViewerDownload", "click", downloadOpenedVaultMedia);
+  bind("p5VaultMediaViewer", "click", event => { if (event.target?.id === "p5VaultMediaViewer") closeVaultMediaViewer(); });
+  document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("p5VaultMediaViewer")?.hidden) closeVaultMediaViewer(); });
 
   bind("p5OpenUsers", "click", () => {
     window.location.href = "phase5-users.html";
@@ -1505,6 +1520,15 @@ function setVaultUnlocked(unlocked) {
     const files = $("p5VaultFiles");
     if (records) records.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private records.</p>';
     if (files) files.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private source files.</p>';
+    const sections = $("p5VaultSectionCards");
+    const media = $("p5VaultMediaList");
+    if (sections) sections.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private sections.</p>';
+    if (media) media.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private files.</p>';
+    const workspace = $("p5VaultSectionWorkspace");
+    if (workspace) workspace.hidden = true;
+    activeVaultSectionId = null;
+    vaultSections = [];
+    closeVaultMediaViewer();
   }
 }
 
@@ -1614,7 +1638,7 @@ async function unlockVault() {
     clearVaultPin();
     $("p5VaultLegacyPassphrase").value = "";
     setVaultUnlocked(true);
-    await Promise.all([loadVaultRecords(), loadVaultFiles()]);
+    await Promise.allSettled([loadVaultRecords(), loadVaultFiles(), loadVaultSections()]);
   } catch (e) {
     vaultKey = null;
     vaultControl = null;
@@ -1627,7 +1651,7 @@ function lockVault() {
   vaultKey = null;
   vaultControl = null;
   clearVaultPin();
-  ["p5VaultLegacyPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip"].forEach(id => {
+  ["p5VaultLegacyPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip", "p5VaultMediaFiles", "p5VaultSectionName", "p5VaultSectionDescription"].forEach(id => {
     const field = $(id);
     if (field) field.value = "";
   });
@@ -1814,6 +1838,315 @@ async function handleVaultFileAction(event) {
     if (rowError) vaultStatus("File metadata delete failed: " + rowError.message, true);
     else { vaultStatus("Source ZIP deleted."); await loadVaultFiles(); }
   }
+}
+
+
+const VAULT_MEDIA_MIME_BY_EXTENSION = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  gif: "image/gif", avif: "image/avif", mp4: "video/mp4", webm: "video/webm",
+  mov: "video/quicktime", pdf: "application/pdf"
+};
+
+function getVaultMediaMime(file) {
+  const supplied = String(file?.type || "").toLowerCase();
+  const allowed = new Set([
+    "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif",
+    "video/mp4", "video/webm", "video/quicktime", "application/pdf"
+  ]);
+  if (allowed.has(supplied)) return supplied;
+  const extension = String(file?.name || "").split(".").pop().toLowerCase();
+  return VAULT_MEDIA_MIME_BY_EXTENSION[extension] || "";
+}
+
+function vaultMediaKind(mime) {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  return "pdf";
+}
+
+function vaultMediaIcon(mime) {
+  const kind = vaultMediaKind(mime);
+  return kind === "image" ? "🖼️" : kind === "video" ? "🎬" : "📄";
+}
+
+async function getVaultOwnerId() {
+  const { data, error } = await db.auth.getSession();
+  if (error) throw error;
+  const ownerId = data?.session?.user?.id;
+  if (!ownerId) throw new Error("Please sign in again.");
+  return ownerId;
+}
+
+async function loadVaultSections() {
+  const host = $("p5VaultSectionCards");
+  if (!host || !vaultKey) return;
+  try {
+    const ownerId = await getVaultOwnerId();
+    let { data, error } = await db.from("super_admin_vault_sections")
+      .select("id,owner_id,name,description,icon,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: true });
+    if (error) throw error;
+
+    // First-use defaults make the card layout useful immediately. The owner can
+    // add as many custom sections as needed afterwards.
+    if (!data?.length) {
+      const defaults = [
+        { owner_id: ownerId, name: "Photos", description: "Private photo collection", icon: "🖼️" },
+        { owner_id: ownerId, name: "Videos", description: "Private video collection", icon: "🎬" },
+        { owner_id: ownerId, name: "PDF Documents", description: "Private PDF documents", icon: "📄" }
+      ];
+      const created = await db.from("super_admin_vault_sections").insert(defaults)
+        .select("id,owner_id,name,description,icon,created_at");
+      if (created.error) throw created.error;
+      data = created.data || [];
+    }
+
+    const countResult = await db.from("super_admin_vault_media").select("id,section_id").eq("owner_id", ownerId);
+    if (countResult.error) throw countResult.error;
+    const counts = new Map();
+    (countResult.data || []).forEach(row => counts.set(row.section_id, (counts.get(row.section_id) || 0) + 1));
+    vaultSections = (data || []).map(section => ({ ...section, item_count: counts.get(section.id) || 0 }));
+    renderVaultSections();
+  } catch (error) {
+    host.innerHTML = `<p class="p5-muted">Private media setup is not ready: ${escapeHTML(error.message)}. Run RK_BlogSphere_Vault_Media_Sections_Setup.sql in Supabase.</p>`;
+  }
+}
+
+function renderVaultSections() {
+  const host = $("p5VaultSectionCards");
+  if (!host) return;
+  host.innerHTML = vaultSections.length ? vaultSections.map(section => `
+    <article class="p5-vault-section-card">
+      <button class="p5-vault-section-open" type="button" data-vault-section-open="${escapeHTML(section.id)}">
+        <span class="p5-vault-section-icon">${escapeHTML(section.icon || "📁")}</span>
+        <span class="p5-vault-section-copy"><strong>${escapeHTML(section.name)}</strong><small>${Number(section.item_count || 0)} file${Number(section.item_count || 0) === 1 ? "" : "s"}</small><em>${escapeHTML(section.description || "Private section")}</em></span>
+        <span class="p5-vault-section-arrow" aria-hidden="true">›</span>
+      </button>
+      <button class="p5-remove-link p5-vault-section-delete" type="button" data-vault-section-delete="${escapeHTML(section.id)}">Delete empty section</button>
+    </article>`).join("") : '<p class="p5-muted">No sections yet. Create your first private section above.</p>';
+}
+
+async function createVaultSection() {
+  try {
+    requireUnlockedVault();
+    const name = $("p5VaultSectionName")?.value.trim() || "";
+    const description = $("p5VaultSectionDescription")?.value.trim() || "";
+    const icon = $("p5VaultSectionIcon")?.value || "📁";
+    if (name.length < 2) throw new Error("Section name must contain at least 2 characters.");
+    if (name.length > 60) throw new Error("Section name must be 60 characters or less.");
+    const ownerId = await getVaultOwnerId();
+    const { error } = await db.from("super_admin_vault_sections").insert({ owner_id: ownerId, name, description, icon });
+    if (error) throw error;
+    $("p5VaultSectionName").value = "";
+    $("p5VaultSectionDescription").value = "";
+    vaultStatus("Private section created.");
+    await loadVaultSections();
+  } catch (error) { vaultStatus("Could not create section: " + error.message, true); }
+}
+
+async function handleVaultSectionAction(event) {
+  const open = event.target.closest("[data-vault-section-open]");
+  if (open) {
+    await openVaultSection(open.dataset.vaultSectionOpen);
+    return;
+  }
+  const remove = event.target.closest("[data-vault-section-delete]");
+  if (!remove) return;
+  const sectionId = remove.dataset.vaultSectionDelete;
+  try {
+    requireUnlockedVault();
+    if (vaultSections.length <= 1) {
+      vaultStatus("At least one section must remain. Create another section before deleting this one.", true);
+      return;
+    }
+    const { count, error: countError } = await db.from("super_admin_vault_media")
+      .select("id", { count: "exact", head: true }).eq("section_id", sectionId);
+    if (countError) throw countError;
+    if ((count || 0) > 0) {
+      vaultStatus("This section still contains files. Delete its files first, then delete the empty section.", true);
+      return;
+    }
+    if (!confirm("Delete this empty section?")) return;
+    const { error } = await db.from("super_admin_vault_sections").delete().eq("id", sectionId);
+    if (error) throw error;
+    if (String(activeVaultSectionId) === String(sectionId)) closeVaultSection();
+    vaultStatus("Empty section deleted.");
+    await loadVaultSections();
+  } catch (error) { vaultStatus("Could not delete section: " + error.message, true); }
+}
+
+async function openVaultSection(sectionId) {
+  try {
+    requireUnlockedVault();
+    const section = vaultSections.find(item => String(item.id) === String(sectionId));
+    if (!section) throw new Error("This section is no longer available. Refresh the vault.");
+    activeVaultSectionId = section.id;
+    $("p5VaultActiveSectionName").textContent = `${section.icon || "📁"} ${section.name}`;
+    $("p5VaultActiveSectionDescription").textContent = section.description || "Private files in this section";
+    $("p5VaultSectionWorkspace").hidden = false;
+    $("p5VaultMediaFiles").value = "";
+    await loadVaultMedia();
+    $("p5VaultSectionWorkspace").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) { vaultStatus("Could not open section: " + error.message, true); }
+}
+
+function closeVaultSection() {
+  activeVaultSectionId = null;
+  const workspace = $("p5VaultSectionWorkspace");
+  if (workspace) workspace.hidden = true;
+  closeVaultMediaViewer();
+}
+
+async function uploadVaultMedia() {
+  try {
+    requireUnlockedVault();
+    if (!activeVaultSectionId) throw new Error("Open a section card first.");
+    const input = $("p5VaultMediaFiles");
+    const files = Array.from(input?.files || []);
+    if (!files.length) throw new Error("Choose at least one photo, video or PDF file.");
+    if (files.length > 10) throw new Error("Upload up to 10 files at a time.");
+    const ready = files.map(file => ({ file, mime: getVaultMediaMime(file) }));
+    const invalid = ready.find(item => !item.mime);
+    if (invalid) throw new Error(`Unsupported file type: ${invalid.file.name}`);
+    const tooLarge = ready.find(item => item.file.size <= 0 || item.file.size > VAULT_MEDIA_MAX_BYTES);
+    if (tooLarge) throw new Error(`${tooLarge.file.name} is empty or larger than 50 MB.`);
+
+    const ownerId = await getVaultOwnerId();
+    let uploaded = 0;
+    for (const item of ready) {
+      const { file, mime } = item;
+      vaultStatus(`Encrypting ${file.name} (${uploaded + 1}/${ready.length})…`);
+      const { iv, ciphertext } = await encryptVaultBytes(await file.arrayBuffer(), vaultKey);
+      const storagePath = `${ownerId}/${activeVaultSectionId}/${crypto.randomUUID()}.rkvault`;
+      const encryptedBlob = new Blob([ciphertext], { type: "application/octet-stream" });
+      const upload = await db.storage.from(VAULT_MEDIA_BUCKET).upload(storagePath, encryptedBlob, {
+        contentType: "application/octet-stream", upsert: false
+      });
+      if (upload.error) throw upload.error;
+      const insert = await db.from("super_admin_vault_media").insert({
+        owner_id: ownerId, section_id: activeVaultSectionId, storage_path: storagePath,
+        file_name: file.name, mime_type: mime, file_size: file.size, iv
+      });
+      if (insert.error) {
+        await db.storage.from(VAULT_MEDIA_BUCKET).remove([storagePath]);
+        throw insert.error;
+      }
+      uploaded += 1;
+    }
+    input.value = "";
+    vaultStatus(`${uploaded} file${uploaded === 1 ? "" : "s"} encrypted and saved in this section.`);
+    await Promise.all([loadVaultMedia(), loadVaultSections()]);
+  } catch (error) { vaultStatus("Media upload failed: " + error.message + ". Check the Vault Media SQL and private bucket policies.", true); }
+}
+
+async function loadVaultMedia() {
+  const host = $("p5VaultMediaList");
+  if (!host || !vaultKey || !activeVaultSectionId) return;
+  try {
+    const ownerId = await getVaultOwnerId();
+    const { data, error } = await db.from("super_admin_vault_media")
+      .select("id,section_id,storage_path,file_name,mime_type,file_size,iv,created_at")
+      .eq("owner_id", ownerId).eq("section_id", activeVaultSectionId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    host.innerHTML = data?.length ? data.map(file => `
+      <article class="p5-vault-media-card">
+        <div class="p5-vault-media-icon" aria-hidden="true">${vaultMediaIcon(file.mime_type)}</div>
+        <div class="p5-vault-media-copy"><strong>${escapeHTML(file.file_name)}</strong><small>${escapeHTML(String(file.mime_type || "file"))} · ${readableFileSize(file.file_size)} · ${escapeHTML(formatDate(file.created_at))}</small></div>
+        <div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-media-open="${escapeHTML(file.id)}">Open / View</button><button class="p5-remove-link" type="button" data-vault-media-delete="${escapeHTML(file.id)}">Delete</button></div>
+      </article>`).join("") : '<p class="p5-muted">This section is empty. Upload photos, videos or PDF files above.</p>';
+  } catch (error) { host.textContent = "Could not load this section: " + error.message; }
+}
+
+async function handleVaultMediaAction(event) {
+  const open = event.target.closest("[data-vault-media-open]");
+  if (open) {
+    await openVaultMedia(open.dataset.vaultMediaOpen);
+    return;
+  }
+  const remove = event.target.closest("[data-vault-media-delete]");
+  if (!remove) return;
+  const id = remove.dataset.vaultMediaDelete;
+  if (!confirm("Permanently delete this encrypted file from the Vault?")) return;
+  try {
+    requireUnlockedVault();
+    const { data: meta, error: readError } = await db.from("super_admin_vault_media")
+      .select("storage_path").eq("id", id).single();
+    if (readError) throw readError;
+    const { error: storageError } = await db.storage.from(VAULT_MEDIA_BUCKET).remove([meta.storage_path]);
+    if (storageError) throw storageError;
+    const { error: rowError } = await db.from("super_admin_vault_media").delete().eq("id", id);
+    if (rowError) throw rowError;
+    vaultStatus("Private media file deleted.");
+    await Promise.all([loadVaultMedia(), loadVaultSections()]);
+  } catch (error) { vaultStatus("Could not delete private file: " + error.message, true); }
+}
+
+async function openVaultMedia(id) {
+  try {
+    requireUnlockedVault();
+    const { data: meta, error: metaError } = await db.from("super_admin_vault_media")
+      .select("id,storage_path,file_name,mime_type,file_size,iv")
+      .eq("id", id).single();
+    if (metaError) throw metaError;
+    vaultStatus(`Opening ${meta.file_name}…`);
+    const { data: encryptedBlob, error: downloadError } = await db.storage.from(VAULT_MEDIA_BUCKET).download(meta.storage_path);
+    if (downloadError) throw downloadError;
+    const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), meta.iv, vaultKey);
+    closeVaultMediaViewer();
+    const blob = new Blob([plain], { type: meta.mime_type });
+    activeVaultMediaPreviewUrl = URL.createObjectURL(blob);
+    activeVaultMediaPreviewName = meta.file_name;
+    const stage = $("p5VaultMediaViewerStage");
+    stage.replaceChildren();
+    let mediaElement;
+    if (meta.mime_type.startsWith("image/")) {
+      mediaElement = document.createElement("img");
+      mediaElement.alt = meta.file_name;
+      mediaElement.className = "p5-vault-preview-image";
+    } else if (meta.mime_type.startsWith("video/")) {
+      mediaElement = document.createElement("video");
+      mediaElement.controls = true;
+      mediaElement.playsInline = true;
+      mediaElement.preload = "metadata";
+      mediaElement.className = "p5-vault-preview-video";
+    } else if (meta.mime_type === "application/pdf") {
+      mediaElement = document.createElement("iframe");
+      mediaElement.title = meta.file_name;
+      mediaElement.className = "p5-vault-preview-pdf";
+    } else {
+      throw new Error("This file format does not support in-browser preview.");
+    }
+    mediaElement.src = activeVaultMediaPreviewUrl;
+    stage.appendChild(mediaElement);
+    $("p5VaultMediaViewerTitle").textContent = meta.file_name;
+    $("p5VaultMediaViewerInfo").textContent = `${meta.mime_type} · ${readableFileSize(meta.file_size)} · decrypted only in this browser session`;
+    $("p5VaultMediaViewer").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("p5VaultMediaViewerClose")?.focus();
+    vaultStatus("Private file opened. Close the viewer to clear the temporary decrypted preview.");
+  } catch (error) { vaultStatus("Could not open private file: " + error.message, true); }
+}
+
+function closeVaultMediaViewer() {
+  const viewer = $("p5VaultMediaViewer");
+  if (viewer && !viewer.hidden) document.body.style.overflow = "";
+  if (viewer) viewer.hidden = true;
+  const stage = $("p5VaultMediaViewerStage");
+  if (stage) stage.replaceChildren();
+  if (activeVaultMediaPreviewUrl) URL.revokeObjectURL(activeVaultMediaPreviewUrl);
+  activeVaultMediaPreviewUrl = null;
+  activeVaultMediaPreviewName = null;
+}
+
+function downloadOpenedVaultMedia() {
+  if (!activeVaultMediaPreviewUrl || !activeVaultMediaPreviewName) return;
+  const link = document.createElement("a");
+  link.href = activeVaultMediaPreviewUrl;
+  link.download = activeVaultMediaPreviewName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
 }
 
 function setupThemePicker(){const grid=$("p5ThemeGrid"); if(!grid)return;grid.innerHTML=uiThemes.map(t=>`<label class="p5-theme-choice"><input type="radio" name="rkTheme" value="${t.id}"><span>${t.name}</span></label>`).join("");}

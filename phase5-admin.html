@@ -9,7 +9,7 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261210-logo-upload-storage-v2">
+<link rel="stylesheet" href="phase5-admin.css?v=20261212-vault-media-sections-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-account-security-v1">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
@@ -539,8 +539,43 @@ Load Saved Settings
     </div>
     <section class="p5-vault-card p5-vault-records-card"><div class="p5-records-heading"><div><span class="p5-eyebrow">PRIVATE RECORDS</span><h3>Saved Website Credentials</h3></div><button class="btn secondary" id="p5VaultRefresh" type="button">Refresh</button></div><div id="p5VaultRecords" class="p5-vault-record-list"><p class="p5-muted">No saved credentials.</p></div></section>
     <section class="p5-vault-card p5-vault-records-card"><div class="p5-records-heading"><div><span class="p5-eyebrow">ENCRYPTED FILES</span><h3>Website Source ZIP Archives</h3></div><span class="p5-private-tag">PRIVATE</span></div><div id="p5VaultFiles" class="p5-vault-file-list"><p class="p5-muted">No source ZIP files uploaded.</p></div></section>
+
+    <section class="p5-vault-card p5-vault-media-library" aria-labelledby="p5VaultMediaTitle">
+      <div class="p5-records-heading">
+        <div><span class="p5-eyebrow">PRIVATE MEDIA LIBRARY</span><h3 id="p5VaultMediaTitle">Photos, Videos &amp; PDF Vault</h3><p>Every file is encrypted in this browser before it is uploaded to private storage. Maximum 50 MB per file.</p></div>
+        <span class="p5-private-tag">PIN PROTECTED</span>
+      </div>
+      <div class="p5-vault-section-create">
+        <label for="p5VaultSectionName">New Section Name<input id="p5VaultSectionName" maxlength="60" placeholder="Example: Identity Documents"></label>
+        <label for="p5VaultSectionIcon">Card Icon<select id="p5VaultSectionIcon"><option value="📁">📁 Folder</option><option value="🖼️">🖼️ Photos</option><option value="🎬">🎬 Videos</option><option value="📄">📄 Documents</option><option value="🔐">🔐 Private</option><option value="⭐">⭐ Important</option></select></label>
+        <label for="p5VaultSectionDescription">Description (optional)<input id="p5VaultSectionDescription" maxlength="160" placeholder="What will this section contain?"></label>
+        <button class="btn" id="p5VaultCreateSection" type="button">＋ Create Section</button>
+      </div>
+      <div id="p5VaultSectionCards" class="p5-vault-section-grid"><p class="p5-muted">Loading private sections…</p></div>
+
+      <div id="p5VaultSectionWorkspace" class="p5-vault-section-workspace" hidden>
+        <div class="p5-vault-section-workspace-head">
+          <div><span class="p5-eyebrow">SELECTED SECTION</span><h4 id="p5VaultActiveSectionName">Section</h4><p id="p5VaultActiveSectionDescription"></p></div>
+          <button class="btn secondary" id="p5VaultSectionBack" type="button">← All Sections</button>
+        </div>
+        <div class="p5-vault-upload-box">
+          <label for="p5VaultMediaFiles">Choose photos, videos or PDF files<input id="p5VaultMediaFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.avif,.mp4,.webm,.mov,.pdf"></label>
+          <button class="btn" id="p5VaultUploadMedia" type="button">Encrypt &amp; Upload Files</button>
+          <small>Supported: JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV and PDF. Up to 10 files at once.</small>
+        </div>
+        <div id="p5VaultMediaList" class="p5-vault-media-grid"><p class="p5-muted">Choose a section to view its private files.</p></div>
+      </div>
+    </section>
   </div>
 </section>
+
+<div id="p5VaultMediaViewer" class="p5-vault-media-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="p5VaultMediaViewerTitle">
+  <div class="p5-vault-viewer-panel">
+    <header class="p5-vault-viewer-header"><div><span class="p5-eyebrow">PRIVATE VAULT VIEWER</span><h3 id="p5VaultMediaViewerTitle">Preview</h3></div><button id="p5VaultMediaViewerClose" class="p5-vault-viewer-close" type="button" aria-label="Close preview">✕</button></header>
+    <div id="p5VaultMediaViewerStage" class="p5-vault-viewer-stage"></div>
+    <footer class="p5-vault-viewer-footer"><span id="p5VaultMediaViewerInfo">Decrypted only in this browser session.</span><button id="p5VaultMediaViewerDownload" class="btn" type="button">Download Decrypted File</button></footer>
+  </div>
+</div>
 
 <!-- SYSTEM -->
 
@@ -570,7 +605,7 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261212-account-security-v1"></script>
+<script src="phase5-admin.js?v=20261212-vault-media-sections-v1"></script>
 
 <script src="common-header.js?v=20261212-account-security-v1"></script>
 </body>
