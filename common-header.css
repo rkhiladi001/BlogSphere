@@ -712,3 +712,30 @@ a.rk-running-message-item:hover, a.rk-running-message-item:focus-visible {
 html[data-rk-mode="dark"] .rk-ad-card{background:#17243a;border-color:#354660}
 html[data-rk-mode="dark"] .rk-ad-label{color:#aab6cc}
 @media(max-width:600px){.rk-ad-placement{width:calc(100% - 20px);margin:12px auto}.rk-ad-card{padding:7px;border-radius:11px}.rk-ad-image-card img{max-height:150px}}
+
+
+/* Multi-language content selector and QR website share card */
+.rk-language-wrap{display:inline-flex;align-items:center;gap:5px;min-height:41px;padding:0 10px;border:1px solid rgba(255,255,255,.35);border-radius:11px;background:rgba(255,255,255,.10);color:#fff;font-size:13px;font-weight:800}
+.rk-language-select{max-width:112px;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
+.rk-language-select option{background:#fff;color:#14233d}
+.rk-language-status{position:absolute;top:calc(100% + 4px);right:0;z-index:1200;max-width:min(340px,90vw);padding:7px 10px;border-radius:9px;background:#f0f7ff;color:#173d78;font-size:11px;font-weight:750;box-shadow:0 5px 18px rgba(0,0,0,.15)}
+.rk-language-status.is-error{background:#fff1f2;color:#a12532}
+.rk-account-tools{position:relative}
+.rk-share-modal[hidden]{display:none!important}
+.rk-share-modal{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:18px;background:rgba(4,15,35,.72);backdrop-filter:blur(7px)}
+.rk-share-card{position:relative;width:min(100%,420px);max-height:min(92vh,760px);overflow:auto;padding:28px 24px 22px;border:1px solid #dce6f7;border-radius:24px;background:#fff;color:#172d52;text-align:center;box-shadow:0 24px 80px rgba(0,0,0,.28)}
+.rk-share-close{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;border-radius:50%;background:#eef3fb;color:#1d365d;font-size:25px;cursor:pointer}
+.rk-share-kicker{display:block;margin-bottom:7px;color:#536fba;font-size:10px;font-weight:950;letter-spacing:.18em}
+.rk-share-card h2{margin:0 22px 7px;color:#142b50;font-size:22px;line-height:1.2}
+.rk-share-card>p{margin:0 0 15px;color:#687b98;font-size:13px;line-height:1.5}
+.rk-share-qr-wrap{position:relative;display:grid;place-items:center;min-height:290px;margin:12px auto 16px;padding:8px;border:1px solid #e2eaf7;border-radius:18px;background:#f7faff}
+.rk-share-qr-wrap canvas{display:block;max-width:100%;height:auto!important;border-radius:8px}
+.rk-share-qr-wrap canvas[hidden]{display:none}
+#rkShareQrLoading{max-width:260px;color:#647797;font-size:12px;line-height:1.5}
+.rk-share-url-label{display:block;margin:8px 0 5px;color:#50658a;text-align:left;font-size:11px;font-weight:850}
+.rk-share-url{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #d5dfef;border-radius:10px;background:#f8faff;color:#28456f;font-size:12px}
+.rk-share-status{min-height:18px;margin:8px 0;color:#2c7957;font-size:12px}
+.rk-share-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rk-share-actions button{flex:1 1 100px;min-height:40px;padding:9px 12px;border:0;border-radius:10px;background:linear-gradient(135deg,#2357a9,#6a57c9);color:#fff;font-size:12px;font-weight:850;cursor:pointer}
+body.rk-share-open{overflow:hidden}
+@media(max-width:680px){.rk-language-wrap{min-height:38px;padding:0 8px}.rk-language-select{max-width:94px;font-size:12px}.rk-share-toggle .rk-tool-label{display:inline}.rk-share-card{padding:26px 16px 18px}.rk-share-qr-wrap{min-height:260px}}

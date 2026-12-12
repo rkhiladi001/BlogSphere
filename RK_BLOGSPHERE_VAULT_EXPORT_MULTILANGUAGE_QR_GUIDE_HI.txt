@@ -1,0 +1,81 @@
+RK BLOGSPHERE — VAULT DOWNLOAD ALL + MULTI-LANGUAGE + QR SHARE
+
+इस अपडेट में क्या जोड़ा गया है
+
+1) Secure Vault — Download All Vault Content
+- PIN से Vault unlock रहने पर “Download All Vault Content” button दिखेगा.
+- एक ZIP में सभी saved website credentials (login ID, password और notes), पुराने encrypted source ZIP archives और सभी sections की photos/videos/PDFs शामिल होंगे.
+- हर item को browser में मौजूदा Vault PIN से decrypt करके ZIP में रखा जाता है. Plaintext content Supabase पर दोबारा upload नहीं होता.
+- ZIP बनाने के लिए JSZip CDN load होगा; इंटरनेट कनेक्शन जरूरी है.
+- महत्वपूर्ण: downloaded ZIP खुद encrypted नहीं है. उसमें passwords और private files होंगे. इसे केवल निजी device पर रखें, किसी को share न करें और shared device से delete कर दें.
+
+2) Header — Multi-language Website Content Mode
+- Header में 🌐 language selector जोड़ा गया है.
+- Languages: English, Hindi, Urdu, Bengali, Tamil, Telugu, Marathi, Gujarati, Punjabi, Nepali, Spanish, French, German और Arabic.
+- चुनी हुई भाषा अगले pages पर भी याद रहेगी.
+- Article content और visible website text का अनुवाद page पर होता है; मूल article/database content नहीं बदलेगा.
+- User द्वारा language चुनने पर visible page text translation service को भेजा जाता है. Secure Vault की sensitive records/detail areas को translator से exclude किया गया है.
+
+3) Header — QR Code Share Card
+- “QR Share” button से Website QR Card खुलेगा.
+- QR code Website Home URL का है.
+- Copy Link, Share और Download QR image actions शामिल हैं.
+- QR generator browser में CDN library से load होता है; इंटरनेट जरूरी है.
+
+MULTI-LANGUAGE MODE ACTIVATE करने के लिए जरूरी Google Cloud setup
+
+Translation API के बिना language selector सिर्फ भाषा चुन पाएगा; automatic content translation चालू नहीं होगी. इसके लिए Google Cloud Translation API v2 की key Supabase Edge Function Secret में रखनी होगी. API key को frontend config.js में कभी न डालें.
+
+A. Google Cloud में API key बनाएं
+1. https://console.cloud.google.com/ खोलें और Google account से sign in करें.
+2. Project बनाएं या existing project चुनें.
+3. APIs & Services → Library में “Cloud Translation API” enable करें.
+4. Billing enable करें. Google Cloud Translation इस्तेमाल के अनुसार charge कर सकता है; Google Cloud में usage quota/budget alerts भी set करें.
+5. APIs & Services → Credentials से API key बनाएं.
+6. API restrictions में केवल Cloud Translation API allow करें. Key को public GitHub files, config.js या HTML में paste न करें.
+
+B. Supabase में secret add करें
+1. Supabase Dashboard → Project Settings → Edge Functions → Secrets खोलें.
+2. नया secret बनाएं:
+   Name: GOOGLE_TRANSLATE_API_KEY
+   Value: Google Cloud की API key
+3. Save करें.
+
+C. Supabase Edge Function deploy करें
+1. GitHub repository में `supabase/functions/rk-translate-site/index.ts` को इसी folder structure में upload करें.
+2. `supabase/config.toml` में `[functions.rk-translate-site]` entry भी update करें.
+3. Supabase Dashboard → Edge Functions → Deploy a new function / Import from repository से function का नाम `rk-translate-site` रखें.
+4. Function को deploy करें. Config में `verify_jwt = false` है ताकि signed-out website visitors भी language mode use कर सकें. API key केवल Supabase Secret में रखी गई है.
+5. Google Cloud project में API restriction, usage quotas और budget alerts जरूर रखें. Function request-size limits और basic per-instance rate limit लगाता है.
+
+D. GitHub / Netlify पर website update
+1. Updated ZIP extract करें.
+2. नीचे दी गई files को website root में replace करें:
+   - common-header.js
+   - common-header.css
+   - phase5-admin.html
+   - phase5-admin.js
+   - phase5-admin.css
+3. `supabase/functions/rk-translate-site/index.ts` और `supabase/config.toml` को repository में उनकी original folders में रखें.
+4. GitHub में Commit Changes करें और Netlify deploy पूरा होने दें.
+5. Website को hard refresh करें. Header में language selector और QR Share दिखाई देना चाहिए.
+
+E. Test
+- Header language select → हिन्दी. Home/article text translate होना चाहिए. फिर English चुनकर original text वापस देखें.
+- QR Share → QR scan, Copy Link और Download QR test करें.
+- Super Admin login → Super Admin Panel → Private Vault → 8-digit PIN से unlock → Download All Vault Content.
+- ZIP को local device पर extract करके Credentials, Source-ZIP-Archives और Private-Media folders जाँचें.
+
+Supabase SQL migration की जरूरत नहीं है. Existing Supabase project, tables, credentials vault encryption, media bucket, roles और RLS policies को इस update में बदलने की जरूरत नहीं रखी गई है.
+
+नोट / सीमाएं
+- Google Cloud Translation API के लिए billing जरूरी है और charge translated characters/usage के अनुसार हो सकता है. API docs: https://docs.cloud.google.com/translate/docs/setup
+- Translation machine-generated है; legal/medical/technical terms की manual review जरूरी हो सकती है.
+- Language translation current page में visible text fragments पर लागू होती है; images के अंदर embedded text, PDFs, audio/video के speech tracks और images की सामग्री translate नहीं होती.
+- “Download All” ZIP में decrypted private data है और ZIP encryption नहीं लगाई गई है. इसे untrusted/shared storage में न रखें.
+- Browser की memory और available storage पर निर्भर करते हुए बहुत बड़े Vault backup को बनाने में ज्यादा memory लग सकती है. बड़ी media library पर Android/mobile browser में memory limit आ सकती है.
+- Google Cloud API key को restrict करें और budget/quotas set करें.
+
+Testing status
+- JavaScript syntax checks, header modal/controls references, HTML IDs, ZIP update integrity और Edge Function source validation किए जाएंगे/किए गए हैं.
+- Live Google Cloud billing/key, Supabase Edge Function deployment, Netlify deployment और real Vault download अभी इस package से अपने-आप नहीं होते. ऊपर दिए steps के बाद live test करें.

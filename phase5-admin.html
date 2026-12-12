@@ -9,8 +9,8 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261212-vault-media-sections-v1">
-<link rel="stylesheet" href="common-header.css?v=20261212-account-security-v1">
+<link rel="stylesheet" href="phase5-admin.css?v=20261212-vault-export-multilang-v1">
+<link rel="stylesheet" href="common-header.css?v=20261212-header-translation-qr-v2">
   <link rel="stylesheet" href="ios-origin.css">
 </head>
 
@@ -518,7 +518,8 @@ Load Saved Settings
     <p id="p5VaultStatus" class="p5-vault-status" role="status" aria-live="polite">Vault is locked.</p>
   </section>
   <div id="p5VaultWorkspace" hidden>
-    <div class="p5-vault-workspace-head"><div><strong>Vault unlocked</strong><span>Your encrypted records are available for this session only.</span></div><button class="btn secondary" id="p5VaultLock" type="button">Lock Vault</button></div>
+    <div class="p5-vault-workspace-head"><div><strong>Vault unlocked</strong><span>Your encrypted records are available for this session only.</span></div><div class="p5-vault-workspace-actions"><button class="btn" id="p5VaultDownloadAll" type="button">⬇ Download All Vault Content</button><button class="btn secondary" id="p5VaultLock" type="button">Lock Vault</button></div></div>
+    <p class="p5-vault-export-warning"><strong>Backup safety:</strong> the ZIP contains decrypted credentials, source archives and media. Store it privately and delete it from shared devices after use.</p>
     <p id="p5VaultWorkspaceStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
     <div class="p5-vault-columns">
       <section class="p5-vault-card">
@@ -606,8 +607,8 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261212-user-controls-v3"></script>
+<script src="phase5-admin.js?v=20261212-vault-export-v1"></script>
 
-<script src="common-header.js?v=20261212-article-studio-v2"></script>
+<script src="common-header.js?v=20261212-header-translation-qr-v2"></script>
 </body>
 </html>

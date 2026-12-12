@@ -161,3 +161,12 @@ html[data-rk-mode="dark"] .p5-vault-section-create,html[data-rk-mode="dark"] .p5
 
 /* User Management account status and destructive action */
 .p5-user-status{display:inline-flex;align-items:center;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:800;white-space:nowrap;background:#e8f7ef;color:#15734a}.p5-user-status.is-suspended{background:#fff0ef;color:#ad2f27}.p5-user-status.is-disabled{background:#fff5df;color:#986000}.p5-user-delete{border-color:#f0d0cd!important;color:#a62c26!important}
+
+
+/* Full private Vault export */
+.p5-vault-workspace-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.p5-vault-workspace-actions .btn:disabled{opacity:.65;cursor:wait}
+.p5-vault-export-warning{padding:11px 14px;margin:10px 0 16px;border:1px solid #f1d7a4;border-radius:12px;background:#fff9eb;color:#76531b;font-size:12px;line-height:1.55}
+@media(max-width:560px){.p5-vault-workspace-actions{width:100%;justify-content:stretch}.p5-vault-workspace-actions .btn{flex:1 1 100%}}
+.p5-vault-workspace-head .p5-vault-workspace-actions{display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.p5-vault-workspace-head .p5-vault-workspace-actions{width:100%;flex-direction:column;align-items:stretch}.p5-vault-workspace-head .p5-vault-workspace-actions .btn{width:100%}}

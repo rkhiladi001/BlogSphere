@@ -269,6 +269,20 @@
             <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
               <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark</span>
             </button>
+            <label class="rk-language-wrap" for="rkLanguageSelect" title="Translate website content">
+              <span aria-hidden="true">🌐</span>
+              <select id="rkLanguageSelect" class="rk-language-select" aria-label="Website language">
+                <option value="en">English</option><option value="hi">हिन्दी</option><option value="ur">اردو</option>
+                <option value="bn">বাংলা</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>
+                <option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="pa">ਪੰਜਾਬੀ</option>
+                <option value="ne">नेपाली</option><option value="es">Español</option><option value="fr">Français</option>
+                <option value="de">Deutsch</option><option value="ar">العربية</option>
+              </select>
+            </label>
+            <span id="rkLanguageStatus" class="rk-language-status" role="status" aria-live="polite" hidden></span>
+            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" aria-haspopup="dialog" aria-controls="rkShareModal">
+              <span class="rk-tool-icon" aria-hidden="true">▦</span><span class="rk-tool-label">QR Share</span>
+            </button>
             <div id="rkNotificationWrap" class="rk-notification-wrap">
               <button id="rkNotificationToggle" class="rk-header-tool rk-notification-toggle" type="button" data-rk-notification-toggle aria-expanded="false" aria-controls="rkNotificationPanel" aria-label="Notifications">
                 <span class="rk-tool-icon" aria-hidden="true">🔔</span><span class="rk-tool-label">Updates</span>
@@ -299,6 +313,19 @@
           <div class="rk-running-message-track" id="rkRunningMessageTrack" aria-live="off"></div>
         </div>
       </section>
+      <div id="rkShareModal" class="rk-share-modal" hidden>
+        <section class="rk-share-card" role="dialog" aria-modal="true" aria-labelledby="rkShareTitle">
+          <button id="rkShareClose" class="rk-share-close" type="button" aria-label="Close QR share card">×</button>
+          <span class="rk-share-kicker">SHARE RK BLOGSPHERE</span>
+          <h2 id="rkShareTitle">Scan to open the website</h2>
+          <p>Scan this QR code with your phone camera to visit RK BlogSphere.</p>
+          <div class="rk-share-qr-wrap"><canvas id="rkShareQrCanvas" width="280" height="280" aria-label="QR code for RK BlogSphere website"></canvas><span id="rkShareQrLoading">Preparing QR code…</span></div>
+          <label class="rk-share-url-label" for="rkShareUrl">Website link</label>
+          <input id="rkShareUrl" class="rk-share-url" type="text" readonly>
+          <p id="rkShareStatus" class="rk-share-status" role="status" aria-live="polite"></p>
+          <div class="rk-share-actions"><button id="rkShareCopy" type="button">Copy Link</button><button id="rkShareNative" type="button">Share</button><button id="rkShareDownload" type="button">Download QR</button></div>
+        </section>
+      </div>
     `;
     document.body.prepend(mount);
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
@@ -567,12 +594,294 @@
     }
   }
 
+
+  const LANGUAGE_STORAGE_KEY = "rkb_site_language";
+  const SUPPORTED_SITE_LANGUAGES = new Set(["en", "hi", "ur", "bn", "ta", "te", "mr", "gu", "pa", "ne", "es", "fr", "de", "ar"]);
+  let siteTranslationBusy = false;
+  let siteTranslationObserver = null;
+  let siteTranslationQueued = false;
+
+  function setLanguageStatus(message, isError = false) {
+    const status = document.getElementById("rkLanguageStatus");
+    if (!status) return;
+    status.hidden = !message;
+    status.textContent = message || "";
+    status.classList.toggle("is-error", !!isError);
+  }
+
+  function getTranslatableTextNodes() {
+    const skipSelector = "script,style,noscript,textarea,input,select,option,code,pre,svg,.notranslate,[translate='no'],[contenteditable='true'],.rk-auth-area,#rkNotificationPanel,#p5-vault,.p5-vault-media-viewer,.p5-vault-reveal,.p5-vault-notes,.p5-vault-record,.p5-vault-file,.p5-vault-media-card,.p5-vault-media-copy,#p5UserTable,#p5UserDetail";
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) {
+      const parent = node.parentElement;
+      if (!parent || parent.closest(skipSelector)) continue;
+      const original = node.__rkOriginalText ?? node.nodeValue;
+      if (!String(original || "").trim()) continue;
+      nodes.push({ node, original: String(original) });
+      if (node.__rkOriginalText === undefined) node.__rkOriginalText = String(node.nodeValue || "");
+    }
+    return nodes;
+  }
+
+  async function invokeSiteTranslation(texts, targetLanguage) {
+    const client = getClient();
+    if (!client?.functions?.invoke) throw new Error("Website translation service is not connected.");
+    const { data, error } = await client.functions.invoke("rk-translate-site", {
+      body: { targetLanguage, texts }
+    });
+    if (error) throw new Error(error.message || "Translation service request failed.");
+    if (!Array.isArray(data?.translations) || data.translations.length !== texts.length) {
+      throw new Error(data?.error || "Translation service returned an incomplete result.");
+    }
+    return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
+  }
+
+  function splitTranslationText(text, maxLength = 3500) {
+    const chunks = [];
+    let remaining = String(text || "");
+    while (remaining.length > maxLength) {
+      let cut = remaining.lastIndexOf(" ", maxLength);
+      if (cut < Math.floor(maxLength * 0.55)) cut = maxLength;
+      else cut += 1;
+      chunks.push(remaining.slice(0, cut));
+      remaining = remaining.slice(cut);
+    }
+    if (remaining) chunks.push(remaining);
+    return chunks.length ? chunks : [""];
+  }
+
+  async function translateTextNodes(nodes, language, onProgress = null) {
+    const entries = [];
+    for (const item of nodes) {
+      splitTranslationText(item.original).forEach((fragment, partIndex) => {
+        entries.push({ node: item.node, fragment, partIndex });
+      });
+    }
+
+    const translatedByNode = new Map();
+    let batch = [];
+    let batchCharacters = 0;
+    let completed = 0;
+    const flush = async () => {
+      if (!batch.length) return;
+      const activeBatch = batch;
+      const translated = await invokeSiteTranslation(activeBatch.map(entry => entry.fragment), language);
+      activeBatch.forEach((entry, index) => {
+        if (!translatedByNode.has(entry.node)) translatedByNode.set(entry.node, []);
+        translatedByNode.get(entry.node)[entry.partIndex] = translated[index] || entry.fragment;
+      });
+      completed += activeBatch.length;
+      if (onProgress) onProgress(completed, entries.length);
+      batch = [];
+      batchCharacters = 0;
+    };
+
+    for (const entry of entries) {
+      const length = entry.fragment.length;
+      if (batch.length && (batch.length >= 45 || batchCharacters + length > 8000)) await flush();
+      batch.push(entry);
+      batchCharacters += length;
+    }
+    await flush();
+
+    translatedByNode.forEach((parts, node) => {
+      node.nodeValue = parts.join("");
+      node.__rkTranslatedLang = language;
+    });
+  }
+
+  function restoreOriginalSiteText() {
+    siteTranslationBusy = true;
+    try {
+      getTranslatableTextNodes().forEach(({ node, original }) => {
+        node.nodeValue = original;
+        node.__rkTranslatedLang = "en";
+      });
+      document.documentElement.lang = "en";
+    } finally { siteTranslationBusy = false; }
+  }
+
+  async function translateSiteContent(targetLanguage, options = {}) {
+    const language = SUPPORTED_SITE_LANGUAGES.has(targetLanguage) ? targetLanguage : "en";
+    const select = document.getElementById("rkLanguageSelect");
+    if (select) select.value = language;
+    if (language === "en") {
+      restoreOriginalSiteText();
+      try { localStorage.setItem(LANGUAGE_STORAGE_KEY, "en"); } catch (_) {}
+      setLanguageStatus("Original language");
+      return true;
+    }
+
+    if (!options.silent) setLanguageStatus("Translating page…");
+    if (select) select.disabled = true;
+    siteTranslationBusy = true;
+    const nodes = getTranslatableTextNodes();
+    try {
+      await translateTextNodes(nodes, language, (done, total) => setLanguageStatus(`Translating page… ${done}/${total} text fragments`));
+      document.documentElement.lang = language;
+      try { localStorage.setItem(LANGUAGE_STORAGE_KEY, language); } catch (_) {}
+      setLanguageStatus(nodes.length ? "Website content translated" : "No page text found");
+      return true;
+    } catch (error) {
+      // Avoid leaving the page half translated if the service is not configured or a request fails.
+      getTranslatableTextNodes().forEach(({ node, original }) => { node.nodeValue = original; node.__rkTranslatedLang = "en"; });
+      document.documentElement.lang = "en";
+      try { localStorage.setItem(LANGUAGE_STORAGE_KEY, "en"); } catch (_) {}
+      if (select) select.value = "en";
+      setLanguageStatus(error?.message || "Translation failed. Please try again.", true);
+      return false;
+    } finally {
+      siteTranslationBusy = false;
+      if (select) select.disabled = false;
+      // Watch for modules that render article cards/navigation after the header.
+      if (language !== "en") {
+        observeNewSiteText();
+        window.setTimeout(() => translatePendingSiteText(language), 180);
+      }
+    }
+  }
+
+  async function translatePendingSiteText(language) {
+    if (siteTranslationBusy) return;
+    const currentLanguage = document.getElementById("rkLanguageSelect")?.value || "en";
+    if (currentLanguage !== language || language === "en") return;
+    const pending = getTranslatableTextNodes().filter(item => item.node.__rkTranslatedLang !== language);
+    if (!pending.length) return;
+    siteTranslationBusy = true;
+    try {
+      await translateTextNodes(pending, language);
+    } catch (error) {
+      setLanguageStatus(error?.message || "Some newly loaded text could not be translated.", true);
+    } finally { siteTranslationBusy = false; }
+  }
+
+  function observeNewSiteText() {
+    if (siteTranslationObserver || !document.body) return;
+    siteTranslationObserver = new MutationObserver(() => {
+      if (siteTranslationBusy || siteTranslationQueued) return;
+      const language = document.getElementById("rkLanguageSelect")?.value || "en";
+      if (language === "en") return;
+      siteTranslationQueued = true;
+      window.setTimeout(async () => {
+        siteTranslationQueued = false;
+        await translatePendingSiteText(language);
+      }, 250);
+    });
+    siteTranslationObserver.observe(document.body, { childList: true, subtree: true });
+  }
+
+  function initializeSiteLanguage() {
+    const select = document.getElementById("rkLanguageSelect");
+    if (!select) return;
+    let saved = "en";
+    try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en"; } catch (_) {}
+    if (!SUPPORTED_SITE_LANGUAGES.has(saved)) saved = "en";
+    select.value = saved;
+    select.addEventListener("change", () => translateSiteContent(select.value));
+    if (saved !== "en") {
+      // Wait until the first page paint; shared header and page-specific scripts can then mount.
+      window.setTimeout(() => translateSiteContent(saved, { silent: true }), 120);
+    }
+  }
+
+  function loadQrCodeLibrary() {
+    if (window.QRCode?.toCanvas) return Promise.resolve(window.QRCode);
+    if (window.__rkQrCodeLoading) return window.__rkQrCodeLoading;
+    window.__rkQrCodeLoading = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";
+      script.async = true;
+      script.onload = () => window.QRCode?.toCanvas ? resolve(window.QRCode) : reject(new Error("QR creator did not initialize."));
+      script.onerror = () => reject(new Error("Could not load the QR-code library. Check your internet connection."));
+      document.head.appendChild(script);
+    });
+    return window.__rkQrCodeLoading;
+  }
+
+  function getWebsiteShareUrl() {
+    return new URL("index.html", location.href).href;
+  }
+
+  async function openWebsiteQrCard() {
+    const modal = document.getElementById("rkShareModal");
+    const canvas = document.getElementById("rkShareQrCanvas");
+    const loading = document.getElementById("rkShareQrLoading");
+    const urlInput = document.getElementById("rkShareUrl");
+    const status = document.getElementById("rkShareStatus");
+    if (!modal || !canvas || !urlInput) return;
+    modal.hidden = false;
+    document.body.classList.add("rk-share-open");
+    const url = getWebsiteShareUrl();
+    urlInput.value = url;
+    if (status) status.textContent = "";
+    if (loading) { loading.hidden = false; loading.textContent = "Preparing QR code…"; }
+    canvas.hidden = true;
+    try {
+      const QRCode = await loadQrCodeLibrary();
+      await QRCode.toCanvas(canvas, url, { width: 280, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
+      canvas.hidden = false;
+      if (loading) loading.hidden = true;
+    } catch (error) {
+      if (loading) { loading.hidden = false; loading.textContent = error?.message || "QR code unavailable."; }
+      if (status) status.textContent = error?.message || "QR code unavailable.";
+    }
+  }
+
+  function closeWebsiteQrCard() {
+    const modal = document.getElementById("rkShareModal");
+    if (modal) modal.hidden = true;
+    document.body.classList.remove("rk-share-open");
+  }
+
+  async function handleQrShareAction(action) {
+    const url = document.getElementById("rkShareUrl")?.value || getWebsiteShareUrl();
+    const status = document.getElementById("rkShareStatus");
+    const canvas = document.getElementById("rkShareQrCanvas");
+    try {
+      if (action === "copy") {
+        if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(url);
+        else {
+          const field = document.getElementById("rkShareUrl"); field?.select();
+          if (!document.execCommand("copy")) throw new Error("Copy was blocked by this browser.");
+        }
+        if (status) status.textContent = "Website link copied.";
+      } else if (action === "share") {
+        if (navigator.share) await navigator.share({ title: "RK BlogSphere", text: "Visit RK BlogSphere", url });
+        else {
+          await navigator.clipboard.writeText(url);
+          if (status) status.textContent = "Share is not available here; link copied instead.";
+        }
+      } else if (action === "download") {
+        if (!canvas || canvas.hidden) throw new Error("The QR code is not ready yet.");
+        const anchor = document.createElement("a");
+        anchor.href = canvas.toDataURL("image/png");
+        anchor.download = "RK-BlogSphere-Website-QR.png";
+        anchor.click();
+        if (status) status.textContent = "QR card image downloaded.";
+      }
+    } catch (error) {
+      if (status) status.textContent = error?.message || "Could not complete this share action.";
+    }
+  }
+
   function setupHeaderTools() {
     applyDisplayMode(getInitialDisplayMode());
+    initializeSiteLanguage();
+    document.getElementById("rkShareCopy")?.setAttribute("data-rk-qr-action", "copy");
+    document.getElementById("rkShareNative")?.setAttribute("data-rk-qr-action", "share");
+    document.getElementById("rkShareDownload")?.setAttribute("data-rk-qr-action", "download");
 
     document.addEventListener("click", async event => {
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
+
+      const shareButton = target.closest("#rkShareToggle");
+      if (shareButton) { event.preventDefault(); await openWebsiteQrCard(); return; }
+      if (target.closest("#rkShareClose") || target.id === "rkShareModal") { event.preventDefault(); closeWebsiteQrCard(); return; }
+      const qrAction = target.closest("[data-rk-qr-action]");
+      if (qrAction) { event.preventDefault(); await handleQrShareAction(qrAction.dataset.rkQrAction); return; }
 
       const modeButton = target.closest("[data-rk-mode-toggle]");
       if (modeButton) {
@@ -636,6 +945,7 @@
 
     document.addEventListener("keydown", event => {
       if (event.key !== "Escape") return;
+      closeWebsiteQrCard();
       const panel = document.getElementById("rkNotificationPanel");
       const toggle = document.getElementById("rkNotificationToggle");
       if (panel && !panel.hidden) panel.hidden = true;

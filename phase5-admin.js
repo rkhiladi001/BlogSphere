@@ -279,6 +279,7 @@ function setupEvents() {
   });
   bind("p5VaultUnlock", "click", unlockVault);
   bind("p5VaultLock", "click", lockVault);
+  bind("p5VaultDownloadAll", "click", downloadAllVaultContent);
   bind("p5VaultAdd", "click", addVaultRecord);
   bind("p5VaultUploadZip", "click", uploadVaultZip);
   bind("p5VaultRefresh", "click", () => { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); });
@@ -405,7 +406,7 @@ async function loadUsers() {
         ...profile, email_confirmed_at: null, last_sign_in_at: null,
         banned_until: null, is_suspended: false, is_active: profile.is_active !== false, auth_metadata_unavailable: true
       }));
-      setText("p5UserInfo", `Loaded ${users.length} profile(s). Auth status and management actions are unavailable until the rk-user-admin Supabase Edge Function is deployed.`);
+      setText("p5UserInfo", `Loaded ${users.length} profile(s). Secure actions are unavailable. Edge Function response: ${edgeError.message || "unknown deployment error"}`);
     }
     renderUserStats();
     renderUsers();
@@ -492,7 +493,7 @@ function renderUsers() {
         <button class="btn ${suspended ? "" : "secondary"}" type="button" data-user-action="${suspended ? "activate" : "suspend"}" data-user-id="${escapeHTML(user.id)}" ${isSelf || userRole(user) === "super_admin" || userListProfileFallback ? "disabled" : ""}>${suspended ? "Unsuspend" : "Suspend"}</button>
         <button class="btn secondary" type="button" data-user-action="${disabled ? "enable" : "disable"}" data-user-id="${escapeHTML(user.id)}" ${isSelf || userRole(user) === "super_admin" || userListProfileFallback ? "disabled" : ""}>${disabled ? "Enable" : "Disable"}</button>
         ${verified ? "" : `<button class="btn secondary" type="button" data-user-action="verify" data-user-id="${escapeHTML(user.id)}">Verify Email</button>`}
-        <button class="btn secondary" type="button" data-user-action="reset" data-user-id="${escapeHTML(user.id)}" ${user.email && !userListProfileFallback ? "" : "disabled"}>Reset Password</button>
+        <button class="btn secondary" type="button" data-user-action="reset" data-user-id="${escapeHTML(user.id)}" ${user.email ? "" : "disabled"}>Reset Password</button>
         <button class="btn secondary p5-user-delete" type="button" data-user-action="delete" data-user-id="${escapeHTML(user.id)}" ${isSelf || userListProfileFallback ? "disabled" : ""}>Delete Account</button>
       </div></td>
     </tr>`;
@@ -1798,6 +1799,175 @@ async function handleVaultRecordAction(event) {
     const { error } = await db.from("super_admin_vault_records").delete().eq("id", id);
     if (error) vaultStatus("Delete failed: " + error.message, true);
     else { vaultStatus("Credential record deleted."); await loadVaultRecords(); }
+  }
+}
+
+
+function safeVaultExportName(value, fallback = "file") {
+  const cleaned = String(value || fallback)
+    .normalize("NFKC")
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+    .replace(/[. ]+$/g, "")
+    .trim()
+    .slice(0, 120);
+  return cleaned || fallback;
+}
+
+function vaultExportFileNameWithId(value, id, fallback = "private-file") {
+  const safeName = safeVaultExportName(value, fallback);
+  const dot = safeName.lastIndexOf(".");
+  const suffix = String(id || "").slice(0, 8);
+  return dot > 0
+    ? `${safeName.slice(0, dot)}-${suffix}${safeName.slice(dot)}`
+    : `${safeName}-${suffix}`;
+}
+
+async function ensureVaultZipLibrary() {
+  if (window.JSZip) return window.JSZip;
+  if (window.__rkVaultZipLoading) return window.__rkVaultZipLoading;
+  window.__rkVaultZipLoading = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+    script.async = true;
+    script.onload = () => window.JSZip ? resolve(window.JSZip) : reject(new Error("ZIP library did not initialize."));
+    script.onerror = () => reject(new Error("Could not load the ZIP creator. Check your internet connection and try again."));
+    document.head.appendChild(script);
+  });
+  try { return await window.__rkVaultZipLoading; }
+  finally { window.__rkVaultZipLoading = null; }
+}
+
+function triggerVaultDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function fetchAllVaultRows(table, columns, ownerId) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db.from(table)
+      .select(columns)
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function downloadAllVaultContent() {
+  const button = $("p5VaultDownloadAll");
+  try {
+    requireUnlockedVault();
+    if (!confirm("Download ALL Vault content as one ZIP? It includes decrypted login IDs, passwords, notes, source ZIPs, photos, videos and PDFs. The downloaded ZIP is NOT encrypted. Continue only on a private device.")) return;
+    if (button) { button.disabled = true; button.textContent = "Preparing backup…"; }
+    vaultStatus("Preparing the full private Vault backup…");
+
+    const JSZip = await ensureVaultZipLibrary();
+    const ownerId = await getVaultOwnerId();
+    const [records, sourceFiles, sections, mediaFiles] = await Promise.all([
+      fetchAllVaultRows("super_admin_vault_records", "id,title,url,iv,encrypted_payload,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_files", "id,storage_path,file_name,file_size,iv,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_sections", "id,name,description,icon,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_media", "id,section_id,storage_path,file_name,mime_type,file_size,iv,created_at", ownerId)
+    ]);
+
+    const zip = new JSZip();
+    const base = zip.folder("RK-BlogSphere-Vault-Backup");
+    const credentialsFolder = base.folder("Credentials");
+    const sourceFolder = base.folder("Source-ZIP-Archives");
+    const mediaFolder = base.folder("Private-Media");
+
+    // Decrypt every credential record locally. No plaintext is uploaded to Supabase.
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      vaultStatus(`Decrypting credential records (${i + 1}/${records.length})…`);
+      const plain = await decryptVaultBytes(base64ToBytes(record.encrypted_payload), record.iv, vaultKey);
+      const payload = JSON.parse(decoder.decode(plain));
+      const exportRecord = {
+        title: record.title || "",
+        website_url: record.url || "",
+        login_id: payload.loginId || "",
+        password: payload.password || "",
+        notes: payload.notes || "",
+        created_at: record.created_at || null
+      };
+      credentialsFolder.file(`${safeVaultExportName(record.title, "website-account")}-${String(record.id).slice(0, 8)}.json`, JSON.stringify(exportRecord, null, 2));
+    }
+    if (!records.length) credentialsFolder.file("No-credential-records.txt", "No saved credential records were found.");
+
+    // Decrypt each original source ZIP into the backup archive.
+    for (let i = 0; i < sourceFiles.length; i++) {
+      const file = sourceFiles[i];
+      vaultStatus(`Downloading source archives (${i + 1}/${sourceFiles.length})…`);
+      const { data: encryptedBlob, error } = await db.storage.from("rk-super-admin-vault").download(file.storage_path);
+      if (error) throw new Error(`Source archive ${file.file_name}: ${error.message}`);
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), file.iv, vaultKey);
+      sourceFolder.file(vaultExportFileNameWithId(file.file_name, file.id, "source.zip"), plain);
+    }
+    if (!sourceFiles.length) sourceFolder.file("No-source-archives.txt", "No source ZIP archives were found.");
+
+    const sectionNames = new Map(sections.map(section => [String(section.id), section.name || "Unsorted"]));
+    // Media objects are decrypted in this browser and placed under their section names.
+    for (let i = 0; i < mediaFiles.length; i++) {
+      const file = mediaFiles[i];
+      const sectionName = safeVaultExportName(sectionNames.get(String(file.section_id)) || "Unsorted", "Unsorted");
+      vaultStatus(`Decrypting private media (${i + 1}/${mediaFiles.length})…`);
+      const { data: encryptedBlob, error } = await db.storage.from(VAULT_MEDIA_BUCKET).download(file.storage_path);
+      if (error) throw new Error(`Media ${file.file_name}: ${error.message}`);
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), file.iv, vaultKey);
+      mediaFolder.folder(sectionName).file(vaultExportFileNameWithId(file.file_name, file.id, "private-file"), plain);
+    }
+    if (!mediaFiles.length) mediaFolder.file("No-private-media.txt", "No private media files were found.");
+
+    base.file("Vault-Sections.json", JSON.stringify(sections.map(({ id, name, description, icon, created_at }) => ({ id, name, description, icon, created_at })), null, 2));
+    base.file("BACKUP-SECURITY-NOTICE.txt", [
+      "RK BlogSphere Secure Vault backup",
+      "",
+      "This ZIP contains decrypted private data, including website login IDs, passwords, notes, source archives and private media.",
+      "The ZIP itself is NOT encrypted. Keep it on a private device and store it in a secure location.",
+      "Do not email it, upload it to a public drive, or share it with anyone.",
+      "Delete temporary copies from shared devices after use."
+    ].join("\n"));
+
+    const manifest = {
+      product: "RK BlogSphere Private Vault",
+      exported_at: new Date().toISOString(),
+      contents: {
+        credential_records: records.length,
+        source_zip_archives: sourceFiles.length,
+        private_media_files: mediaFiles.length,
+        sections: sections.length
+      },
+      note: "All content in this ZIP has been decrypted locally in the PIN-unlocked browser session. The ZIP is not encrypted."
+    };
+    base.file("Backup-Manifest.json", JSON.stringify(manifest, null, 2));
+
+    vaultStatus("Building the ZIP file. Keep this page open until the download starts…");
+    const blob = await zip.generateAsync({
+      type: "blob",
+      compression: "STORE",
+      streamFiles: true
+    }, metadata => {
+      vaultStatus(`Building backup ZIP… ${Math.round(metadata.percent || 0)}%`);
+    });
+    const date = new Date().toISOString().slice(0, 10);
+    triggerVaultDownload(blob, `RK-BlogSphere-Vault-Backup-${date}.zip`);
+    vaultStatus(`Backup downloaded. Included ${records.length} credential records, ${sourceFiles.length} source ZIPs and ${mediaFiles.length} private media files. Keep the ZIP secure; it is not encrypted.`);
+  } catch (error) {
+    vaultStatus("Full Vault download failed: " + (error?.message || String(error)), true);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "⬇ Download All Vault Content"; }
   }
 }
 

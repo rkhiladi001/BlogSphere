@@ -1,0 +1,61 @@
+{
+  "project": "RK BlogSphere",
+  "base_source": "RK_BlogSphere_Dashboard_Integration_Complete_Source.zip",
+  "build_date": "2026-12-12",
+  "features": [
+    {
+      "name": "Secure Vault - Download All Vault Content",
+      "details": [
+        "Exports encrypted credential records, source ZIP archives, section metadata and all private media into one ZIP.",
+        "Decryption happens locally in the unlocked browser session using the existing Vault key.",
+        "The exported ZIP is unencrypted and includes an explicit security notice."
+      ]
+    },
+    {
+      "name": "Header Multi-language Content Mode",
+      "languages": [
+        "en",
+        "hi",
+        "ur",
+        "bn",
+        "ta",
+        "te",
+        "mr",
+        "gu",
+        "pa",
+        "ne",
+        "es",
+        "fr",
+        "de",
+        "ar"
+      ],
+      "details": [
+        "The shared header selector translates visible page text through a Supabase Edge Function proxy to Google Cloud Translation API v2.",
+        "The selected language is remembered across pages; original content is not written to the database.",
+        "GOOGLE_TRANSLATE_API_KEY must be configured as a Supabase Edge Function secret; no SQL migration is required.",
+        "Private Vault, account controls, user table and notifications are excluded from translation requests."
+      ]
+    },
+    {
+      "name": "Header QR Share Card",
+      "details": [
+        "Shows a QR card for the website home URL.",
+        "Includes Copy Link, native Share and Download QR image actions."
+      ]
+    }
+  ],
+  "supabase_changes": {
+    "database_migration_required": false,
+    "new_edge_function": "rk-translate-site",
+    "new_secret_required": "GOOGLE_TRANSLATE_API_KEY",
+    "new_function_verify_jwt": false
+  },
+  "validation": {
+    "javascript_syntax": "passed",
+    "edge_function_typescript_typecheck": "passed",
+    "header_cache_version_bumped_on_all_shared_header_pages": true,
+    "phase5_vault_download_button_dom_id": "present",
+    "html_duplicate_id_check": "passed for phase5-admin.html and dashboard.html",
+    "live_google_cloud_supabase_netlify_test": "not performed; local browser smoke test was blocked by the execution environment"
+  }
+}
