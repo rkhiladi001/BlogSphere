@@ -1201,18 +1201,37 @@ function addTickerItem() {
 
 async function saveTickerItems() {
   try {
+    // Persist the complete list first, then immediately render it in the current
+    // Super Admin session. This avoids waiting for a second public-RPC request.
     await saveSiteSetting("header_ticker_items", headerTickerItems);
-    // Verify the public RPC rather than telling the admin that the bar is live
-    // when its public-read function has not yet been installed in Supabase.
+    window.RK_HEADER?.setRunningMessages?.(headerTickerItems);
+
+    // Verify the public read path separately. Never replace the freshly saved
+    // list with an empty RPC response: that would make the new message disappear.
     const { data, error } = await db.rpc("get_public_header_ticker");
     if (error) {
-      window.RK_HEADER?.setRunningMessages?.(headerTickerItems);
-      message("Announcement data saved, but the public Running Message service is not ready. Run RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql in Supabase, then reload the website.");
+      message("Messages saved in site settings and shown on this page, but the public ticker service returned an error. Check that get_public_header_ticker() exists and is granted to anon/authenticated.");
       return;
     }
-    const publicRows = typeof data === "string" ? JSON.parse(data || "[]") : data;
-    if (window.RK_HEADER?.refreshRunningMessages) await window.RK_HEADER.refreshRunningMessages();
-    else window.RK_HEADER?.setRunningMessages?.(publicRows || headerTickerItems);
+
+    let publicRows = data;
+    if (typeof publicRows === "string") {
+      try { publicRows = JSON.parse(publicRows || "[]"); }
+      catch { publicRows = []; }
+    }
+    publicRows = normalizeTickerItems(publicRows);
+
+    const expectedTexts = headerTickerItems.map(item => item.text.trim());
+    const returnedTexts = publicRows.map(item => item.text.trim());
+    const publicMatches = expectedTexts.length === returnedTexts.length &&
+      expectedTexts.every((text, index) => text === returnedTexts[index]);
+
+    if (!publicMatches && headerTickerItems.length) {
+      message("Messages saved and shown in this Super Admin session, but the public RPC returned an empty or different list. Run the ticker verification SQL and send its result so public pages can be fixed safely.");
+      return;
+    }
+
+    window.RK_HEADER?.setRunningMessages?.(publicRows);
     message("Running announcements saved and verified for public display.");
   } catch (error) {
     message("Announcement save failed: " + error.message);
