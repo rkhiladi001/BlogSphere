@@ -264,7 +264,7 @@
   }
 
   // AUTH MODAL (kept for older internal links and legacy query parameters)
-  function openAuthModal(mode = 'login') {
+  async function openAuthModal(mode = 'login') {
     // The Dashboard button can be clicked before init() finishes; initialize here too.
     if (!state.db) initializeSupabase();
 
@@ -274,6 +274,21 @@
     }
 
     const signup = mode === 'signup';
+    if (signup) {
+      try {
+        const { data, error } = await state.db.rpc('get_public_registration_status');
+        if (error) throw error;
+        if (!(data === true || String(data).toLowerCase() === 'true')) {
+          alert('New account registrations are currently disabled. Existing members can still sign in.');
+          location.href = 'login.html?mode=login';
+          return;
+        }
+      } catch (error) {
+        console.warn('Registration availability check failed:', error);
+        alert('Unable to verify registration availability. Please try again later.');
+        return;
+      }
+    }
     const existingAuth = $('modalContent')?.querySelector('.auth-modal');
     if (existingAuth?.dataset.mode === mode && !$('modal')?.hidden) return;
 
@@ -336,6 +351,9 @@
         let result;
 
         if (signup) {
+          const { data: registrationStatus, error: registrationError } = await state.db.rpc('get_public_registration_status');
+          if (registrationError) throw registrationError;
+          if (!(registrationStatus === true || String(registrationStatus).toLowerCase() === 'true')) throw new Error('New account registrations are currently disabled.');
           result = await state.db.auth.signUp({
             email,
             password,

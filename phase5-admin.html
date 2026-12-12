@@ -10,7 +10,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
-<link rel="stylesheet" href="common-header.css?v=20261212-header-3d-design-v2">
+<link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
 
@@ -430,6 +430,14 @@ Save Contact Email
 </div>
 
 
+<section class="p5-setting p5-registration-setting" aria-labelledby="p5RegistrationTitle">
+  <h3 id="p5RegistrationTitle">Public Registration Control</h3>
+  <p>Turn new public account registrations ON or OFF. Existing users can still sign in when registration is OFF. Supabase also enforces this setting on new auth user creation after the included SQL migration is installed.</p>
+  <label class="p5-registration-toggle"><input id="p5RegistrationEnabled" type="checkbox" checked> <span><strong>Allow new registrations</strong><small>ON: visitors can create accounts. OFF: new public signups are blocked.</small></span></label>
+  <button class="btn" id="p5SaveRegistrationStatus" type="button">Save Registration Setting</button>
+  <p id="p5RegistrationStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
+</section>
+
 <div class="p5-setting"><h3>Website Logo Upload</h3><p>Upload PNG, JPG, SVG or WebP (max 2 MB). One saved logo updates the header, footer, login page and other site logo locations. Uses Supabase Storage bucket <code>rk-website-assets</code>.</p><input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button class="btn" id="p5UploadLogo" type="button">Upload Logo</button><div id="p5LogoPreview"></div></div>
 <div class="p5-setting"><h3>Website Colors</h3><label>Header color <input type="color" id="p5HeaderColor" value="#111827"></label><label>Footer color <input type="color" id="p5FooterColor" value="#111827"></label><label>Text color <input type="color" id="p5TextColor" value="#172033"></label><label>Page background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label><label>Primary color <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label><button class="btn" id="p5SaveColors" type="button">Save Website Colors</button></div>
 
@@ -512,7 +520,11 @@ Load Saved Settings
 <!-- PRIVATE VAULT: Super Admin only; encrypted credentials and source archives -->
 <section id="p5-vault" class="p5-section p5-vault-section" hidden>
   <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN ONLY · ENCRYPTED</span><h2>Private Website Vault</h2><p>Keep website access details and source-code ZIP archives in a private, encrypted workspace.</p></div><span class="p5-vault-lock" aria-hidden="true">🔐</span></div>
-  <div class="p5-vault-security-note"><strong>Privacy protection</strong><span>Credential data and ZIP contents are encrypted in this browser before upload. Your PIN is never saved to Supabase or browser storage. Keep a secure copy of it; it cannot be recovered.</span></div>
+  <div id="p5VaultRecoveryNotice" class="p5-vault-recovery-notice" hidden role="alert">
+    <div><strong>Save your Private Vault recovery code</strong><p id="p5VaultRecoveryHint">This code is shown only once. Store it in a secure password manager or offline location.</p><code id="p5VaultRecoveryCode" class="p5-vault-recovery-code"></code></div>
+    <div class="p5-vault-recovery-actions"><button class="btn secondary" id="p5VaultRecoveryCopy" type="button">Copy code</button><button class="btn secondary" id="p5VaultRecoveryDownload" type="button">Download code</button><button class="btn" id="p5VaultRecoveryDismiss" type="button">I saved it</button></div>
+  </div>
+  <div class="p5-vault-security-note"><strong>Privacy protection</strong><span>Credentials and files are encrypted in this browser. Your 8-digit Vault PIN is never saved. Save the 48-character recovery code separately; it lets you reset a forgotten PIN without losing encrypted files.</span></div>
   <section id="p5VaultUnlockCard" class="p5-vault-card p5-vault-unlock">
     <h3>Unlock your vault</h3><p>Create an 8-digit numeric Vault PIN on first use. Enter the same PIN in these boxes each time you unlock the vault.</p>
     <label>8-digit Vault PIN</label>
@@ -528,14 +540,27 @@ Load Saved Settings
     </div>
     <button class="p5-legacy-vault-toggle" id="p5VaultLegacyToggle" type="button" aria-expanded="false">Unlock an older vault made with a text passphrase</button>
     <div id="p5VaultLegacyWrap" hidden><label for="p5VaultLegacyPassphrase">Previous 12+ character passphrase</label><input id="p5VaultLegacyPassphrase" type="password" autocomplete="current-password" placeholder="Enter your earlier vault passphrase"></div>
-    <p class="p5-vault-helper">Use a private PIN that you do not use for banking or other accounts. Supabase login and Super Admin permission are still required. Keep the PIN safe; it cannot be recovered.</p>
-    <div class="p5-vault-actions"><button class="btn" id="p5VaultUnlock" type="button">Create / Unlock Vault</button></div>
+    <p class="p5-vault-helper">Use a private PIN that you do not use for banking or other accounts. Supabase login and Super Admin permission are still required. If you forget the PIN, use the separately saved 48-character recovery code. If both are lost, encrypted Vault data cannot be recovered.</p>
+    <div class="p5-vault-actions"><button class="btn" id="p5VaultUnlock" type="button">Create / Unlock Vault</button><button class="p5-legacy-vault-toggle" id="p5VaultForgotToggle" type="button" aria-expanded="false">Forgot Vault PIN?</button></div>
+    <section id="p5VaultRecoveryResetPanel" class="p5-vault-recovery-reset" hidden aria-labelledby="p5VaultRecoveryResetTitle">
+      <h4 id="p5VaultRecoveryResetTitle">Reset Vault PIN with recovery code</h4>
+      <p>Enter the latest 48-character recovery code that you saved when the Vault was created or when the code was regenerated.</p>
+      <label for="p5VaultRecoveryInput">Vault recovery code</label><input id="p5VaultRecoveryInput" type="text" autocomplete="off" spellcheck="false" maxlength="64" placeholder="Paste your 48-character recovery code">
+      <label for="p5VaultRecoveryNewPin">New 8-digit PIN</label><input id="p5VaultRecoveryNewPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="New 8-digit PIN">
+      <label for="p5VaultRecoveryConfirmPin">Confirm new PIN</label><input id="p5VaultRecoveryConfirmPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="Confirm new 8-digit PIN">
+      <button class="btn" id="p5VaultRecoveryReset" type="button">Verify Recovery &amp; Reset PIN</button>
+    </section>
     <p id="p5VaultStatus" class="p5-vault-status" role="status" aria-live="polite">Vault is locked.</p>
   </section>
   <div id="p5VaultWorkspace" hidden>
     <div class="p5-vault-workspace-head"><div><strong>Vault unlocked</strong><span>Your encrypted records are available for this session only.</span></div><div class="p5-vault-workspace-actions"><button class="btn" id="p5VaultDownloadAll" type="button">⬇ Download All Vault Content</button><button class="btn secondary" id="p5VaultLock" type="button">Lock Vault</button></div></div>
     <p class="p5-vault-export-warning"><strong>Backup safety:</strong> the ZIP contains decrypted credentials, source archives and media. Store it privately and delete it from shared devices after use.</p>
     <p id="p5VaultWorkspaceStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
+    <section class="p5-vault-card p5-vault-pin-manager" aria-labelledby="p5VaultPinManagerTitle">
+      <div><span class="p5-eyebrow">VAULT SECURITY</span><h3 id="p5VaultPinManagerTitle">Change Vault PIN</h3><p>Set a new 8-digit PIN. Existing encrypted credentials and files remain unchanged.</p></div>
+      <div class="p5-vault-pin-manager-fields"><label for="p5VaultNewPin">New 8-digit PIN<input id="p5VaultNewPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="Enter new PIN"></label><label for="p5VaultConfirmNewPin">Confirm new PIN<input id="p5VaultConfirmNewPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="new-password" placeholder="Re-enter new PIN"></label></div>
+      <div class="p5-vault-actions"><button class="btn" id="p5VaultChangePin" type="button">Change Vault PIN</button><button class="btn secondary" id="p5VaultRegenerateRecovery" type="button">Generate New Recovery Code</button></div>
+    </section>
     <div class="p5-vault-columns">
       <section class="p5-vault-card">
         <span class="p5-eyebrow">WEBSITE ACCESS</span><h3>Add Website Credentials</h3>
@@ -579,6 +604,11 @@ Load Saved Settings
           <label for="p5VaultMediaFiles">Choose photos, videos or PDF files<input id="p5VaultMediaFiles" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,application/pdf,.jpg,.jpeg,.png,.webp,.gif,.avif,.mp4,.webm,.mov,.pdf"></label>
           <button class="btn" id="p5VaultUploadMedia" type="button">Encrypt &amp; Upload Files</button>
           <small>Supported: JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV and PDF. Up to 10 files at once.</small>
+        </div>
+        <div class="p5-vault-media-bulk-tools">
+          <label class="p5-vault-media-select-all"><input id="p5VaultMediaSelectAll" type="checkbox"> Select all files in this section</label>
+          <span id="p5VaultMediaSelectedCount" aria-live="polite">0 selected</span>
+          <button class="btn" id="p5VaultMediaDownloadSelected" type="button" disabled>⬇ Download Selected One by One</button>
         </div>
         <div id="p5VaultMediaList" class="p5-vault-media-grid"><p class="p5-muted">Choose a section to view its private files.</p></div>
       </div>
@@ -624,6 +654,6 @@ Check System
 <script src="config.js"></script>
 <script src="phase5-admin.js?v=20261212-header-design-v1"></script>
 
-<script src="common-header.js?v=20261212-header-3d-design-v2"></script>
+<script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
 </body>
 </html>

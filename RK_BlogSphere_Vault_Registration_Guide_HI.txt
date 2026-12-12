@@ -1,0 +1,61 @@
+# RK BlogSphere — Vault Security, Rename, Multi-Download & Registration Control
+
+## क्या जोड़ा गया है
+
+1. **Vault PIN Change:** Vault unlock होने के बाद नया 8-digit PIN set करें. Encrypted credentials, ZIPs और media दोबारा encrypt करने की जरूरत नहीं.
+2. **Forgot Vault PIN:** पहले Vault unlock/create करते समय मिलने वाला 48-character recovery code इस्तेमाल करके नया PIN set करें. Reset होने पर पुराना recovery code invalid हो जाता है और नया recovery code दिखाई देता है.
+3. **Rename Vault files:** Source ZIP archives और Photos/Videos/PDF files का display name बदल सकते हैं. Original file extension अपने-आप सुरक्षित रहेगी; actual encrypted Storage object/path नहीं बदलेगा.
+4. **Download media one by one:** Section में files select करें या Select All दबाएँ. चुनी गई हर image/video/PDF अलग file के रूप में decrypt होकर download शुरू करेगी; ZIP bundle नहीं बनेगा. Browser में multiple downloads allow करने की जरूरत पड़ सकती है.
+5. **Shared Website Header:** Logo, current website name, three header bars, buttons और Super Admin की 3D header styling सभी shared-header pages पर लागू होगी. QR button header से हटा दिया गया है; वह Home share rail, Articles reader, Reader और Gallery share controls के पास ही रहेगा.
+6. **Registration ON/OFF:** Super Admin → Website Settings → Public Registration Control से नए public accounts ON/OFF करें. OFF होने पर पुराने users sign in कर सकते हैं, लेकिन नई public signups frontend और Supabase auth trigger दोनों स्तरों पर block होंगी.
+
+## सबसे पहले Supabase SQL और Auth Hook सेट करें
+
+1. Supabase Dashboard → SQL Editor → New Query खोलें.
+2. `RK_BlogSphere_Vault_Registration_Setup.sql` की पूरी contents paste करके Run करें.
+3. Supabase Dashboard → Authentication → Hooks खोलें.
+4. **Before User Created** hook enable करें और Postgres function के रूप में `public.rkb_before_user_created_registration_gate` चुनकर Save करें. यह जरूरी step है—सिर्फ frontend toggle लगाने से direct API signup block नहीं होता.
+5. Authentication → Settings में सामान्य Email signup सुविधा globally enabled रखें. Website का Registration ON/OFF control इसी website के public signup को नियंत्रित करेगा; Supabase का global signup switch OFF होने पर website toggle ON करने से signup वापस enable नहीं होगा.
+6. SQL और Auth Hook सफल होने के बाद updated frontend files GitHub में replace/commit करें और Netlify deploy करें.
+
+SQL existing Supabase project/table `site_settings` का इस्तेमाल करता है. नया Supabase project या नई Storage bucket नहीं बनती. `super_admin_vault_control` table अगर मौजूद है तो उसमें key-wrap/recovery columns additive तरीके से जुड़ेंगे. पुराना Vault data delete या rewrite नहीं होगा.
+
+## GitHub में बदलने वाली files
+
+- `phase5-admin.html`, `phase5-admin.js`, `phase5-admin.css`
+- `common-header.js`, `social-share.js`
+- `login.html`, `app.js`
+- सभी HTML pages में shared-header cache version update
+- `RK_BlogSphere_Vault_Registration_Setup.sql`
+- `supabase/migrations/202612120004_vault_recovery_registration_toggle.sql`
+
+## Vault PIN recovery का जरूरी नियम
+
+Recovery code केवल पहली Vault setup या recovery-code regeneration के समय दिखेगा. उसे सुरक्षित password manager या offline जगह पर रखिए. यदि Vault PIN **और** recovery code दोनों खो जाएँ, तो पहले से encrypted files/credentials को तकनीकी रूप से decrypt नहीं किया जा सकता; कोई email reset या website admin भी encryption को bypass नहीं कर सकता.
+
+## Registration toggle का व्यवहार
+
+- ON: Sign In और Create Account option उपलब्ध होंगे.
+- OFF: Create Account tab/header entry hide होगी; sign in, password reset और existing member accounts चलते रहेंगे.
+- Supabase Before User Created Auth Hook direct public signUp requests को भी block करता है. Hook को Dashboard में enable करना अनिवार्य है.
+- नए accounts को पहले से बने accounts पर retroactive असर नहीं पड़ता.
+
+## Deploy & test checklist
+
+1. SQL run करें.
+2. Updated ZIP extract करके repository के root में matching files replace करें; `supabase/migrations` path वैसा ही रखें.
+3. Commit & deploy करें.
+4. Super Admin से Vault खोलें; यदि पुराना Vault है तो एक बार मौजूदा PIN से unlock करें. पहली recovery-support upgrade पर नया recovery code दिखाई देगा—इसे save करें.
+5. New PIN change करें, Vault lock करके new PIN से unlock test करें.
+6. Forgot PIN flow test करने के लिए recovery code से reset करें; फिर नया PIN use करें और नया recovery code save करें.
+7. एक ZIP rename और एक media file rename test करें.
+8. एक section में 2-3 media files select करके Download Selected One by One test करें; browser multiple-download permission मांग सकता है.
+9. Super Admin Registration ON/OFF toggle test करें. OFF पर एक अलग email से signup attempt reject होना चाहिए, जबकि existing member login होना चाहिए.
+10. Home, Articles, Reader, Gallery, Account और Super Admin pages पर logo/name/3D header देखें. Header में QR icon न हो; QR action share buttons के पास होना चाहिए.
+11. Registration OFF रहते समय एक अलग test email से signup try करें; Auth Hook enabled होने पर request reject होनी चाहिए. फिर ON करके signup check करें.
+
+## सुरक्षा और परीक्षण सीमा
+
+Vault PIN/recovery code plaintext में Supabase या localStorage में नहीं रखे जाते. Recovery code Vault data key को अलग PBKDF2/AES-GCM envelope में wrap करता है. File rename केवल metadata filename बदलता है, encryption/storage bytes जस के तस रहते हैं.
+
+Local JavaScript syntax, static HTML IDs और ZIP integrity validation की जाएगी. Live Supabase RLS/Auth trigger, real file download aur Netlify deployment user account पर यहाँ से perform नहीं किए जा सकते; SQL run, Auth Hook enable और deployment के बाद ऊपर की checklist से live test करें. Supabase Before User Created Hook की official setup guidance: https://supabase.com/docs/guides/auth/auth-hooks/before-user-created-hook

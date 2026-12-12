@@ -1,6 +1,6 @@
-/* RK BlogSphere - Shared classic website header with compact utility bar
+/* RK BlogSphere - Shared website header with compact utility bar
    Utility bar: notifications, English/Hindi language, display mode, logout
-   Main header: brand, QR share and profile/sign-in; navigation remains role-based
+   Main header: brand and profile/sign-in; QR card is launched only beside page share controls
 */
 (() => {
   "use strict";
@@ -53,6 +53,7 @@
 
   let activeHeaderContext = { role: "guest", session: null, profile: null };
   let currentSiteName = "RK BlogSphere";
+  let publicRegistrationEnabled = false;
   let headerNotificationRows = [];
   let headerNotificationChannel = null;
 
@@ -297,9 +298,6 @@
             </span>
           </a>
           <div class="rk-account-tools" aria-label="Website sharing and account">
-            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" data-rk-open-qr aria-haspopup="dialog" aria-controls="rkShareModal" aria-label="Share website QR card" title="Share website QR card">
-              <span class="rk-tool-icon" aria-hidden="true">▦</span>
-            </button>
             <div id="authArea" class="rk-auth-area" aria-label="Account controls" aria-live="polite">
               <span class="rk-auth-loading">Checking account…</span>
             </div>
@@ -388,7 +386,7 @@
       if (utilityLogout) utilityLogout.hidden = true;
       area.dataset.authState = "guest";
       area.innerHTML = `
-        <button class="rk-auth-btn rk-auth-combined" type="button" data-action="login">Sign In / Sign Up</button>
+        <button class="rk-auth-btn rk-auth-combined" type="button" data-action="login">${publicRegistrationEnabled ? "Sign In / Sign Up" : "Sign In"}</button>
       `;
       return;
     }
@@ -1069,7 +1067,7 @@
       const target = event.target instanceof Element ? event.target : null;
       if (!target) return;
 
-      const shareButton = target.closest("#rkShareToggle, [data-rk-open-qr]");
+      const shareButton = target.closest("[data-rk-open-qr]");
       if (shareButton) { event.preventDefault(); await openWebsiteQrCard(); return; }
       if (target.closest("#rkShareClose") || target.id === "rkShareModal") { event.preventDefault(); closeWebsiteQrCard(); return; }
       const qrAction = target.closest("[data-rk-qr-action]");
@@ -1161,6 +1159,15 @@
       event.stopImmediatePropagation();
 
       if (action === 'login' || action === 'signup') {
+        if (action === 'signup') {
+          const db = getClient();
+          if (!db) { alert("Registration status is unavailable. Please try again later."); return; }
+          try {
+            const { data, error } = await db.rpc("get_public_registration_status");
+            if (error) throw error;
+            if (!(data === true || String(data).toLowerCase() === "true")) { alert("New account registrations are currently disabled."); location.href = "login.html?mode=login"; return; }
+          } catch (error) { console.warn("Signup availability check failed:", error); alert("Unable to verify registration availability. Please try again later."); return; }
+        }
         try {
           const currentPage = location.pathname.split("/").pop() || "index.html";
           const returnPath = `${currentPage}${location.search}${location.hash}`;
@@ -1398,6 +1405,20 @@
     return settings;
   }
 
+  async function loadPublicRegistrationStatus(db) {
+    try {
+      const { data, error } = await db.rpc("get_public_registration_status");
+      if (error) throw error;
+      publicRegistrationEnabled = data === true || String(data).toLowerCase() === "true";
+    } catch (error) {
+      // Fail closed in the interface. A database trigger is the authoritative block.
+      publicRegistrationEnabled = false;
+      console.warn("RK BlogSphere registration status could not be read:", error);
+    }
+    renderAuth(activeHeaderContext);
+    return publicRegistrationEnabled;
+  }
+
   async function applySiteSettings() {
     const db = getClient();
     if (!db) {
@@ -1414,7 +1435,8 @@
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
       loadPublicSiteLogo(db),
-      db.from("site_settings").select("key,value").in("key", settingsKeys)
+      db.from("site_settings").select("key,value").in("key", settingsKeys),
+      loadPublicRegistrationStatus(db)
     ]);
 
     const settingsResult = results[2];
@@ -1574,6 +1596,7 @@
       applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
       applyHeaderAppearance: raw => applyHeaderAppearance(raw),
       getSiteName: () => currentSiteName,
+      isRegistrationEnabled: () => publicRegistrationEnabled,
       setRunningMessages: raw => renderRunningMessages(raw),
       refreshRunningMessages: async () => {
         const db = getClient();

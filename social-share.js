@@ -125,11 +125,11 @@
     const qr = document.createElement('button');
     qr.type = 'button';
     qr.className = 'rk-social-qr-button';
+    qr.setAttribute('data-rk-open-qr', '');
     qr.title = 'Share website QR flash card';
     qr.setAttribute('aria-label', 'Share website QR flash card');
     qr.textContent = '▦';
     qr.style.background = 'linear-gradient(145deg,#164276,#3758c8)';
-    qr.addEventListener('click', () => document.getElementById('rkShareToggle')?.click());
     box.appendChild(qr);
 
     document.body.appendChild(box);

@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Sign In | RK BlogSphere</title>
   <link rel="icon" href="rk-blogsphere-header-logo.png">
-  <link rel="stylesheet" href="common-header.css?v=20261212-header-3d-design-v2">
+  <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <style>
     :root{color-scheme:light;--navy:#17153d;--purple:#6339d6;--violet:#8a5cf6;--ink:#1b2440;--muted:#64708a;--line:#e4e8f2;--paper:#f6f7fc}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#d9d0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#ccecff 0,transparent 34%),linear-gradient(135deg,#f7f2ff,#eef7ff 58%,#fff1f7);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:block;padding:0}
@@ -42,7 +42,7 @@
       <p id="authSubtitle" class="subtitle">Sign in to continue reading, saving and sharing ideas.</p>
       <div class="mode-switch" role="tablist" aria-label="Account access">
         <button id="loginTab" class="active" type="button" role="tab" aria-selected="true">Sign In</button>
-        <button id="signupTab" type="button" role="tab" aria-selected="false">Create Account</button>
+        <button id="signupTab" type="button" role="tab" aria-selected="false" hidden disabled>Create Account</button>
       </div>
       <form id="authForm" novalidate>
         <div id="nameField" hidden><label for="fullName">Full Name</label><input id="fullName" name="fullName" type="text" autocomplete="name" minlength="2" placeholder="Enter your full name"></div>
@@ -71,13 +71,15 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="common-header.js?v=20261212-header-3d-design-v2"></script>
+  <script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
   <script>
   (() => {
     'use strict';
     const $ = id => document.getElementById(id);
     const params = new URLSearchParams(location.search);
-    let mode = params.get('mode') === 'signup' ? 'signup' : 'login';
+    const requestedMode = params.get('mode') === 'signup' ? 'signup' : 'login';
+    let mode = 'login';
+    let registrationEnabled = false;
     let client = null;
     let pendingMfaFactorId = null;
 
@@ -98,6 +100,12 @@
     }
 
     function setMode(nextMode, updateUrl = true) {
+      if (nextMode === 'signup' && !registrationEnabled) {
+        mode = 'login';
+        $('signupTab').hidden = true;
+        showMessage('New account registrations are currently disabled. Existing members can still sign in.', true);
+        return;
+      }
       mode = nextMode === 'signup' ? 'signup' : 'login';
       const signup = mode === 'signup';
       $('nameField').hidden = !signup;
@@ -192,7 +200,7 @@
     }
 
     $('loginTab').addEventListener('click', () => setMode('login'));
-    $('signupTab').addEventListener('click', () => setMode('signup'));
+    $('signupTab').addEventListener('click', () => { if (registrationEnabled) setMode('signup'); });
     $('authMfaVerify').addEventListener('click', verifyMfaLogin);
     $('authMfaCancel').addEventListener('click', cancelMfaLogin);
     $('authMfaCode').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); verifyMfaLogin(); } });
@@ -215,6 +223,13 @@
         if (!db?.auth) throw new Error('Login service could not be initialized. Check your internet connection and Supabase configuration, then refresh this page.');
         let result;
         if (mode === 'signup') {
+          const { data: registrationStatus, error: registrationError } = await db.rpc('get_public_registration_status');
+          if (registrationError) throw new Error('Could not verify whether registration is enabled. Please try again later.');
+          if (!(registrationStatus === true || String(registrationStatus).toLowerCase() === 'true')) {
+            registrationEnabled = false;
+            setMode('login', true);
+            throw new Error('New account registrations are currently disabled. Existing accounts can still sign in.');
+          }
           result = await db.auth.signUp({
             email,
             password,
@@ -278,7 +293,30 @@
       }
     });
 
-    setMode(mode, false);
+    async function initializeRegistrationGate() {
+      $('signupTab').hidden = true;
+      $('signupTab').disabled = true;
+      try {
+        const db = getClient();
+        if (!db?.rpc) throw new Error('Supabase login service is unavailable.');
+        const { data, error } = await db.rpc('get_public_registration_status');
+        if (error) throw error;
+        registrationEnabled = data === true || String(data).toLowerCase() === 'true';
+        $('signupTab').hidden = !registrationEnabled;
+        $('signupTab').disabled = !registrationEnabled;
+        setMode(requestedMode === 'signup' && registrationEnabled ? 'signup' : 'login', false);
+        if (!registrationEnabled && requestedMode === 'signup') showMessage('New account registrations are currently disabled. Existing members can still sign in.', true);
+      } catch (error) {
+        registrationEnabled = false;
+        $('signupTab').hidden = true;
+        $('signupTab').disabled = true;
+        setMode('login', false);
+        showMessage('Registration availability could not be verified. You can still sign in; please contact the website administrator if you need a new account.', true);
+        console.warn('RK BlogSphere registration check:', error);
+      }
+    }
+
+    initializeRegistrationGate();
     // Keep the login form visible even when the Supabase CDN or client is unavailable.
     if (!window.supabase?.createClient && typeof window.getRKSupabaseClient !== 'function') {
       showMessage('Login form is ready, but the secure login library could not load. Check your internet connection and refresh.', true);

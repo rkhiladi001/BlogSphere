@@ -220,3 +220,26 @@ html[data-rk-mode="dark"] .p5-header-design-grid fieldset{background:#1c2a42;bor
 html[data-rk-mode="dark"] .p5-header-design-grid label{color:#c3cee2}
 html[data-rk-mode="dark"] .p5-header-design-grid select{background:#111c30;border-color:#3a4b68;color:#e4ecfb}
 @media(max-width:650px){.p5-header-design-grid{grid-template-columns:1fr}.p5-header-design-grid fieldset{grid-template-columns:1fr 1fr}.p5-header-design-actions .btn{flex:1 1 100%}}
+
+
+/* Vault PIN recovery, PIN change and per-file download controls */
+.p5-vault-recovery-notice,.p5-vault-recovery-reset,.p5-vault-pin-manager{border:1px solid #d8d1f4;border-radius:16px;padding:18px;background:linear-gradient(145deg,#fbfaff,#f2f6ff);margin:14px 0}
+.p5-vault-recovery-notice[hidden],.p5-vault-recovery-reset[hidden]{display:none!important}
+.p5-vault-recovery-notice p,.p5-vault-recovery-reset p,.p5-vault-pin-manager p{color:#64708a;line-height:1.55;margin:7px 0 12px}
+.p5-vault-recovery-code{display:block;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:#111827;color:#fff;font-size:14px;letter-spacing:1px;user-select:all}
+.p5-vault-recovery-actions,.p5-vault-pin-manager .p5-vault-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+.p5-vault-recovery-reset{display:grid;gap:8px;margin-top:14px}
+.p5-vault-recovery-reset label,.p5-vault-pin-manager label{display:grid;gap:6px;font-weight:700;font-size:13px;color:var(--p5-text,#26324b)}
+.p5-vault-recovery-reset input,.p5-vault-pin-manager input{width:100%;min-height:42px;border:1px solid #ccd3e2;border-radius:10px;padding:9px 12px;font:inherit;background:#fff;color:#1e293b}
+.p5-vault-pin-manager-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:12px}
+.p5-vault-media-bulk-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px;margin:14px 0;border:1px solid #dbe2ef;border-radius:12px;background:#f8faff}
+.p5-vault-media-bulk-tools>span{color:#5b6478;font-size:13px;font-weight:700}
+.p5-vault-media-select,.p5-vault-media-select-all{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:700;color:#475569}
+.p5-vault-media-card{position:relative}
+.p5-vault-media-card .p5-vault-media-select{grid-column:1/-1}
+.p5-vault-media-card .p5-vault-media-select input,.p5-vault-media-select-all input,.p5-registration-toggle input{width:17px;height:17px;accent-color:#5b45c8}
+.p5-registration-toggle{display:flex;align-items:flex-start;gap:12px;padding:14px;border:1px solid #dbe2ef;border-radius:12px;background:#f8faff;margin:14px 0}
+.p5-registration-toggle span{display:grid;gap:4px}
+.p5-registration-toggle small{color:#64708a;font-weight:400;line-height:1.45}
+.p5-registration-toggle input{margin-top:3px;flex:0 0 auto}
+@media(max-width:640px){.p5-vault-pin-manager-fields{grid-template-columns:1fr}.p5-vault-media-bulk-tools{align-items:stretch}.p5-vault-media-bulk-tools .btn{width:100%}.p5-vault-recovery-actions .btn,.p5-vault-pin-manager .btn{flex:1 1 100%}}
