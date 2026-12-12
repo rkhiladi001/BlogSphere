@@ -174,8 +174,10 @@
   }
 
   function normalizeRole(role) {
-    if (role === "reader") return "user";
-    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, role) ? role : "user";
+    const normalized = String(role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (["superadmin", "super_administrator"].includes(normalized)) return "super_admin";
+    if (normalized === "reader") return "user";
+    return Object.prototype.hasOwnProperty.call(ROLE_NAMES, normalized) ? normalized : "user";
   }
 
   async function getAuthContext() {

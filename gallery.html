@@ -8,7 +8,7 @@
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="common-header.css?v=20261210-gallery-media-v1">
-  <link rel="stylesheet" href="gallery.css?v=20261210-gallery-superadmin-fast-v2">
+  <link rel="stylesheet" href="gallery.css?v=20261212-gallery-cinema-viewer-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css">
@@ -92,16 +92,16 @@
   </main>
 
   <div id="rkg-viewer" class="rkg-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-viewer-title">
-    <div class="rkg-viewer-dialog">
+    <div class="rkg-viewer-dialog rkg-cinema-dialog">
       <header class="rkg-viewer-header"><div><span class="rkg-eyebrow">RK BLOGSPHERE VIEWER</span><h2 id="rkg-viewer-title">Media Viewer</h2><p id="rkg-viewer-description"></p></div><button id="rkg-viewer-close" class="rkg-viewer-close" type="button" aria-label="Close viewer">×</button></header>
       <nav id="rkg-viewer-toolbar" class="rkg-viewer-toolbar" aria-label="Viewer controls">
         <div class="rkg-viewer-tool-group" data-control="navigation"><button id="rkg-viewer-prev" type="button" class="rkg-viewer-tool">← Previous</button><button id="rkg-viewer-next" type="button" class="rkg-viewer-tool">Next →</button></div>
-        <div class="rkg-viewer-tool-group" data-control="image" hidden><button id="rkg-image-zoom-out" type="button" class="rkg-viewer-tool" aria-label="Zoom out">−</button><button id="rkg-image-zoom-in" type="button" class="rkg-viewer-tool" aria-label="Zoom in">+</button><button id="rkg-image-rotate" type="button" class="rkg-viewer-tool">Rotate</button><button id="rkg-image-reset" type="button" class="rkg-viewer-tool">Reset</button></div>
-        <label class="rkg-viewer-speed" data-control="playback" hidden>Speed <select id="rkg-viewer-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
+        <div class="rkg-viewer-tool-group" data-control="image" hidden><button id="rkg-image-zoom-out" type="button" class="rkg-viewer-tool" aria-label="Zoom out">−</button><button id="rkg-image-zoom-in" type="button" class="rkg-viewer-tool" aria-label="Zoom in">+</button><button id="rkg-image-rotate" type="button" class="rkg-viewer-tool">Rotate</button><button id="rkg-image-reset" type="button" class="rkg-viewer-tool">Fit Screen</button><button id="rkg-image-slideshow" type="button" class="rkg-viewer-tool">Slideshow</button></div>
+        
         <div class="rkg-viewer-tool-group" data-control="pdf" hidden><button id="rkg-pdf-open" type="button" class="rkg-viewer-tool">Open PDF in new tab</button></div>
         <div class="rkg-viewer-tool-group"><button id="rkg-viewer-fullscreen" type="button" class="rkg-viewer-tool">Fullscreen</button></div>
       </nav>
-      <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
+      <div class="rkg-viewer-workspace"><aside id="rkg-viewer-strip" class="rkg-viewer-strip" aria-label="Up next"></aside><div id="rkg-viewer-stage" class="rkg-viewer-stage"></div></div>
       <section id="rkg-viewer-details" class="rkg-viewer-details" aria-live="polite"></section>
       <section class="rkg-engagement" aria-label="Content engagement">
         <div class="rkg-engagement-toolbar">
@@ -115,7 +115,7 @@
           <button class="rkg-primary" type="submit">Post Comment</button>
         </form>
       </section>
-      <footer class="rkg-viewer-footer"><span id="rkg-viewer-meta"></span><div class="rkg-viewer-footer-actions"><button id="rkg-viewer-share" class="rkg-secondary" type="button">Share</button><button id="rkg-viewer-download" class="rkg-primary" type="button">Download</button></div></footer>
+      <footer class="rkg-viewer-footer"><div class="rkg-viewer-transport"><button id="rkg-viewer-repeat" class="rkg-viewer-tool" type="button">Repeat</button><button id="rkg-viewer-shuffle" class="rkg-viewer-tool" type="button">Shuffle</button><label class="rkg-viewer-speed" data-control="playback">Speed <select id="rkg-viewer-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span id="rkg-viewer-meta"></span></div><div class="rkg-viewer-footer-actions"><button id="rkg-viewer-prev-bottom" class="rkg-secondary" type="button">‹ Previous</button><button id="rkg-viewer-share" class="rkg-secondary" type="button">Share</button><button id="rkg-viewer-download" class="rkg-primary" type="button">Download</button><button id="rkg-viewer-next-bottom" class="rkg-secondary" type="button">Next ›</button></div></footer>
     </div>
   </div>
 
@@ -140,7 +140,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261210-gallery-view-value-guard-v2"></script>
+  <script src="gallery.js?v=20261212-gallery-cinema-viewer-v1"></script>
   <script src="common-header.js?v=20261210-performance-fast-v5"></script>
   <script src="ads.js?v=20261210-ads-media-video-v2"></script>
 </body>

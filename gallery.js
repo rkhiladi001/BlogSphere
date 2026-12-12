@@ -66,6 +66,7 @@
   let hasMoreItems = false;
   let loadingItems = false;
   let viewerRequestId = 0;
+  let slideshowTimer = null;
   let previewObserver = null;
   const signedUrlCache = new Map();
 
@@ -126,7 +127,8 @@
     if (user) {
       const result = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
       if (result.error) throw result.error;
-      role = String(result.data?.role || "reader").trim().toLowerCase();
+      role = String(result.data?.role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      if (["superadmin", "super_administrator"].includes(role)) role = "super_admin";
     }
     const isSuperAdmin = role === "super_admin";
     ui.panel.hidden = !isSuperAdmin;
@@ -596,6 +598,33 @@
     }
   }
 
+
+  function renderViewerStrip(list, currentId) {
+    const strip = $("rkg-viewer-strip");
+    if (!strip) return;
+    strip.replaceChildren();
+    const kind = mediaKindOf(activeViewerItem);
+    const heading = document.createElement("div");
+    heading.className = "rkg-viewer-strip-heading";
+    heading.textContent = kind === "audio" ? "UP NEXT" : "PHOTO STRIP";
+    strip.append(heading);
+    (list || []).slice(0, 80).forEach((entry, index) => {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "rkg-viewer-strip-item";
+      if (entry.id === currentId) button.classList.add("is-active");
+      button.title = entry.title || entry.file_name || "Open media";
+      const thumb = document.createElement("span"); thumb.className = "rkg-viewer-strip-thumb";
+      if (mediaKindOf(entry) === "image") {
+        const img = document.createElement("img"); img.alt = ""; img.loading = "lazy";
+        signedUrl(entry).then(url => { if (button.isConnected) img.src = url; }).catch(()=>{}); thumb.append(img);
+      } else thumb.textContent = kindIcon(mediaKindOf(entry));
+      const name = document.createElement("span"); name.className = "rkg-viewer-strip-name"; name.textContent = entry.title || entry.file_name || "Media";
+      button.append(thumb, name);
+      button.addEventListener("click", () => openViewer(entry, list, index));
+      strip.append(button);
+    });
+  }
+
   function setViewerControl(name, visible) {
     ui.viewer?.querySelectorAll(`[data-control="${name}"]`).forEach((element) => {
       element.hidden = !visible;
@@ -632,6 +661,8 @@
 
   function clearViewer() {
     viewerRequestId += 1;
+    if (slideshowTimer) { clearInterval(slideshowTimer); slideshowTimer = null; }
+    $("rkg-image-slideshow")?.classList.remove("is-active");
     ui.viewerStage.querySelectorAll("video,audio").forEach((media) => {
       try { media.pause(); media.removeAttribute("src"); media.load?.(); } catch (_) { /* ignored */ }
     });
@@ -688,6 +719,7 @@
     if (ui.viewerDescription) ui.viewerDescription.textContent = item.description || "";
     ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)}`;
     ui.viewerStage.replaceChildren();
+    renderViewerStrip(currentList, item.id);
     ui.viewerStage.append(emptyState("Opening content…", "Preparing the secure file link."));
     ui.viewer.hidden = false;
     ui.viewer.setAttribute("aria-hidden", "false");
@@ -704,6 +736,7 @@
       if (ui.viewerDescription) ui.viewerDescription.textContent = item.description || "";
       ui.viewerMeta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${Math.max(0, activeViewerIndex + 1)} of ${currentList.length}`;
       ui.viewerStage.replaceChildren();
+      renderViewerStrip(currentList, item.id);
       viewerStep = "initialize playback controls";
       setControlValue("rkg-viewer-speed", "1");
       setViewerControl("navigation", currentList.length > 1);
@@ -756,6 +789,7 @@
         element = document.createElement("audio");
         element.controls = true;
         element.preload = "metadata";
+        element.setAttribute("controlsList", "nodownload");
         element.addEventListener("error", () => {
           if (requestId === viewerRequestId) wrapper.append(emptyState("Audio could not be played", "Check that the original audio file still exists and uses a supported format such as MP3, M4A or WAV."));
         }, { once: true });
@@ -800,7 +834,7 @@
   }
 
   async function toggleViewerFullscreen() {
-    const target = ui.viewerStage;
+    const target = ui.viewer?.querySelector(".rkg-viewer-dialog") || ui.viewer;
     try {
       if (document.fullscreenElement) await document.exitFullscreen();
       else if (target?.requestFullscreen) await target.requestFullscreen();
@@ -1238,7 +1272,9 @@
       await Promise.all([loadFolders(), loadItems(true)]);
     } catch (error) {
       console.error("Gallery initialization failed", error);
-      location.replace("dashboard.html");
+      if (shell) shell.hidden = false;
+      setMessage(`Gallery could not load: ${error.message || "Check your Super Admin profile and Gallery permissions."}`);
+      ui.grid?.replaceChildren(emptyState("Gallery is temporarily unavailable", "Your page is now visible. Check the error message above and Supabase Gallery permissions."));
     }
   }
 
@@ -1290,11 +1326,22 @@
   ui.viewerShare?.addEventListener("click", () => { if (activeViewerItem) shareItem(activeViewerItem); });
   ui.viewerPrev?.addEventListener("click", () => navigateViewer(-1));
   ui.viewerNext?.addEventListener("click", () => navigateViewer(1));
+  $("rkg-viewer-prev-bottom")?.addEventListener("click", () => navigateViewer(-1));
+  $("rkg-viewer-next-bottom")?.addEventListener("click", () => navigateViewer(1));
   ui.imageZoomIn?.addEventListener("click", () => { viewerImageScale = Math.min(4, viewerImageScale + 0.25); updateViewerImageTransform(); });
   ui.imageZoomOut?.addEventListener("click", () => { viewerImageScale = Math.max(0.5, viewerImageScale - 0.25); updateViewerImageTransform(); });
   ui.imageRotate?.addEventListener("click", () => { viewerImageRotation = (viewerImageRotation + 90) % 360; updateViewerImageTransform(); });
   ui.imageReset?.addEventListener("click", () => { viewerImageScale = 1; viewerImageRotation = 0; updateViewerImageTransform(); });
+  $("rkg-image-slideshow")?.addEventListener("click", () => {
+    const button = $("rkg-image-slideshow");
+    if (slideshowTimer) { clearInterval(slideshowTimer); slideshowTimer = null; button?.classList.remove("is-active"); button.textContent = "Slideshow"; return; }
+    if (mediaKindOf(activeViewerItem) !== "image") return;
+    button?.classList.add("is-active"); if (button) button.textContent = "Stop Slideshow";
+    slideshowTimer = setInterval(() => navigateViewer(1), 3000);
+  });
   ui.viewerSpeed?.addEventListener("change", () => setViewerPlaybackRate(ui.viewerSpeed.value));
+  $("rkg-viewer-repeat")?.addEventListener("click", () => { const media=ui.viewerStage?.querySelector("audio,video"); if(media){media.loop=!media.loop; $("rkg-viewer-repeat").classList.toggle("is-active",media.loop);} });
+  $("rkg-viewer-shuffle")?.addEventListener("click", () => { const list=filteredItems(); if(list.length<2)return; const candidates=list.filter(x=>x.id!==activeViewerItem?.id); const next=candidates[Math.floor(Math.random()*candidates.length)]; openViewer(next,list,list.findIndex(x=>x.id===next.id)); });
   ui.viewerFullscreen?.addEventListener("click", toggleViewerFullscreen);
   ui.pdfOpen?.addEventListener("click", () => { if (activeViewerUrl) window.open(activeViewerUrl, "_blank", "noopener,noreferrer"); });
   setupDropzone();
