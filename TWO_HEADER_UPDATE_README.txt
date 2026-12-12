@@ -1,17 +1,20 @@
-RK BLOGSPHERE - TWO HEADER UPDATE
+RK BLOGSPHERE - SHARED HEADER LAYOUT
 
-This folder contains the RK BlogSphere website with the two-header layout.
+HEADER ORDER
+1. Compact top utility bar: Notifications bell, English/Hindi language selector, Light/Dark mode and Log Out (signed-in users only).
+2. Brand header: RK BlogSphere logo/name, QR Share and the existing profile/avatar or Sign In / Sign Up control.
+3. Role-based navigation bar.
+4. Permanent running announcement bar.
 
-HEADER DESIGN
-1. Top header: supplied RK BlogSphere logo, website name, tagline, profile button, Sign In / Sign Up or Log Out.
-2. Second header: role-based page navigation. On phones it opens with a Menu button.
+HEADER APPEARANCE
+The shared header uses the site's standard navy/blue website styling. OriginOS/iOS-inspired styling remains available for page content, but is intentionally overridden for the shared header only by rk-header-native.css.
 
-DEFAULT LOGO
-The uploaded logo is saved as rk-blogsphere-header-logo.png. The older logo filenames are also replaced with the same image so existing page logo references continue to work.
+LOGO
+The default logo is rk-blogsphere-header-logo.png. Existing logo filenames remain available for older page references.
 
 DEPLOYMENT
 1. Extract this ZIP.
-2. Upload all files and folders inside rkblogsphere_roleheader to the Netlify site (not the outer folder itself if you are using manual deploy).
+2. Upload all files and folders inside it to the Netlify site (not the outer folder itself if using manual deploy).
 3. Confirm index.html is at the published site's root.
 4. Keep config.js configured with the existing Supabase project URL and public/anon key only. Never put the service_role key in browser code.
 

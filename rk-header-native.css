@@ -1,0 +1,304 @@
+/* Native/flat header styling. This file loads after page theme CSS. */
+/* ==========================================================
+   RK BlogSphere native header skin
+   The Origin/iOS visual system remains available to page content,
+   but is intentionally not applied to the shared website header.
+   ========================================================== */
+#siteHeader.rk-site-header {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+#siteHeader .rk-utility-header {
+  width: 100%;
+  min-height: 42px;
+  color: #f7f9ff !important;
+  background: #071f45 !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255,255,255,.16) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+#siteHeader .rk-utility-inner {
+  width: min(100% - 32px, 1320px);
+  min-height: 42px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  box-sizing: border-box;
+}
+#siteHeader .rk-utility-controls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 7px;
+  min-width: 0;
+}
+#siteHeader .rk-utility-header .rk-header-tool,
+#siteHeader .rk-utility-header .rk-language-wrap,
+#siteHeader .rk-utility-header button {
+  min-height: 30px !important;
+  height: 30px;
+  padding: 4px 9px !important;
+  border: 1px solid rgba(255,255,255,.28) !important;
+  border-radius: 4px !important;
+  background: #164276 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  line-height: 1.1 !important;
+  transform: none !important;
+  backdrop-filter: none !important;
+  cursor: pointer;
+}
+#siteHeader .rk-utility-header .rk-header-tool:hover,
+#siteHeader .rk-utility-header button:hover {
+  background: #20558e !important;
+  border-color: rgba(255,255,255,.6) !important;
+  box-shadow: none !important;
+  filter: none !important;
+  transform: none !important;
+}
+#siteHeader .rk-utility-header .rk-tool-icon { font-size: 14px !important; }
+#siteHeader .rk-utility-header .rk-language-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px !important;
+}
+#siteHeader .rk-utility-header .rk-language-select {
+  width: 82px;
+  max-width: 82px;
+  min-height: 22px;
+  height: 22px;
+  padding: 0 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: 0 !important;
+  background: #164276 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  cursor: pointer;
+}
+#siteHeader .rk-utility-header .rk-language-select option {
+  color: #14233d !important;
+  background: #fff !important;
+}
+#siteHeader .rk-utility-header .rk-notification-wrap { position: relative; display: inline-flex; }
+#siteHeader .rk-utility-header .rk-notification-count {
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  border: 1px solid #071f45 !important;
+  border-radius: 10px !important;
+  background: #ffc247 !important;
+  color: #17243d !important;
+  font-size: 9px !important;
+}
+#siteHeader .rk-utility-header .rk-notification-panel {
+  top: calc(100% + 7px);
+  right: 0;
+  border-radius: 6px !important;
+  box-shadow: 0 12px 30px rgba(0,0,0,.24) !important;
+  backdrop-filter: none !important;
+}
+#siteHeader .rk-utility-header .rk-language-status {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 80px;
+  border-radius: 4px !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+#siteHeader .rk-utility-logout[hidden] { display: none !important; }
+
+/* Main brand header uses the site's original navy/blue look, not glass/pill styling. */
+#siteHeader .rk-top-header {
+  width: 100%;
+  color: #fff !important;
+  background: linear-gradient(105deg, #071b3d 0%, #0b2e62 60%, #104887 100%) !important;
+  border: 0 !important;
+  border-bottom: 3px solid #f3a928 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+#siteHeader .rk-top-inner {
+  width: min(100% - 32px, 1320px);
+  min-height: 90px;
+  margin: 0 auto;
+  padding: 7px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  box-sizing: border-box;
+}
+#siteHeader .rk-brand { gap: 12px; min-height: 0; color: #fff !important; text-decoration: none; }
+#siteHeader .rk-header-logo-img {
+  display: block !important;
+  width: 112px !important;
+  height: 68px !important;
+  max-width: 24vw !important;
+  max-height: 68px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  filter: none !important;
+  object-fit: contain !important;
+}
+#siteHeader .rk-brand-copy { display: flex; flex-direction: column; gap: 3px; }
+#siteHeader .rk-brand-name {
+  color: #fff !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 23px !important;
+  font-weight: 800 !important;
+  line-height: 1.15;
+  letter-spacing: 0 !important;
+}
+#siteHeader .rk-brand-tagline {
+  color: #d8e6fa !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 10px !important;
+  font-weight: 600 !important;
+  letter-spacing: 1px !important;
+}
+#siteHeader .rk-account-tools,
+#siteHeader .rk-auth-area {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  width: auto;
+  flex-wrap: wrap;
+}
+#siteHeader .rk-account-tools > .rk-header-tool,
+#siteHeader .rk-auth-area .rk-auth-btn,
+#siteHeader .rk-auth-area .rk-profile-btn {
+  border: 1px solid rgba(255,255,255,.32) !important;
+  border-radius: 4px !important;
+  background: #164276 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  transform: none !important;
+}
+#siteHeader .rk-account-tools > .rk-header-tool:hover,
+#siteHeader .rk-auth-area .rk-auth-btn:hover {
+  background: #20558e !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+#siteHeader .rk-auth-area .rk-signed-in-label {
+  padding: 4px 7px;
+  border: 1px solid rgba(255,255,255,.2);
+  border-radius: 3px !important;
+  background: rgba(255,255,255,.08);
+  color: #dbeafe !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 10px !important;
+}
+#siteHeader .rk-auth-area .rk-account-name { color: #fff !important; font-size: 11px !important; }
+#siteHeader .rk-auth-area .rk-profile-btn { width: 36px !important; height: 36px !important; flex-basis: 36px !important; border: 0 !important; background: transparent !important; }
+#siteHeader .rk-auth-area .rk-profile-avatar { width: 34px !important; height: 34px !important; flex-basis: 34px !important; border-radius: 50% !important; }
+#siteHeader .rk-auth-loading { color: #dbeafe !important; font-family: Arial, Helvetica, sans-serif !important; }
+
+/* Flat navigation bar - no glass blur, oversized pill tabs or OriginOS effects. */
+#siteHeader .rk-nav-header {
+  width: 100%;
+  background: #123d73 !important;
+  border: 0 !important;
+  border-bottom: 1px solid rgba(255,255,255,.18) !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+}
+#siteHeader .rk-nav-inner { min-height: 47px; width: min(100% - 32px, 1320px); }
+#siteHeader .rk-nav-link {
+  padding: 8px 12px !important;
+  border: 1px solid transparent !important;
+  border-radius: 3px !important;
+  background: transparent !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  transform: none !important;
+}
+#siteHeader .rk-nav-link:hover,
+#siteHeader .rk-nav-link.is-active {
+  border-color: rgba(255,255,255,.2) !important;
+  background: #24558c !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+#siteHeader .rk-menu-toggle {
+  border: 1px solid rgba(255,255,255,.3) !important;
+  border-radius: 4px !important;
+  background: #164276 !important;
+  color: #fff !important;
+  box-shadow: none !important;
+  transform: none !important;
+}
+#siteHeader .rk-menu-toggle:hover { background: #20558e !important; box-shadow: none !important; transform: none !important; }
+
+@media (max-width: 680px) {
+  #siteHeader .rk-utility-inner { width: calc(100% - 18px); min-height: 40px; }
+  #siteHeader .rk-utility-controls { gap: 4px; }
+  #siteHeader .rk-utility-header .rk-header-tool,
+  #siteHeader .rk-utility-header button { min-height: 29px !important; height: 29px; padding: 3px 6px !important; }
+  #siteHeader .rk-utility-header .rk-notification-toggle .rk-tool-label,
+  #siteHeader .rk-utility-header .rk-mode-toggle .rk-tool-label { display: none; }
+  #siteHeader .rk-utility-header .rk-language-select { width: 78px; max-width: 78px; font-size: 10px !important; }
+  #siteHeader .rk-utility-header .rk-language-wrap { padding: 2px 5px !important; }
+  #siteHeader .rk-utility-header .rk-utility-logout .rk-tool-icon { display: none; }
+  #siteHeader .rk-utility-header .rk-utility-logout .rk-tool-label { display: inline; }
+  #siteHeader .rk-top-inner { width: calc(100% - 20px); min-height: 66px; gap: 6px; padding: 5px 0; }
+  #siteHeader .rk-brand { flex: 1 1 auto; min-width: 0; gap: 6px; }
+  #siteHeader .rk-header-logo-img { width: 64px !important; height: 46px !important; max-width: 19vw !important; max-height: 46px !important; }
+  #siteHeader .rk-brand-name { font-size: 15px !important; white-space: nowrap; }
+  #siteHeader .rk-brand-tagline { font-size: 8px !important; letter-spacing: .45px !important; }
+  #siteHeader .rk-account-tools { flex: 0 0 auto; gap: 4px; }
+  #siteHeader .rk-account-tools > .rk-header-tool { min-height: 30px; height: 30px; padding: 4px 6px !important; }
+  #siteHeader .rk-share-toggle .rk-tool-label { display: none; }
+  #siteHeader .rk-auth-area { width: auto !important; gap: 4px !important; }
+  #siteHeader .rk-auth-area .rk-signed-in-label,
+  #siteHeader .rk-auth-area .rk-account-name { display: none !important; }
+  #siteHeader .rk-auth-area .rk-auth-btn { min-height: 30px !important; padding: 4px 7px !important; font-size: 10px !important; }
+  #siteHeader .rk-auth-area .rk-profile-btn { width: 30px !important; height: 30px !important; flex-basis: 30px !important; }
+  #siteHeader .rk-auth-area .rk-profile-avatar { width: 29px !important; height: 29px !important; flex-basis: 29px !important; }
+  #siteHeader .rk-nav-inner { width: calc(100% - 18px); min-height: 42px; }
+  #siteHeader .rk-nav-link { padding: 8px 9px !important; font-size: 11px !important; }
+}
+@media (max-width: 680px) {
+  #siteHeader .rk-utility-header .rk-utility-logout { width: auto !important; min-width: 54px !important; }
+}
+#siteHeader .rk-notification-panel .rk-notification-signin,
+#siteHeader .rk-notification-panel .rk-notification-retry {
+  border-radius: 4px !important;
+  box-shadow: none !important;
+  transform: none !important;
+  font-family: Arial, Helvetica, sans-serif !important;
+}
+#siteHeader .rk-notification-panel .rk-notification-item-actions button {
+  border-radius: 0 !important;
+  background: transparent !important;
+  color: #5364d8 !important;
+  box-shadow: none !important;
+  transform: none !important;
+}

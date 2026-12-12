@@ -1,6 +1,6 @@
-/* RK BlogSphere - Shared iOS / Origin-inspired header
-   Header 1: large site logo + one account control
-   Header 2: role-based page navigation
+/* RK BlogSphere - Shared classic website header with compact utility bar
+   Utility bar: notifications, English/Hindi language, display mode, logout
+   Main header: brand, QR share and profile/sign-in; navigation remains role-based
 */
 (() => {
   "use strict";
@@ -256,36 +256,12 @@
     mount.id = "siteHeader";
     mount.className = "rk-site-header";
     mount.innerHTML = `
-      <header class="rk-top-header" aria-label="Website brand and account controls">
-        <div class="rk-top-inner">
-          <a class="rk-brand" href="index.html" aria-label="RK BlogSphere home">
-            <img id="rkHeaderLogo" class="rk-header-logo-img" src="${DEFAULT_LOGO}" alt="RK BlogSphere logo" style="background:#fff!important;padding:6px;border:1px solid rgba(255,255,255,.95);border-radius:12px;box-shadow:0 3px 12px rgba(0,0,0,.16);box-sizing:border-box">
-            <span class="rk-brand-copy">
-              <strong class="rk-brand-name">RK BlogSphere</strong>
-              <span class="rk-brand-tagline">Read <i>•</i> Learn <i>•</i> Grow</span>
-            </span>
-          </a>
-          <div class="rk-account-tools" aria-label="Website tools and account">
-            <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
-              <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark</span>
-            </button>
-            <label class="rk-language-wrap" for="rkLanguageSelect" title="Translate website content">
-              <span aria-hidden="true">🌐</span>
-              <select id="rkLanguageSelect" class="rk-language-select" aria-label="Website language">
-                <option value="en">English</option><option value="hi">हिन्दी</option><option value="ur">اردو</option>
-                <option value="bn">বাংলা</option><option value="ta">தமிழ்</option><option value="te">తెలుగు</option>
-                <option value="mr">मराठी</option><option value="gu">ગુજરાતી</option><option value="pa">ਪੰਜਾਬੀ</option>
-                <option value="ne">नेपाली</option><option value="es">Español</option><option value="fr">Français</option>
-                <option value="de">Deutsch</option><option value="ar">العربية</option>
-              </select>
-            </label>
-            <span id="rkLanguageStatus" class="rk-language-status" role="status" aria-live="polite" hidden></span>
-            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" aria-haspopup="dialog" aria-controls="rkShareModal">
-              <span class="rk-tool-icon" aria-hidden="true">▦</span><span class="rk-tool-label">QR Share</span>
-            </button>
+      <header class="rk-utility-header" aria-label="Quick website controls">
+        <div class="rk-utility-inner">
+          <div class="rk-utility-controls">
             <div id="rkNotificationWrap" class="rk-notification-wrap">
-              <button id="rkNotificationToggle" class="rk-header-tool rk-notification-toggle" type="button" data-rk-notification-toggle aria-expanded="false" aria-controls="rkNotificationPanel" aria-label="Notifications">
-                <span class="rk-tool-icon" aria-hidden="true">🔔</span><span class="rk-tool-label">Updates</span>
+              <button id="rkNotificationToggle" class="rk-header-tool rk-notification-toggle" type="button" data-rk-notification-toggle aria-expanded="false" aria-controls="rkNotificationPanel" aria-label="Notifications" title="Notifications">
+                <span class="rk-tool-icon" aria-hidden="true">🔔</span><span class="rk-tool-label">Notifications</span>
                 <span id="rkNotificationCount" class="rk-notification-count" hidden>0</span>
               </button>
               <section id="rkNotificationPanel" class="rk-notification-panel" aria-label="Website notifications" hidden>
@@ -293,6 +269,36 @@
                 <div id="rkNotificationList" class="rk-notification-list"><p class="rk-notification-empty">Loading notifications…</p></div>
               </section>
             </div>
+            <label class="rk-language-wrap" for="rkLanguageSelect" title="Website language">
+              <span aria-hidden="true">🌐</span>
+              <select id="rkLanguageSelect" class="rk-language-select" aria-label="Website language">
+                <option value="en">English</option><option value="hi">हिन्दी</option>
+              </select>
+            </label>
+            <span id="rkLanguageStatus" class="rk-language-status" role="status" aria-live="polite" hidden></span>
+            <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
+              <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark mode</span>
+            </button>
+            <button id="rkUtilityLogout" class="rk-header-tool rk-utility-logout" type="button" data-action="logout" hidden>
+              <span class="rk-tool-icon" aria-hidden="true">↪</span><span class="rk-tool-label">Log Out</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <header class="rk-top-header" aria-label="Website brand and account controls">
+        <div class="rk-top-inner">
+          <a class="rk-brand" href="index.html" aria-label="RK BlogSphere home">
+            <img id="rkHeaderLogo" class="rk-header-logo-img" src="${DEFAULT_LOGO}" alt="RK BlogSphere logo">
+            <span class="rk-brand-copy">
+              <strong class="rk-brand-name">RK BlogSphere</strong>
+              <span class="rk-brand-tagline">Read <i>•</i> Learn <i>•</i> Grow</span>
+            </span>
+          </a>
+          <div class="rk-account-tools" aria-label="Website sharing and account">
+            <button id="rkShareToggle" class="rk-header-tool rk-share-toggle" type="button" aria-haspopup="dialog" aria-controls="rkShareModal">
+              <span class="rk-tool-icon" aria-hidden="true">▦</span><span class="rk-tool-label">QR Share</span>
+            </button>
             <div id="authArea" class="rk-auth-area" aria-label="Account controls" aria-live="polite">
               <span class="rk-auth-loading">Checking account…</span>
             </div>
@@ -329,12 +335,14 @@
     `;
     document.body.prepend(mount);
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
-    if (!document.getElementById("rkIOSOriginStyles")) {
-      const themeLink = document.createElement("link");
-      themeLink.id = "rkIOSOriginStyles";
-      themeLink.rel = "stylesheet";
-      themeLink.href = "ios-origin.css";
-      document.head.appendChild(themeLink);
+    // Load the native header skin last so Origin/iOS page styles never restyle
+    // the shared header. This file changes only #siteHeader, not page content.
+    if (!document.getElementById("rkNativeHeaderStyles")) {
+      const headerStyles = document.createElement("link");
+      headerStyles.id = "rkNativeHeaderStyles";
+      headerStyles.rel = "stylesheet";
+      headerStyles.href = "rk-header-native.css?v=20261212-native-header-v1";
+      document.head.appendChild(headerStyles);
     }
     if (!document.getElementById("rkHomeRedesignStyles")) {
       const designLink = document.createElement("link");
@@ -367,13 +375,16 @@
     const area = document.getElementById("authArea");
     if (!area) return;
 
+    const utilityLogout = document.getElementById("rkUtilityLogout");
     if (!context.session?.user) {
+      if (utilityLogout) utilityLogout.hidden = true;
       area.dataset.authState = "guest";
       area.innerHTML = `
         <button class="rk-auth-btn rk-auth-combined" type="button" data-action="login">Sign In / Sign Up</button>
       `;
       return;
     }
+    if (utilityLogout) utilityLogout.hidden = false;
 
     const profile = context.profile || {};
     const fullName = profile.full_name || profile.username || context.session.user.email || "Member";
@@ -386,7 +397,6 @@
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
       <span class="rk-account-name">${escapeHTML(fullName)}</span>
       <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open ${escapeHTML(fullName)} account" title="My Account">${avatar}</a>
-      <button class="rk-auth-btn rk-logout-btn" type="button" data-action="logout">Log Out</button>
     `;
   }
 
@@ -596,7 +606,7 @@
 
 
   const LANGUAGE_STORAGE_KEY = "rkb_site_language";
-  const SUPPORTED_SITE_LANGUAGES = new Set(["en", "hi", "ur", "bn", "ta", "te", "mr", "gu", "pa", "ne", "es", "fr", "de", "ar"]);
+  const SUPPORTED_SITE_LANGUAGES = new Set(["en", "hi"]);
   let siteTranslationBusy = false;
   let siteTranslationObserver = null;
   let siteTranslationQueued = false;

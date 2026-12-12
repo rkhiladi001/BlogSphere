@@ -1,0 +1,48 @@
+{
+  "project": "RK BlogSphere",
+  "update": "Compact top utility header",
+  "version": "2026-12-12-mini-utility-header-v1",
+  "changed_core_files": [
+    "common-header.js",
+    "rk-header-native.css",
+    "TWO_HEADER_UPDATE_README.txt",
+    "TOP_MINI_HEADER_UPDATE_MANIFEST.json",
+    "README_TOP_MINI_HEADER_HI.txt"
+  ],
+  "cache_busted_html_pages": [
+    "404.html",
+    "about.html",
+    "contact.html",
+    "cookie-policy.html",
+    "dashboard.html",
+    "disclaimer.html",
+    "faq.html",
+    "gallery-view.html",
+    "gallery.html",
+    "index.html",
+    "login.html",
+    "phase2-articles.html",
+    "phase2-write.html",
+    "phase3-reader.html",
+    "phase4-account.html",
+    "phase5-admin.html",
+    "phase5-users.html",
+    "phase6-analytics.html",
+    "privacy.html",
+    "reset-password.html",
+    "terms.html",
+    "write.html"
+  ],
+  "features": [
+    "Top mini header",
+    "Notification bell",
+    "English/Hindi selector",
+    "Light/Dark mode",
+    "Sign-in-aware Log Out",
+    "QR Share remains in main brand header",
+    "OriginOS styling excluded from shared header only"
+  ],
+  "database_changes": false,
+  "other_page_content_theme_preserved": true,
+  "new_file": "rk-header-native.css"
+}
