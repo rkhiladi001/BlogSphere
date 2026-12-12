@@ -221,6 +221,28 @@
     };
   }
 
+  async function enforceOptionalMfa(context) {
+    const page = currentPage();
+    if (!context?.session?.user || ["login.html", "reset-password.html"].includes(page)) return false;
+    const db = getClient();
+    if (!db?.auth?.mfa?.getAuthenticatorAssuranceLevel) return false;
+    try {
+      const { data, error } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+      if (error) throw error;
+      if (data?.nextLevel === "aal2" && data?.currentLevel !== "aal2") {
+        try {
+          const returnPath = `${page}${location.search}${location.hash}`;
+          localStorage.setItem("rkb_auth_return_to", returnPath);
+        } catch (_) {}
+        location.replace("login.html?mfa=required");
+        return true;
+      }
+    } catch (error) {
+      console.warn("RK BlogSphere MFA assurance check failed:", error);
+    }
+    return false;
+  }
+
   function createHeader() {
     let mount = document.getElementById("siteHeader");
     if (mount) mount.remove();
@@ -930,6 +952,7 @@
       console.warn("RK BlogSphere header account lookup:", error);
     }
 
+    if (await enforceOptionalMfa(context)) return;
     activeHeaderContext = context;
     renderNavigation(context.role);
     renderAuth(context);
@@ -950,6 +973,7 @@
           try {
             let next = { role: "guest", session: null, profile: null };
             if (session?.user) next = await getAuthContext();
+            if (await enforceOptionalMfa(next)) return;
             activeHeaderContext = next;
             renderNavigation(next.role);
             renderAuth(next);

@@ -9,7 +9,7 @@
   <title>User Management | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="phase5-admin.css?v=20261209-final">
-  <link rel="stylesheet" href="common-header.css?v=20261212-running-message-mobile-v2">
+  <link rel="stylesheet" href="common-header.css?v=20261212-account-security-v1">
   <link rel="stylesheet" href="ios-origin.css?v=20261209-final">
   <link rel="stylesheet" href="phase5-users.css?v=20261209-rebuild1">
 </head>
@@ -107,7 +107,7 @@
           <article><strong>Super Admin</strong><p>Full site governance, user management, role assignment, settings and system access.</p></article>
         </div>
       </section>
-      <p class="um-security-note"><strong>Safety:</strong> Permanent account deletion is intentionally not offered. Your current BlogSphere schema links authored posts and comments to profiles with cascading deletes; suspend/reactivate preserves those records. A suspension blocks new sign-ins/token refreshes, but an already-issued access token can remain valid until expiry.</p>
+      <p class="um-security-note"><strong>Safety:</strong> Permanent account deletion is available only to the signed-in user from My Account → Account Security. The current BlogSphere schema links authored posts and comments to profiles with cascading deletes, so those records are permanently removed with the account. Super Admin cannot delete the last Super Admin account from this self-service flow. Suspend/reactivate continues to preserve user records.</p>
     </div>
   </main>
 
@@ -121,7 +121,7 @@
   <footer><p>© <span id="umYear"></span> RK BlogSphere</p></footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="phase5-users.js?v=20261210-profile-fallback1"></script>
-  <script src="common-header.js?v=20261212-notifications-ticker-ads-v1"></script>
+  <script src="phase5-users.js?v=20261212-account-security-v1"></script>
+  <script src="common-header.js?v=20261212-account-security-v1"></script>
 </body>
 </html>

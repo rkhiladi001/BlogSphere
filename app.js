@@ -1979,6 +1979,14 @@
         const headerSession = window.RK_HEADER?.getSession?.();
         if (headerSession?.user) session = headerSession;
       }
+      if (session?.user && state.db.auth.mfa?.getAuthenticatorAssuranceLevel) {
+        const assurance = await state.db.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!assurance.error && assurance.data?.nextLevel === 'aal2' && assurance.data?.currentLevel !== 'aal2') {
+          try { localStorage.setItem('rkb_auth_return_to', `${page}${location.search}${location.hash}`); } catch (_) {}
+          location.replace('login.html?mfa=required');
+          return;
+        }
+      }
       await handleAuthState(session);
 
       // Support legacy login links and ensure return to the current protected page.

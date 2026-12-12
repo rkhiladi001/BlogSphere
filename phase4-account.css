@@ -186,3 +186,30 @@ align-items:flex-start;
 }
 
 }
+
+
+/* Account security controls */
+.p4-security-intro,.p4-security-help,.p4-danger-card>p{line-height:1.65;opacity:.78}
+.p4-security-block{padding:18px 0;border-top:1px solid rgba(128,128,128,.2)}
+.p4-security-block:first-of-type{border-top:0}
+.p4-security-block h3{margin:0 0 8px;font-size:19px}
+.p4-security-status{font-weight:700;margin:10px 0}
+.p4-security-block button,.p4-danger-card button{padding:11px 16px;border:0;border-radius:10px;background:#512d98;color:#fff;font-weight:800;cursor:pointer}
+.p4-security-block button:disabled,.p4-danger-card button:disabled{opacity:.6;cursor:wait}
+.p4-security-block input,.p4-danger-card input{display:block;width:100%;max-width:520px;box-sizing:border-box;padding:12px 13px;margin:7px 0 12px;border:1px solid rgba(128,128,128,.4);border-radius:10px;background:transparent;color:inherit;font:inherit}
+.p4-mfa-setup{margin-top:18px;padding:18px;border-radius:14px;background:rgba(110,90,190,.08);border:1px solid rgba(110,90,190,.25)}
+.p4-mfa-setup img{display:block;width:min(100%,240px);height:auto;margin:16px auto;padding:10px;background:#fff;border-radius:12px}
+.p4-mfa-setup code{display:block;max-width:100%;overflow-wrap:anywhere;padding:12px;background:rgba(128,128,128,.12);border-radius:8px;user-select:all}
+.p4-mfa-secret-label{font-weight:700}
+.p4-mfa-setup label,.p4-security-block label,.p4-danger-card label{display:block;font-weight:700;margin:14px 0 6px}
+.p4-security-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.p4-security-block button.p4-secondary-button{background:#687386}
+.p4-factor-list{display:grid;gap:10px;margin:12px 0}
+.p4-factor-item{padding:12px;border:1px solid rgba(128,128,128,.25);border-radius:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.p4-factor-item span{font-weight:700}
+.p4-factor-item button{background:#687386;padding:8px 12px}
+.p4-security-message{min-height:20px;margin:9px 0 0;line-height:1.5}
+.p4-danger-card{border:1px solid rgba(190,45,65,.42);background:rgba(190,45,65,.045)}
+.p4-danger-card h2{color:#b42332}
+.p4-danger-card button{background:#b42332}
+@media(max-width:600px){.p4-factor-item{align-items:flex-start;flex-direction:column}.p4-mfa-setup{padding:12px}}

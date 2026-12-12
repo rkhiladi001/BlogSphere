@@ -594,9 +594,275 @@
     });
   }
 
+  // ---------------- ACCOUNT SECURITY: TOTP MFA ----------------
+  let pendingMfaFactorId = null;
+
+  function securityMessage(id, text, isError = false) {
+    const node = $(id);
+    if (!node) return;
+    node.textContent = text || "";
+    node.style.color = isError ? "#b42332" : "";
+  }
+
+  async function loadMfaFactors() {
+    const statusNode = $("p4-mfa-status");
+    const factorsNode = $("p4-mfa-factors");
+    const enableButton = $("p4-mfa-enable");
+    if (!db.auth.mfa || typeof db.auth.mfa.listFactors !== "function") {
+      statusNode.textContent = "Two-step verification is not available in the current Supabase Auth configuration.";
+      enableButton.disabled = true;
+      return;
+    }
+
+    statusNode.textContent = "Checking verification status...";
+    factorsNode.innerHTML = "";
+    try {
+      const { data, error } = await db.auth.mfa.listFactors();
+      if (error) throw error;
+      const allTotpFactors = data?.totp || [];
+      const totpFactors = allTotpFactors.filter(factor => factor.status === "verified");
+      const pendingFactors = allTotpFactors.filter(factor => factor.status !== "verified");
+      if (!totpFactors.length && pendingFactors.length) {
+        statusNode.textContent = "An authenticator setup was started but not verified. Remove the incomplete setup before starting again.";
+        enableButton.hidden = true;
+      } else if (!totpFactors.length) {
+        statusNode.textContent = "Two-step verification is currently off.";
+        enableButton.hidden = false;
+      } else {
+        statusNode.textContent = "Two-step verification is enabled. Your next sign-in will require an authenticator code.";
+        enableButton.hidden = true;
+      }
+
+      pendingFactors.forEach(factor => {
+        const item = document.createElement("div");
+        item.className = "p4-factor-item";
+        const name = document.createElement("span");
+        name.textContent = `${factor.friendly_name || "Authenticator app"} (not verified)`;
+        const discardButton = document.createElement("button");
+        discardButton.type = "button";
+        discardButton.textContent = "Remove incomplete setup";
+        discardButton.addEventListener("click", async () => {
+          discardButton.disabled = true;
+          try {
+            const { error: removeError } = await db.auth.mfa.unenroll({ factorId: factor.id });
+            if (removeError) throw removeError;
+            securityMessage("p4-mfa-message", "Incomplete authenticator setup removed.");
+            await loadMfaFactors();
+          } catch (removeError) {
+            securityMessage("p4-mfa-message", removeError.message || "Could not remove incomplete setup.", true);
+            discardButton.disabled = false;
+          }
+        });
+        item.append(name, discardButton);
+        factorsNode.appendChild(item);
+      });
+
+      totpFactors.forEach(factor => {
+        const item = document.createElement("div");
+        item.className = "p4-factor-item";
+        const name = document.createElement("span");
+        name.textContent = factor.friendly_name || "Authenticator app";
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.textContent = "Remove authenticator";
+        removeButton.addEventListener("click", () => removeMfaFactor(factor.id, removeButton));
+        item.append(name, removeButton);
+        factorsNode.appendChild(item);
+      });
+    } catch (error) {
+      console.error("Could not load MFA factors:", error);
+      statusNode.textContent = "Could not check two-step verification: " + (error.message || "Unknown error");
+      enableButton.disabled = true;
+    }
+  }
+
+  async function beginMfaEnrollment() {
+    const button = $("p4-mfa-enable");
+    button.disabled = true;
+    securityMessage("p4-mfa-message", "Creating your authenticator setup...");
+    try {
+      const { data, error } = await db.auth.mfa.enroll({
+        factorType: "totp",
+        friendlyName: "RK BlogSphere Authenticator"
+      });
+      if (error) throw error;
+      if (!data?.id || !data?.totp?.qr_code || !data?.totp?.secret) {
+        throw new Error("Supabase did not return the authenticator QR code and setup key.");
+      }
+      pendingMfaFactorId = data.id;
+      $("p4-mfa-qr").src = data.totp.qr_code;
+      $("p4-mfa-secret").textContent = data.totp.secret;
+      $("p4-mfa-code").value = "";
+      $("p4-mfa-setup").hidden = false;
+      securityMessage("p4-mfa-message", "Scan the QR code, then enter the current 6-digit code from your app.");
+      $("p4-mfa-code").focus();
+    } catch (error) {
+      console.error("MFA enrollment failed:", error);
+      securityMessage("p4-mfa-message", "Could not start setup: " + (error.message || "Unknown error"), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function verifyMfaEnrollment() {
+    const code = $("p4-mfa-code").value.replace(/\s+/g, "");
+    if (!pendingMfaFactorId) {
+      securityMessage("p4-mfa-message", "Start authenticator setup again.", true);
+      return;
+    }
+    if (!/^\d{6}$/.test(code)) {
+      securityMessage("p4-mfa-message", "Enter the 6-digit code from your authenticator app.", true);
+      return;
+    }
+    const button = $("p4-mfa-verify");
+    button.disabled = true;
+    securityMessage("p4-mfa-message", "Verifying your authenticator code...");
+    try {
+      const challenge = await db.auth.mfa.challenge({ factorId: pendingMfaFactorId });
+      if (challenge.error) throw challenge.error;
+      const verification = await db.auth.mfa.verify({
+        factorId: pendingMfaFactorId,
+        challengeId: challenge.data.id,
+        code
+      });
+      if (verification.error) throw verification.error;
+      pendingMfaFactorId = null;
+      $("p4-mfa-setup").hidden = true;
+      securityMessage("p4-mfa-message", "Two-step verification enabled successfully. Keep access to your authenticator app for future sign-ins.");
+      await loadMfaFactors();
+    } catch (error) {
+      console.error("MFA enrollment verification failed:", error);
+      securityMessage("p4-mfa-message", "Code verification failed: " + (error.message || "Check the code and try again."), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function cancelMfaEnrollment() {
+    if (pendingMfaFactorId) {
+      try {
+        const { error } = await db.auth.mfa.unenroll({ factorId: pendingMfaFactorId });
+        if (error) console.warn("Pending MFA factor cleanup failed:", error);
+      } catch (error) {
+        console.warn("Pending MFA factor cleanup failed:", error);
+      }
+    }
+    pendingMfaFactorId = null;
+    $("p4-mfa-setup").hidden = true;
+    securityMessage("p4-mfa-message", "Authenticator setup cancelled.");
+    await loadMfaFactors();
+  }
+
+  async function removeMfaFactor(factorId, button) {
+    const code = prompt("Enter the current 6-digit code from your authenticator app to remove this device:");
+    if (code === null) return;
+    const cleanCode = code.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(cleanCode)) {
+      securityMessage("p4-mfa-message", "Enter a valid 6-digit authenticator code.", true);
+      return;
+    }
+    button.disabled = true;
+    securityMessage("p4-mfa-message", "Verifying before removing the authenticator...");
+    try {
+      const challenge = await db.auth.mfa.challenge({ factorId });
+      if (challenge.error) throw challenge.error;
+      const verification = await db.auth.mfa.verify({ factorId, challengeId: challenge.data.id, code: cleanCode });
+      if (verification.error) throw verification.error;
+      const { error } = await db.auth.mfa.unenroll({ factorId });
+      if (error) throw error;
+      securityMessage("p4-mfa-message", "Authenticator removed. Two-step verification is off if this was your last authenticator.");
+      await loadMfaFactors();
+    } catch (error) {
+      console.error("MFA removal failed:", error);
+      securityMessage("p4-mfa-message", "Could not remove authenticator: " + (error.message || "Check the code and try again."), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ---------------- ACCOUNT SECURITY: PASSWORD CHANGE ----------------
+  async function changePassword(event) {
+    event.preventDefault();
+    const currentPassword = $("p4-current-password").value;
+    const newPassword = $("p4-new-password").value;
+    const confirmPassword = $("p4-confirm-password").value;
+    if (!currentPassword) return securityMessage("p4-password-message", "Enter your current password.", true);
+    if (newPassword.length < 8) return securityMessage("p4-password-message", "New password must be at least 8 characters.", true);
+    if (newPassword !== confirmPassword) return securityMessage("p4-password-message", "New password and confirmation do not match.", true);
+    if (newPassword === currentPassword) return securityMessage("p4-password-message", "Choose a password different from your current password.", true);
+
+    const button = $("p4-password-submit");
+    button.disabled = true;
+    securityMessage("p4-password-message", "Updating your password...");
+    try {
+      const { error } = await db.auth.updateUser({
+        password: newPassword,
+        current_password: currentPassword
+      });
+      if (error) throw error;
+      $("p4-password-form").reset();
+      securityMessage("p4-password-message", "Password changed successfully. Use the new password next time you sign in.");
+    } catch (error) {
+      console.error("Password change failed:", error);
+      securityMessage("p4-password-message", "Password change failed: " + (error.message || "Check your current password and try again."), true);
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  // ---------------- ACCOUNT SECURITY: SELF-SERVICE DELETION ----------------
+  async function deleteMyAccount() {
+    const phrase = $("p4-delete-confirm").value.trim();
+    if (phrase !== "DELETE MY ACCOUNT") {
+      securityMessage("p4-delete-message", 'Type exactly "DELETE MY ACCOUNT" to continue.', true);
+      return;
+    }
+    if (!confirm("Permanently delete your RK BlogSphere account? This action cannot be undone.")) return;
+
+    const button = $("p4-delete-account");
+    button.disabled = true;
+    securityMessage("p4-delete-message", "Checking your session and deleting your account...");
+    try {
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!sessionData?.session) throw new Error("Your sign-in session has expired. Sign in again.");
+      const { data, error } = await db.functions.invoke("rk-delete-my-account", {
+        body: { confirmation: phrase }
+      });
+      if (error) {
+        let detail = error.message || "Account deletion function failed.";
+        try {
+          const context = error.context;
+          if (context && typeof context.json === "function") {
+            const body = await context.json();
+            if (body?.error) detail = body.error;
+          }
+        } catch (_) {}
+        throw new Error(detail);
+      }
+      if (!data?.success) throw new Error(data?.error || "The account was not deleted.");
+      securityMessage("p4-delete-message", "Your account has been deleted. Returning to the website...");
+      try { await db.auth.signOut({ scope: "local" }); } catch (_) {}
+      setTimeout(() => location.replace("index.html?account_deleted=1"), 900);
+    } catch (error) {
+      console.error("Self-service account deletion failed:", error);
+      securityMessage("p4-delete-message", "Account was not deleted: " + (error.message || "Unknown error"), true);
+      button.disabled = false;
+    }
+  }
+
   async function init() {
     try {
       await getUser();
+
+      if (user && db.auth.mfa?.getAuthenticatorAssuranceLevel) {
+        const assurance = await db.auth.mfa.getAuthenticatorAssuranceLevel();
+        if (!assurance.error && assurance.data?.nextLevel === "aal2" && assurance.data?.currentLevel !== "aal2") {
+          try { localStorage.setItem("rkb_auth_return_to", "phase4-account.html"); } catch (_) {}
+          location.replace("login.html?mfa=required");
+          return;
+        }
+      }
 
       if (!user) {
         status.textContent =
@@ -627,7 +893,8 @@
       await Promise.all([
         loadBookmarks(),
         loadComments(),
-        loadNotifications()
+        loadNotifications(),
+        loadMfaFactors()
       ]);
 
     } catch (error) {
@@ -644,6 +911,11 @@
     saveProfile
   );
   $("p4-avatar-file")?.addEventListener("change", uploadProfilePhoto);
+  $("p4-mfa-enable")?.addEventListener("click", beginMfaEnrollment);
+  $("p4-mfa-verify")?.addEventListener("click", verifyMfaEnrollment);
+  $("p4-mfa-cancel")?.addEventListener("click", cancelMfaEnrollment);
+  $("p4-password-form")?.addEventListener("submit", changePassword);
+  $("p4-delete-account")?.addEventListener("click", deleteMyAccount);
 
   $("p4-refresh-notifications").addEventListener(
     "click",
