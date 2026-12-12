@@ -214,7 +214,7 @@ Refresh Overview
 <!-- USER MANAGEMENT — Super Admin only -->
 <section id="p5-users" class="p5-section" hidden>
   <div class="p5-user-heading">
-    <div><span class="p5-eyebrow">ACCOUNT DIRECTORY</span><h2>User Management</h2><p>Invite users, review full account profiles, control roles and manage account security. Suspension blocks new sign-ins; an already-issued access token can remain valid until it expires.</p></div>
+    <div><span class="p5-eyebrow">ACCOUNT DIRECTORY</span><h2>User Management</h2><p>Invite users, review profiles, change roles, send password resets, suspend, enable/disable and permanently delete accounts. Suspend and Disable are separate controls.</p></div>
     <div class="p5-user-heading-actions"><button id="p5ExportUsers" class="btn secondary" type="button">Export CSV</button><button id="p5RefreshUsers" class="btn" type="button">↻ Refresh Users</button></div>
   </div>
 
@@ -222,6 +222,7 @@ Refresh Overview
     <div><span>Total members</span><strong id="p5UserTotal">0</strong></div>
     <div><span>Active accounts</span><strong id="p5UserActive">0</strong></div>
     <div><span>Suspended</span><strong id="p5UserSuspended">0</strong></div>
+    <div><span>Disabled</span><strong id="p5UserDisabled">0</strong></div>
     <div><span>Email unverified</span><strong id="p5UserUnverified">0</strong></div>
     <div><span>Readers</span><strong id="p5UserReaders">0</strong></div>
     <div><span>Contributors</span><strong id="p5UserContributors">0</strong></div>
@@ -242,14 +243,14 @@ Refresh Overview
   <div class="p5-user-toolbar p5-user-toolbar-complete">
     <label>Search users<input type="search" id="p5UserSearch" placeholder="Name, email, username, phone or user ID"></label>
     <label>Role<select id="p5UserRoleFilter"><option value="">All roles</option><option value="reader">Reader</option><option value="contributor">Contributor</option><option value="author">Author</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
-    <label>Account status<select id="p5UserStatusFilter"><option value="">All accounts</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="unverified">Email not verified</option></select></label>
+    <label>Account status<select id="p5UserStatusFilter"><option value="">All accounts</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="disabled">Disabled</option><option value="unverified">Email not verified</option></select></label>
   </div>
 
   <div class="p5-user-bulkbar">
     <label class="p5-user-select-all"><input type="checkbox" id="p5UsersSelectAll"> Select all visible</label>
     <span id="p5UsersSelectedCount">0 selected</span>
     <button id="p5BulkSuspend" class="btn secondary" type="button">Suspend Selected</button>
-    <button id="p5BulkActivate" class="btn secondary" type="button">Activate Selected</button>
+    <button id="p5BulkActivate" class="btn secondary" type="button">Unsuspend Selected</button>
   </div>
 
   <div class="p5-user-info" id="p5UserInfo" role="status" aria-live="polite">Loading user records…</div>
@@ -263,7 +264,7 @@ Refresh Overview
   </div>
 
   <section class="p5-user-activity-card">
-    <div class="p5-user-heading"><div><span class="p5-eyebrow">SECURITY HISTORY</span><h3>User Management Activity</h3><p>Role changes, invitations, profile edits, verification and account status actions.</p></div><button id="p5UserActivityRefresh" class="btn secondary" type="button">Refresh Activity</button></div>
+    <div class="p5-user-heading"><div><span class="p5-eyebrow">SECURITY HISTORY</span><h3>User Management Activity</h3><p>Role changes, invitations, profile edits, password resets, deletion and account status actions.</p></div><button id="p5UserActivityRefresh" class="btn secondary" type="button">Refresh Activity</button></div>
     <div class="p5-table-wrap"><table class="p5-table p5-user-activity-table"><thead><tr><th>Action</th><th>Target user</th><th>Details</th><th>Time</th></tr></thead><tbody id="p5UserActivityTable"><tr><td colspan="4">No activity loaded yet.</td></tr></tbody></table></div>
   </section>
 </section>
@@ -605,8 +606,8 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="phase5-admin.js?v=20261212-vault-media-sections-v1"></script>
+<script src="phase5-admin.js?v=20261212-user-controls-v2"></script>
 
-<script src="common-header.js?v=20261212-account-security-v1"></script>
+<script src="common-header.js?v=20261212-user-controls-v2"></script>
 </body>
 </html>

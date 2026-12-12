@@ -71,7 +71,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="common-header.js?v=20261212-account-security-v1"></script>
+  <script src="common-header.js?v=20261212-user-controls-v2"></script>
   <script>
   (() => {
     'use strict';
@@ -130,6 +130,15 @@
       }
     }
 
+    async function ensureAccountEnabled(db, userId) {
+      const { data, error } = await db.from('profiles').select('is_active').eq('id', userId).maybeSingle();
+      if (error) throw new Error('Could not verify account status. Please try again. ' + error.message);
+      if (!data || data.is_active === false) {
+        try { await db.auth.signOut({ scope: 'local' }); } catch (_) {}
+        throw new Error('This account is disabled by the website administrator. Contact RK BlogSphere support.');
+      }
+    }
+
     function finishSignIn() {
       showMessage('Sign in successful. Opening your page…');
       const destination = getReturnPath();
@@ -157,6 +166,10 @@
         const db = getClient();
         const { error } = await db.auth.mfa.challengeAndVerify({ factorId: pendingMfaFactorId, code });
         if (error) throw error;
+        const { data: sessionData, error: sessionError } = await db.auth.getSession();
+        if (sessionError) throw sessionError;
+        if (!sessionData?.session?.user?.id) throw new Error('Your login session expired. Please sign in again.');
+        await ensureAccountEnabled(db, sessionData.session.user.id);
         pendingMfaFactorId = null;
         finishSignIn();
       } catch (error) {
@@ -220,6 +233,7 @@
         }
         if (!result.data?.session?.user) throw new Error('No active sign-in session was returned. Verify your email address and try again.');
         if (mode === 'login') {
+          await ensureAccountEnabled(db, result.data.session.user.id);
           const { data: factorData, error: factorError } = await db.auth.mfa.listFactors();
           if (factorError) {
             await db.auth.signOut({ scope: 'local' });

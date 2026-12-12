@@ -367,13 +367,14 @@ function userRole(user) {
 }
 
 function userIsSuspended(user) {
-  if (user.is_suspended === true) return true;
+  if (typeof user?.is_suspended === "boolean") return user.is_suspended;
   if (!user.banned_until) return false;
   const date = new Date(user.banned_until);
   return !Number.isNaN(date.getTime()) && date.getTime() > Date.now();
 }
 
 function userStatus(user) {
+  if (user?.is_active === false) return "disabled";
   return userIsSuspended(user) ? "suspended" : "active";
 }
 
@@ -396,13 +397,13 @@ async function loadUsers() {
       // Safe fallback: the profiles RLS policy allows directory reads only for Super Admin.
       // Auth-only metadata is left explicitly unavailable rather than guessed.
       const { data, error } = await db.from("profiles")
-        .select("id,email,username,full_name,bio,avatar_url,role,phone,created_at,updated_at")
+        .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,created_at,updated_at")
         .order("created_at", { ascending: false });
       if (error) throw new Error(`Secure user service: ${edgeError.message}. Profiles fallback also failed: ${error.message}`);
       userListProfileFallback = true;
       users = (Array.isArray(data) ? data : []).map(profile => ({
         ...profile, email_confirmed_at: null, last_sign_in_at: null,
-        banned_until: null, is_suspended: false, auth_metadata_unavailable: true
+        banned_until: null, is_suspended: false, is_active: profile.is_active !== false, auth_metadata_unavailable: true
       }));
       setText("p5UserInfo", `Loaded ${users.length} profile(s). Auth status and management actions are unavailable until the rk-user-admin Supabase Edge Function is deployed.`);
     }
@@ -421,7 +422,8 @@ async function loadUsers() {
 function renderUserStats() {
   const count = role => users.filter(user => userRole(user) === role).length;
   setText("p5UserTotal", users.length);
-  setText("p5UserActive", userListProfileFallback ? "—" : users.filter(user => !userIsSuspended(user)).length);
+  setText("p5UserActive", userListProfileFallback ? "—" : users.filter(user => user.is_active !== false && !userIsSuspended(user)).length);
+  setText("p5UserDisabled", userListProfileFallback ? "—" : users.filter(user => user.is_active === false).length);
   setText("p5UserSuspended", userListProfileFallback ? "—" : users.filter(userIsSuspended).length);
   setText("p5UserUnverified", userListProfileFallback ? "—" : users.filter(user => !user.email_confirmed_at).length);
   setText("p5UserReaders", count("reader"));
@@ -441,9 +443,14 @@ function visibleFilteredUsers() {
     const role = userRole(user);
     const status = userStatus(user);
     const verified = !!user.email_confirmed_at;
+    const statusMatch = !statusFilter
+      || (statusFilter === "unverified" ? !verified
+        : statusFilter === "disabled" ? user.is_active === false
+        : statusFilter === "suspended" ? userIsSuspended(user)
+        : (user.is_active !== false && !userIsSuspended(user)));
     return (!search || haystack.includes(search))
       && (!roleFilter || role === roleFilter)
-      && (userListProfileFallback ? !statusFilter : (!statusFilter || (statusFilter === "unverified" ? !verified : status === statusFilter)));
+      && (userListProfileFallback ? !statusFilter : statusMatch);
   });
 }
 
@@ -466,6 +473,7 @@ function renderUsers() {
       ? `<img class="p5-user-avatar" src="${escapeHTML(user.avatar_url)}" alt="" loading="lazy">`
       : `<span class="p5-user-avatar p5-user-avatar-fallback">${escapeHTML((user.full_name || user.username || "U").trim().slice(0,1).toUpperCase())}</span>`;
     const suspended = userIsSuspended(user);
+    const disabled = user.is_active === false;
     const verified = !!user.email_confirmed_at;
     const authKnown = !userListProfileFallback;
     const isSelf = String(user.id) === String(superAdminUserId);
@@ -475,15 +483,17 @@ function renderUsers() {
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
-      <td data-label="Status"><span class="p5-user-status ${authKnown ? (suspended ? "is-suspended" : "is-active") : ""}">${authKnown ? (suspended ? "Suspended" : "Active") : "Profile listed"}</span></td>
+      <td data-label="Status"><span class="p5-user-status ${authKnown ? (disabled ? "is-disabled" : (suspended ? "is-suspended" : "is-active")) : ""}">${authKnown ? (disabled ? `Disabled${suspended ? " · Suspended" : ""}` : (suspended ? "Suspended" : "Active")) : "Profile listed"}</span></td>
       <td data-label="Last sign-in">${authKnown ? escapeHTML(formatDate(user.last_sign_in_at)) : "Not available"}</td>
       <td data-label="Joined">${escapeHTML(formatDate(user.created_at))}</td>
       <td data-label="Actions"><div class="p5-user-actions">
         <button class="btn secondary" type="button" data-user-view="${escapeHTML(user.id)}">View / Edit</button>
         <button class="btn" type="button" data-role-save="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>Save Role</button>
-        <button class="btn ${suspended ? "" : "secondary"}" type="button" data-user-action="${suspended ? "activate" : "suspend"}" data-user-id="${escapeHTML(user.id)}" ${isSelf ? "disabled" : ""}>${suspended ? "Activate" : "Suspend"}</button>
+        <button class="btn ${suspended ? "" : "secondary"}" type="button" data-user-action="${suspended ? "activate" : "suspend"}" data-user-id="${escapeHTML(user.id)}" ${isSelf || userRole(user) === "super_admin" || userListProfileFallback ? "disabled" : ""}>${suspended ? "Unsuspend" : "Suspend"}</button>
+        <button class="btn secondary" type="button" data-user-action="${disabled ? "enable" : "disable"}" data-user-id="${escapeHTML(user.id)}" ${isSelf || userRole(user) === "super_admin" || userListProfileFallback ? "disabled" : ""}>${disabled ? "Enable" : "Disable"}</button>
         ${verified ? "" : `<button class="btn secondary" type="button" data-user-action="verify" data-user-id="${escapeHTML(user.id)}">Verify Email</button>`}
-        <button class="btn secondary" type="button" data-user-action="reset" data-user-id="${escapeHTML(user.id)}" ${user.email ? "" : "disabled"}>Send Password Reset</button>
+        <button class="btn secondary" type="button" data-user-action="reset" data-user-id="${escapeHTML(user.id)}" ${user.email && !userListProfileFallback ? "" : "disabled"}>Reset Password</button>
+        <button class="btn secondary p5-user-delete" type="button" data-user-action="delete" data-user-id="${escapeHTML(user.id)}" ${isSelf || userListProfileFallback ? "disabled" : ""}>Delete Account</button>
       </div></td>
     </tr>`;
   }).join("");
@@ -501,6 +511,9 @@ function handleUserTableAction(event) {
   const actionName = action.dataset.userAction;
   if (actionName === "suspend") setUserStatus(id, "suspended");
   if (actionName === "activate") setUserStatus(id, "active");
+  if (actionName === "disable") setUserEnabled(id, false);
+  if (actionName === "enable") setUserEnabled(id, true);
+  if (actionName === "delete") deleteManagedUser(id);
   if (actionName === "verify") verifyUserEmail(id);
   if (actionName === "reset") sendUserPasswordReset(id);
 }
@@ -549,7 +562,7 @@ function showUserDetails(userId) {
   const fields = [
     ["User ID", user.id], ["Email", user.email], ["Role", userRole(user).replaceAll("_", " ")],
     ["Email verified", userListProfileFallback ? "Not available until Edge Function deployment" : (user.email_confirmed_at ? formatDate(user.email_confirmed_at) : "No")],
-    ["Account status", userListProfileFallback ? "Not available until Edge Function deployment" : (userIsSuspended(user) ? "Suspended" : "Active")],
+    ["Account status", userListProfileFallback ? "Not available until Edge Function deployment" : (user.is_active === false ? `Disabled${userIsSuspended(user) ? " · Suspended" : ""}` : (userIsSuspended(user) ? "Suspended" : "Active"))],
     ["Last sign-in", userListProfileFallback ? "Not available" : formatDate(user.last_sign_in_at)], ["Joined", formatDate(user.created_at)],
     ["Last updated", formatDate(user.updated_at)]
   ];
@@ -623,6 +636,40 @@ async function setUserStatus(userId, status) {
   } catch (error) { message("Account status update failed: " + error.message); }
 }
 
+async function setUserEnabled(userId, enabled) {
+  if (userListProfileFallback) { message("Enable/Disable requires deployment of the rk-user-admin Edge Function."); return; }
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!target) return;
+  if (String(userId) === String(superAdminUserId)) { message("Your own account cannot be disabled."); return; }
+  const prompt = enabled
+    ? `Enable ${target.email || "this account"}? It will remain suspended if Suspend is still active.`
+    : `Disable ${target.email || "this account"}? Website access and sign-in will be blocked.`;
+  if (!confirm(prompt)) return;
+  try {
+    message(enabled ? "Enabling account…" : "Disabling account…");
+    await callUserAdmin("set_enabled", { user_id:userId, enabled });
+    message(enabled ? "Account enabled." : "Account disabled.");
+    await loadUsers(); await loadUserActivity();
+  } catch (error) { message("Enable/Disable failed: " + error.message); }
+}
+
+async function deleteManagedUser(userId) {
+  if (userListProfileFallback) { message("Account deletion requires deployment of the rk-user-admin Edge Function."); return; }
+  const target = users.find(user => String(user.id) === String(userId));
+  if (!target) return;
+  if (String(userId) === String(superAdminUserId)) { message("You cannot delete your own account from User Management."); return; }
+  const expected = `DELETE ${target.email || target.id}`;
+  const typed = prompt(`Permanently delete ${target.email || target.id}? This removes the Auth account and owned uploads. Linked articles/comments follow existing database cascade rules. This cannot be undone.\n\nType exactly: ${expected}`);
+  if (typed === null) return;
+  if (typed.trim() !== expected) { message("Deletion cancelled: confirmation text did not match."); return; }
+  try {
+    message("Deleting account and owned files securely…");
+    const result = await callUserAdmin("delete_user", { user_id:userId, confirmation:expected });
+    message(`Account permanently deleted. Removed ${result.removed_storage_files || 0} owned storage file(s).`);
+    await loadUsers(); await loadUserActivity(); await loadOverview(); await loadLogs();
+  } catch (error) { message("Account deletion failed: " + error.message); }
+}
+
 async function verifyUserEmail(userId) {
   if (userListProfileFallback) { message("Email verification control requires deployment of the rk-user-admin Supabase Edge Function."); return; }
   const target = users.find(user => String(user.id) === String(userId));
@@ -691,7 +738,7 @@ async function loadUserActivity() {
 }
 
 function exportUsersCSV() {
-  const columns = ["id", "full_name", "username", "email", "phone", "role", "email_confirmed_at", "last_sign_in_at", "created_at", "banned_until"];
+  const columns = ["id", "full_name", "username", "email", "phone", "role", "email_confirmed_at", "last_sign_in_at", "created_at", "banned_until", "is_active", "is_suspended"];
   const quote = value => `"${String(value ?? "").replaceAll('"', '""')}"`;
   const csv = [columns.join(","), ...users.map(user => columns.map(key => quote(key === "role" ? userRole(user) : user[key])).join(","))].join("\r\n");
   const blob = new Blob(["\ufeff" + csv], {type:"text/csv;charset=utf-8;"});

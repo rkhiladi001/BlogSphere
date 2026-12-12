@@ -206,12 +206,17 @@
     try {
       const result = await db
         .from("profiles")
-        .select("role,full_name,username,avatar_url")
+        .select("role,full_name,username,avatar_url,is_active")
         .eq("id", session.user.id)
         .maybeSingle();
       if (!result.error) profile = result.data || null;
     } catch (error) {
       console.warn("RK BlogSphere profile lookup:", error);
+    }
+
+    if (profile && profile.is_active === false) {
+      try { await db.auth.signOut({ scope: "local" }); } catch (error) { console.warn("Disabled account local sign-out:", error); }
+      return { role: "guest", session: null, profile: null, disabled: true };
     }
 
     return {

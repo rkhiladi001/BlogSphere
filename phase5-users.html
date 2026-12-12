@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="phase5-admin.css?v=20261209-final">
   <link rel="stylesheet" href="common-header.css?v=20261212-account-security-v1">
   <link rel="stylesheet" href="ios-origin.css?v=20261209-final">
-  <link rel="stylesheet" href="phase5-users.css?v=20261209-rebuild1">
+  <link rel="stylesheet" href="phase5-users.css?v=20261212-admin-controls-v2">
 </head>
 <body>
   <header class="topbar p5-topbar">
@@ -31,7 +31,7 @@
       <div>
         <p class="um-kicker">SUPER ADMIN • MEMBER OPERATIONS</p>
         <h1>User Management</h1>
-        <p>Manage member profiles, roles, account access and security from one protected workspace.</p>
+        <p>Manage member profiles, role changes, password resets, suspend/enable/disable controls and permanent account deletion from one protected workspace.</p>
       </div>
       <div class="um-hero-actions">
         <a class="um-btn um-btn-light" href="phase5-admin.html">← Back to Super Admin</a>
@@ -46,6 +46,7 @@
         <article class="um-stat"><span>Total Members</span><strong id="umTotal">0</strong><small id="umTotalLabel">Auth accounts</small></article>
         <article class="um-stat"><span>Active</span><strong id="umActive">0</strong><small>Can sign in</small></article>
         <article class="um-stat"><span>Suspended</span><strong id="umSuspended">0</strong><small>Sign-in blocked</small></article>
+        <article class="um-stat"><span>Disabled</span><strong id="umDisabled">0</strong><small>Website access blocked</small></article>
         <article class="um-stat"><span>Email Unverified</span><strong id="umUnverified">0</strong><small>Awaiting confirmation</small></article>
         <article class="um-stat"><span>Readers</span><strong id="umReaders">0</strong><small>Including legacy users</small></article>
         <article class="um-stat"><span>Writers & Staff</span><strong id="umWriters">0</strong><small>Contributor to Super Admin</small></article>
@@ -70,14 +71,14 @@
         <div class="um-filters">
           <label class="um-search">Search<input id="umSearch" type="search" placeholder="Name, email, username, phone or ID"></label>
           <label>Role<select id="umRoleFilter"><option value="">All roles</option><option value="reader">Reader</option><option value="contributor">Contributor</option><option value="author">Author</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="super_admin">Super Admin</option></select></label>
-          <label>Status<select id="umStatusFilter"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="unverified">Email unverified</option></select></label>
+          <label>Status<select id="umStatusFilter"><option value="">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="disabled">Disabled</option><option value="unverified">Email unverified</option></select></label>
         </div>
         <div class="um-bulkbar">
           <label class="um-check"><input type="checkbox" id="umSelectAll"> Select visible users</label>
           <span id="umSelectedCount">0 selected</span>
           <div class="um-bulk-actions">
             <button class="um-btn um-btn-outline" id="umBulkSuspend" type="button">Suspend selected</button>
-            <button class="um-btn um-btn-outline" id="umBulkActivate" type="button">Activate selected</button>
+            <button class="um-btn um-btn-outline" id="umBulkActivate" type="button">Unsuspend selected</button>
           </div>
         </div>
         <div class="um-table-wrap">
@@ -107,7 +108,7 @@
           <article><strong>Super Admin</strong><p>Full site governance, user management, role assignment, settings and system access.</p></article>
         </div>
       </section>
-      <p class="um-security-note"><strong>Safety:</strong> Permanent account deletion is available only to the signed-in user from My Account → Account Security. The current BlogSphere schema links authored posts and comments to profiles with cascading deletes, so those records are permanently removed with the account. Super Admin cannot delete the last Super Admin account from this self-service flow. Suspend/reactivate continues to preserve user records.</p>
+      <p class="um-security-note"><strong>Safety:</strong> Delete Account permanently removes the selected Auth account and owned uploads; linked posts/comments follow the database foreign-key rules. The signed-in Super Admin cannot delete or disable their own account, and the last Super Admin is protected. Suspend and Disable are separate controls; Reset Password sends a secure reset email to the registered address.</p>
     </div>
   </main>
 
@@ -121,7 +122,7 @@
   <footer><p>© <span id="umYear"></span> RK BlogSphere</p></footer>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="phase5-users.js?v=20261212-account-security-v1"></script>
-  <script src="common-header.js?v=20261212-account-security-v1"></script>
+  <script src="phase5-users.js?v=20261212-admin-controls-v2"></script>
+  <script src="common-header.js?v=20261212-user-controls-v2"></script>
 </body>
 </html>

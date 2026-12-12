@@ -425,7 +425,7 @@
       // an already-authenticated member from entering the Dashboard.
       const profileRequest = state.db
         .from('profiles')
-        .select('id,role,full_name,username,avatar_url')
+        .select('id,role,full_name,username,avatar_url,is_active')
         .eq('id', state.session.user.id)
         .maybeSingle();
       const timeout = new Promise((_, reject) =>
@@ -434,6 +434,13 @@
       const { data, error } = await Promise.race([profileRequest, timeout]);
       if (error) throw error;
       state.profile = data || null;
+      if (state.profile && state.profile.is_active === false) {
+        try { await state.db.auth.signOut({ scope: 'local' }); } catch (signOutError) { console.warn('Disabled account sign-out failed:', signOutError); }
+        state.session = null;
+        state.profile = null;
+        setStatus('This account has been disabled by the website administrator. Contact RK BlogSphere support.');
+        return null;
+      }
       return state.profile;
     } catch (error) {
       console.error('Profile loading error:', error);
@@ -1903,6 +1910,7 @@
     }
 
     await loadProfile();
+    if (!state.session?.user) return;
     renderAuth();
     setupPageAccess();
     if ($('dashboardAuthStatus')) {
