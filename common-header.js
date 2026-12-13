@@ -1230,6 +1230,19 @@
     return value == null ? "" : (typeof value === "string" ? value : String(value));
   }
 
+  // Supabase may return this setting as a text value or as a JSONB string.
+  // Normalize both shapes so the public logo always resolves to a usable URL.
+  function normalizeSiteLogoURL(value) {
+    if (value && typeof value === "object") {
+      value = value.site_logo_url ?? value.value ?? "";
+    }
+    let logoURL = settingValue(value).trim();
+    if (logoURL.startsWith('"') && logoURL.endsWith('"')) {
+      try { logoURL = JSON.parse(logoURL); } catch (_) {}
+    }
+    return /^https:\/\/[^\s]+$/i.test(String(logoURL || "")) ? String(logoURL).trim() : "";
+  }
+
   let siteLogoObserver = null;
   let currentSiteLogoURL = "";
 
@@ -1358,17 +1371,44 @@ const SITE_LOGO_SELECTOR = [
   }
 
   async function loadPublicSiteLogo(db) {
+    // Preferred path: a narrowly-scoped SECURITY DEFINER RPC that exposes only
+    // the current logo URL to visitors (not the complete site_settings table).
     try {
       const { data, error } = await db.rpc("get_public_site_logo");
       if (error) throw error;
-      const logoURL = settingValue(data).trim();
-      if (logoURL && /^https:\/\/[^\s]+$/i.test(logoURL)) {
+      const logoURL = normalizeSiteLogoURL(data);
+      if (logoURL) {
         applySiteLogoEverywhere(logoURL);
         return true;
       }
     } catch (error) {
-      console.warn("RK BlogSphere public logo RPC unavailable; trying protected settings for signed-in admins:", error);
+      console.warn("RK BlogSphere public logo RPC unavailable; trying the single-setting fallback:", error);
     }
+
+    // Compatibility fallback for deployments where anon SELECT on this one
+    // setting is permitted. Never request the full site_settings table here.
+    try {
+      const { data, error } = await db.from("site_settings")
+        .select("value")
+        .eq("key", "site_logo_url")
+        .maybeSingle();
+      if (error) throw error;
+      const logoURL = normalizeSiteLogoURL(data?.value);
+      if (logoURL) {
+        applySiteLogoEverywhere(logoURL);
+        return true;
+      }
+    } catch (error) {
+      console.warn("RK BlogSphere single-setting logo lookup unavailable; using this browser's cached logo:", error);
+    }
+
+    try {
+      const cachedLogo = normalizeSiteLogoURL(localStorage.getItem("rkb_site_logo_url"));
+      if (cachedLogo) {
+        applySiteLogoEverywhere(cachedLogo);
+        return true;
+      }
+    } catch (_) {}
     return false;
   }
 
@@ -1487,10 +1527,13 @@ const SITE_LOGO_SELECTOR = [
     if (footerCopyrightName && settingValue(settings.site_name).trim()) {
       footerCopyrightName.textContent = settingValue(settings.site_name).trim();
     }
-    const logoURL = settingValue(settings.site_logo_url).trim();
-    if (logoURL && /^https?:\/\//i.test(logoURL)) {
-      applySiteLogoEverywhere(logoURL);
+    let logoURL = normalizeSiteLogoURL(settings.site_logo_url);
+    if (!logoURL) {
+      try {
+        logoURL = normalizeSiteLogoURL(localStorage.getItem("rkb_site_logo_url"));
+      } catch (_) {}
     }
+    if (logoURL) applySiteLogoEverywhere(logoURL);
     if (logo) logo.dataset.rkSiteLogo = "true";
     if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
 
@@ -2324,6 +2367,12 @@ const SITE_LOGO_SELECTOR = [
       );
     }
     renderFooter(context.role);
+    try {
+      const cachedLogoAfterFooter = String(localStorage.getItem("rkb_site_logo_url") || "").trim();
+      if (cachedLogoAfterFooter && /^https?:\/\//i.test(cachedLogoAfterFooter)) {
+        applySiteLogoEverywhere(cachedLogoAfterFooter);
+      }
+    } catch (_) {}
     applyDisplayMode(getInitialDisplayMode());
     await Promise.allSettled([
       applySiteSettings(),
