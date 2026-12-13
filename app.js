@@ -804,7 +804,7 @@
       const allRows = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        let query = state.db.from('posts').select('id,title,subtitle,excerpt,cover_image,image_url,status,author_id,author_name,category_id,created_at,featured').eq('status', 'published');
+        let query = state.db.from('posts').select('id,title,subtitle,excerpt,cover_image,status,author_id,author_name,category_id,created_at,featured').eq('status', 'published');
         if (sort === 'oldest') query = query.order('created_at', { ascending: true });
         else if (sort === 'title') query = query.order('title', { ascending: true });
         else query = query.order('created_at', { ascending: false });
