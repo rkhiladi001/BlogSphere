@@ -10,8 +10,8 @@
   const MAX_BATCH_FILES = 30;
   // Smaller pages make mobile Gallery browsing much faster.
   const PAGE_SIZE = 24;
-  const ROLE_CAN_MANAGE = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
-  const ROLE_CAN_UPLOAD = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
+  const ROLE_CAN_MANAGE = new Set(["super_admin"]);
+  const ROLE_CAN_UPLOAD = new Set(["super_admin"]);
 
   const ALLOWED = new Map([
     ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"],
@@ -130,11 +130,11 @@
       role = String(result.data?.role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
       if (["superadmin", "super_administrator"].includes(role)) role = "super_admin";
     }
-    const canEdit = Boolean(user) && (role === "super_admin" || ROLE_CAN_UPLOAD.has(role) || role === "user" || role === "reader");
-    if (ui.panel) ui.panel.hidden = !canEdit;
-    if (ui.folderPanel) ui.folderPanel.hidden = !canEdit;
-    if (ui.advancedPanel) ui.advancedPanel.hidden = !canEdit;
-    return canEdit;
+    const isSuperAdmin = Boolean(user) && role === "super_admin";
+    if (ui.panel) ui.panel.hidden = !isSuperAdmin;
+    if (ui.folderPanel) ui.folderPanel.hidden = !isSuperAdmin;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSuperAdmin;
+    return isSuperAdmin;
   }
 
   function folderPath(folderId, seen = new Set()) {
@@ -1446,6 +1446,11 @@ async function toggleViewerFullscreen() {
     }
     try {
       await readUser();
+      if (!user) { requireLogin(); return; }
+      if (role !== "super_admin") {
+        location.replace("dashboard.html");
+        return;
+      }
       if (shell) shell.hidden = false;
       await Promise.all([loadFolders(), loadItems(true)]);
     } catch (error) {

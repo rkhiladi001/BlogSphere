@@ -112,7 +112,6 @@
     if (canManageCategories()) features.push(['▦','Category Manager','Create and manage website article categories.','#dbCategoriesPanel']);
     if (isAdminOrSuper()) {
       features.push(['▤','All Articles & Studio','Write, edit and publish stories in the studio.','write.html']);
-      features.push(['▥','Website Analytics','View site traffic, engagement and activity.','phase6-analytics.html']);
     }
     if (isSuperAdmin()) {
       features.push(['♙','User Management','Manage user accounts and assigned roles.','phase5-admin.html']);
@@ -124,8 +123,7 @@
     if (isWriter()) nav.splice(1,0,['✍','Write Article','write.html']);
     if (canModerate()) nav.push(['✓','Moderation','#dbModerationPanel']);
     if (canManageCategories()) nav.push(['▦','Categories','#dbCategoriesPanel']);
-    if (isAdminOrSuper()) nav.push(['▥','Analytics','phase6-analytics.html']);
-    if (isSuperAdmin()) nav.push(['🔐','Private Vault','phase5-admin.html#p5-vault']);
+    if (isSuperAdmin()) nav.push(['🖼️','Gallery','gallery.html'],['▥','Analytics','phase6-analytics.html'],['🔐','Private Vault','phase5-admin.html#p5-vault']);
     $('dbQuickNav').innerHTML = nav.map(([icon,label,href]) => `<a class="db-quick-link" href="${href}"><span class="db-quick-icon">${icon}</span>${escapeHTML(label)}</a>`).join('');
   }
 
