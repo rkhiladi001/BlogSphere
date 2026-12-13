@@ -2325,32 +2325,51 @@
     setupHeaderTools();
     setupAuthActions();
 
-    // Render navigation & footer immediately so the 3rd header is never blank during session check
-    renderNavigation("guest");
-    renderFooter("guest");
-    applyDisplayMode(getInitialDisplayMode());
-
-    let context = { role: "guest", session: null, profile: null };
+    // 1. Instant non-blocking first paint so 3rd navigation bar & account controls never hang
+    let cachedRole = "guest";
     try {
-      context = await Promise.race([
-        getAuthContext(),
-        new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 4500))
-      ]);
-    } catch (error) {
-      console.warn("RK BlogSphere header account lookup:", error);
-    }
+      const savedRole = localStorage.getItem("rkb_cached_header_role");
+      if (savedRole && Object.prototype.hasOwnProperty.call(ROLE_NAMES, savedRole)) {
+        cachedRole = savedRole;
+      }
+    } catch (_) {}
 
-    if (await enforceOptionalMfa(context)) return;
-    activeHeaderContext = context;
-    renderNavigation(context.role);
-    renderAuth(context);
-    renderFooter(context.role);
+    renderNavigation(cachedRole);
+    renderAuth({ role: "guest", session: null, profile: null });
+    renderFooter(cachedRole);
     applyDisplayMode(getInitialDisplayMode());
-    await Promise.allSettled([
-      applySiteSettings(),
-      loadHeaderNotifications(context)
-    ]);
-    subscribeHeaderNotifications(context);
+
+    // 2. Background non-blocking session, profile, badges & site settings sync
+    (async () => {
+      let context = { role: "guest", session: null, profile: null };
+      try {
+        context = await Promise.race([
+          getAuthContext(),
+          new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 3500))
+        ]);
+      } catch (error) {
+        console.warn("RK BlogSphere header account lookup:", error);
+      }
+
+      if (await enforceOptionalMfa(context)) return;
+      activeHeaderContext = context;
+      try {
+        if (context.session?.user) localStorage.setItem("rkb_cached_header_role", context.role || "user");
+        else localStorage.removeItem("rkb_cached_header_role");
+      } catch (_) {}
+
+      renderNavigation(context.role);
+      renderAuth(context);
+      renderFooter(context.role);
+      mountUserAccountRequestStudio(context);
+      lockUsernameFieldsOnPage();
+
+      await Promise.allSettled([
+        applySiteSettings(),
+        loadHeaderNotifications(context)
+      ]);
+      subscribeHeaderNotifications(context);
+    })();
 
     const authClient = getClient();
     if (authClient && !window.__rkHeaderAuthListener) {
