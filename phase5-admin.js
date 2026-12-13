@@ -171,10 +171,6 @@ async function initialize() {
 
     if (appBox) appBox.hidden = false;
     hideMessage();
-    const p5Heading = document.querySelector(".p5-heading h1");
-    if (p5Heading && !p5Heading.querySelector(".rk-verify-tick")) {
-      p5Heading.insertAdjacentHTML("beforeend", ` <span class="rk-verify-tick rk-tick-gold" title="Permanent Super Admin Golden Verification" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 3px #fef3c7;vertical-align:middle;"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5 10.5 8.2 14.2 15.5 6.5"/></svg></span>`);
-    }
 
     // Footer year is optional on older copies of phase5-admin.html.
     setText("p5Year", new Date().getFullYear());
@@ -189,7 +185,7 @@ async function initialize() {
     await loadUserActivity();
     await loadLogs();
     await loadSettings();
-    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : (location.hash === "#p5-requests" ? "requests" : "")));
+    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
@@ -225,7 +221,6 @@ function setupNavigation() {
       if (section === "articles") loadArticles();
       if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
       if (section === "ads") { loadSettings(); }
-      if (section === "requests") { loadVerificationAndRequestsPanel(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -264,10 +259,6 @@ function setupEvents() {
   bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
-  bind("p5RefreshRequestsBtn", "click", loadVerificationAndRequestsPanel);
-  bind("p5SaveSuperAdminUsernameBtn", "click", saveSuperAdminOwnUsername);
-  bind("p5ApplyUserBadgeBtn", "click", applyDirectUserBadge);
-  bind("p5UserRequestsTableWrap", "click", handleUserRequestTableAction);
   bind("p5SaveColors", "click", saveColors);
   bind("p5SaveHeaderAppearance", "click", saveHeaderAppearance);
   bind("p5ResetHeaderAppearance", "click", resetHeaderAppearance);
@@ -450,16 +441,9 @@ async function loadUsers() {
     } catch (edgeError) {
       // Safe fallback: the profiles RLS policy allows directory reads only for Super Admin.
       // Auth-only metadata is left explicitly unavailable rather than guessed.
-      let { data, error } = await db.from("profiles")
-        .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,verification_badge,created_at,updated_at")
+      const { data, error } = await db.from("profiles")
+        .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,created_at,updated_at")
         .order("created_at", { ascending: false });
-      if (error) {
-        const retry = await db.from("profiles")
-          .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,created_at,updated_at")
-          .order("created_at", { ascending: false });
-        data = retry.data;
-        error = retry.error;
-      }
       if (error) throw new Error(`Secure user service: ${edgeError.message}. Profiles fallback also failed: ${error.message}`);
       userListProfileFallback = true;
       users = (Array.isArray(data) ? data : []).map(profile => ({
@@ -540,7 +524,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_RENDER_TICK ? window.RK_RENDER_TICK(role === "super_admin" ? "gold" : (user.verification_badge || "none")) : ""}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
@@ -632,7 +616,7 @@ function showUserDetails(userId) {
     <form id="p5UserEditForm" class="p5-user-edit-form" data-edit-user-id="${escapeHTML(user.id)}">
       <h4>Edit Profile Details</h4>
       <label>Full name<input id="p5EditFullName" maxlength="80" value="${escapeHTML(user.full_name || "")}" required></label>
-      ${userRole(user) === "super_admin" ? `<label>Super Admin Username (Changeable)<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" pattern="[A-Za-z0-9_]{3,30}"></label>` : `<label>Permanent Username (Non-Changeable)<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" readonly style="background:#eef2f7;color:#475569;cursor:not-allowed;"></label>`}
+      <label>Permanent Username (Non-Changeable)<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" readonly style="background:#eef2f7;color:#475569;cursor:not-allowed;" title="Auto-assigned from full name and cannot be changed"></label>
       <label>Phone<input id="p5EditPhone" maxlength="30" value="${escapeHTML(user.phone || "")}" inputmode="tel"></label>
       <label class="p5-user-edit-bio">Bio<textarea id="p5EditBio" maxlength="500" rows="3">${escapeHTML(user.bio || "")}</textarea></label>
       <div class="p5-user-edit-actions"><button class="btn" type="submit" ${userListProfileFallback ? "disabled" : ""}>Save Profile</button><button class="btn secondary" type="button" data-user-detail-close>Close</button></div>
@@ -3532,141 +3516,6 @@ function lockAdminMpinNow() {
     sessionStorage.removeItem("rkb_mpin_unlocked_uid");
     location.reload();
   } catch (_) {}
-}
-
-/* VERIFICATION TICKS & USER REQUESTS STUDIO */
-async function loadVerificationAndRequestsPanel() {
-  if (!users.length) await loadUsers();
-  const me = users.find(u => String(u.id) === String(superAdminUserId));
-  const ownInput = $("p5SuperAdminNewUsername");
-  if (ownInput && me) ownInput.value = me.username || "";
-
-  const userSel = $("p5BadgeTargetUser");
-  if (userSel) {
-    userSel.innerHTML = users
-      .filter(u => userRole(u) !== "super_admin")
-      .map(u => `<option value="${escapeHTML(u.id)}">${escapeHTML(u.full_name || u.username || u.email)} (@${escapeHTML(u.username || "user")}) — Current: ${escapeHTML((u.verification_badge || "none").toUpperCase())}</option>`)
-      .join("");
-  }
-
-  const wrap = $("p5UserRequestsTableWrap");
-  if (!wrap) return;
-  wrap.innerHTML = '<p class="p5-muted">Loading requests...</p>';
-  try {
-    const { data, error } = await db
-      .from("rkb_user_requests")
-      .select("id,user_id,request_type,requested_value,reason,status,admin_note,created_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    const rows = data || [];
-    if (!rows.length) {
-      wrap.innerHTML = '<p class="p5-muted">No username change or verification tick requests yet.</p>';
-      return;
-    }
-    const byId = new Map(users.map(u => [String(u.id), u]));
-    wrap.innerHTML = `
-      <table class="p5-table">
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Request Type</th>
-            <th>Requested Value</th>
-            <th>Reason</th>
-            <th>Status</th>
-            <th>Actions (Accept / Revoke)</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${rows.map(r => {
-            const u = byId.get(String(r.user_id)) || {};
-            const label = u.full_name || u.username || u.email || String(r.user_id).slice(0, 8);
-            const typeText = r.request_type === "username_change" ? "Username Change" : "Verification Tick";
-            const valText = r.request_type === "username_change"
-              ? "@" + escapeHTML(r.requested_value)
-              : escapeHTML(String(r.requested_value || "").toUpperCase()) + " Tick";
-            return `
-              <tr>
-                <td><strong>${escapeHTML(label)}</strong><br><small>@${escapeHTML(u.username || "")}</small></td>
-                <td>${typeText}</td>
-                <td><strong>${valText}</strong></td>
-                <td>${escapeHTML(r.reason || "—")}</td>
-                <td><span class="p5-status-pill">${escapeHTML(r.status.toUpperCase())}</span></td>
-                <td style="display:flex;flex-wrap:wrap;gap:6px;">
-                  <button type="button" class="btn" data-req-id="${escapeHTML(r.id)}" data-req-decision="approved" style="padding:6px 10px;font-size:12px;">✓ Accept</button>
-                  <button type="button" class="btn secondary" data-req-id="${escapeHTML(r.id)}" data-req-decision="revoked" style="padding:6px 10px;font-size:12px;">↺ Revoke</button>
-                  <button type="button" class="btn secondary" data-req-id="${escapeHTML(r.id)}" data-req-decision="rejected" style="padding:6px 10px;font-size:12px;">✕ Reject</button>
-                </td>
-              </tr>
-            `;
-          }).join("")}
-        </tbody>
-      </table>
-    `;
-  } catch (e) {
-    wrap.innerHTML = `<p class="p5-muted">Run <code>RK_BlogSphere_Verification_And_Requests_Setup.sql</code> in Supabase SQL Editor first. (${escapeHTML(e.message)})</p>`;
-  }
-}
-
-async function saveSuperAdminOwnUsername() {
-  const nextU = ($("p5SuperAdminNewUsername")?.value || "").trim().toLowerCase();
-  const st = $("p5SuperAdminUsernameStatus");
-  try {
-    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Updating username..."; }
-    const { error } = await db.rpc("rkb_admin_update_username", {
-      p_target_user_id: superAdminUserId,
-      p_new_username: nextU
-    });
-    if (error) throw error;
-    if (st) { st.style.color = "#15803d"; st.textContent = `Super Admin username updated to @${nextU}!`; }
-    await loadUsers();
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-  } catch (e) {
-    if (st) { st.style.color = "#dc2626"; st.textContent = "Update failed: " + e.message; }
-  }
-}
-
-async function applyDirectUserBadge() {
-  const targetId = $("p5BadgeTargetUser")?.value || "";
-  const badge = $("p5BadgeColorSelect")?.value || "blue";
-  const st = $("p5BadgeAssignStatus");
-  if (!targetId) return;
-  try {
-    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Updating verification tick..."; }
-    const { error } = await db.rpc("rkb_admin_set_verification_badge", {
-      p_target_user_id: targetId,
-      p_badge: badge
-    });
-    if (error) throw error;
-    if (st) { st.style.color = "#15803d"; st.textContent = badge === "none" ? "Verification tick revoked." : `${badge.toUpperCase()} verification tick assigned!`; }
-    await loadUsers();
-    await loadVerificationAndRequestsPanel();
-  } catch (e) {
-    if (st) { st.style.color = "#dc2626"; st.textContent = "Failed: " + e.message; }
-  }
-}
-
-async function handleUserRequestTableAction(e) {
-  const btn = e.target.closest("[data-req-id]");
-  if (!btn) return;
-  const reqId = btn.dataset.reqId;
-  const decision = btn.dataset.reqDecision;
-  btn.disabled = true;
-  try {
-    const { error } = await db.rpc("rkb_admin_review_request", {
-      p_request_id: reqId,
-      p_decision: decision,
-      p_admin_note: ""
-    });
-    if (error) throw error;
-    message(`Request marked as ${decision.toUpperCase()}.`);
-    await loadUsers();
-    await loadVerificationAndRequestsPanel();
-  } catch (err) {
-    message("Request action failed: " + err.message);
-  } finally {
-    btn.disabled = false;
-  }
 }
 
 /* START */

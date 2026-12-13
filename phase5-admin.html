@@ -95,10 +95,6 @@ Website Settings
 📢 Ad Studio
 </button>
 
-<button data-section="requests" class="p5-nav" type="button">
-☑️ Verification &amp; Requests
-</button>
-
 <button data-section="system" class="p5-nav">
 System Status
 </button>
@@ -900,58 +896,6 @@ Refresh Logs
   </div>
 </section>
 
-<!-- VERIFICATION TICK & USER REQUESTS CONTROL CENTER -->
-<section id="p5-requests" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 55%,#f59e0b 100%);">
-    <div>
-      <h2>☑️ Verification Ticks &amp; User Requests Studio</h2>
-      <p>Super Admin holds a permanent Golden Verification Tick. Assign or revoke Blue, Black, and Green ticks, update your username, or approve/revoke user requests anytime.</p>
-    </div>
-    <button id="p5RefreshRequestsBtn" class="btn" style="background:#fff;color:#0f2347;font-weight:800;" type="button">↻ Refresh Requests</button>
-  </div>
-
-  <div class="p5-flash-grid" style="margin-bottom:20px;">
-    <!-- CARD A: SUPER ADMIN OWN USERNAME & GOLDEN BADGE -->
-    <article class="p5-flash-card" style="--fc-accent:#f59e0b;--fc-tint:#fffbeb;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Super Admin Privilege</span><span class="p5-fc-icon">👑</span></div>
-      <h3>Golden Tick &amp; Changeable Username</h3>
-      <p>Your Super Admin account permanently carries the <strong>Golden Verification Tick</strong>, and you can change your own username anytime.</p>
-      <label for="p5SuperAdminNewUsername">Your Super Admin Username</label>
-      <input id="p5SuperAdminNewUsername" maxlength="30" placeholder="superadmin_username">
-      <button id="p5SaveSuperAdminUsernameBtn" class="btn" type="button" style="margin-top:10px;">Save My Username</button>
-      <p id="p5SuperAdminUsernameStatus" style="margin-top:8px;font-weight:700;font-size:13px;"></p>
-    </article>
-
-    <!-- CARD B: DIRECT VERIFICATION TICK CONTROLLER -->
-    <article class="p5-flash-card" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Direct Badge Control</span><span class="p5-fc-icon">☑️</span></div>
-      <h3>Assign or Revoke User Verification Tick</h3>
-      <p>Select any user account and assign a <strong>Blue</strong>, <strong>Black</strong>, or <strong>Green</strong> verification tick, or revoke it anytime.</p>
-      <label for="p5BadgeTargetUser">Select User Account</label>
-      <select id="p5BadgeTargetUser"></select>
-      <label for="p5BadgeColorSelect" style="margin-top:8px;display:block;">Verification Tick Style</label>
-      <select id="p5BadgeColorSelect">
-        <option value="blue">🔵 Blue Verification Tick</option>
-        <option value="black">⚫ Black Verification Tick</option>
-        <option value="green">🟢 Green Verification Tick</option>
-        <option value="none">✕ Remove / Revoke Tick</option>
-      </select>
-      <button id="p5ApplyUserBadgeBtn" class="btn" type="button" style="margin-top:10px;">Apply Verification Tick</button>
-      <p id="p5BadgeAssignStatus" style="margin-top:8px;font-weight:700;font-size:13px;"></p>
-    </article>
-
-    <!-- CARD C (WIDE): INCOMING USER REQUESTS QUEUE -->
-    <article class="p5-flash-card is-wide" style="--fc-accent:#16a34a;--fc-tint:#f0fdf4;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Approval &amp; Revocation Queue</span><span class="p5-fc-icon">📨</span></div>
-      <h3>Username Change &amp; Verification Tick Requests</h3>
-      <p>Accept, reject, or revoke any user's username change or verification tick request at any time.</p>
-      <div id="p5UserRequestsTableWrap" style="overflow-x:auto;margin-top:12px;">
-        <p class="p5-muted">Loading requests...</p>
-      </div>
-    </article>
-  </div>
-</section>
-
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -991,8 +935,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-header-instant-fix-v15"></script>
+<script src="phase5-admin.js?v=20261213-permanent-username-v13"></script>
 
-<script src="common-header.js?v=20261213-header-css-shield-v19"></script>
+<script src="common-header.js?v=20261213-permanent-username-v13"></script>
 </body>
 </html>

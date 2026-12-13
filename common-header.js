@@ -206,18 +206,11 @@
 
     let profile = null;
     try {
-      let result = await db
+      const result = await db
         .from("profiles")
-        .select("role,full_name,username,avatar_url,is_active,verification_badge")
+        .select("role,full_name,username,avatar_url,is_active")
         .eq("id", session.user.id)
         .maybeSingle();
-      if (result.error) {
-        result = await db
-          .from("profiles")
-          .select("role,full_name,username,avatar_url,is_active")
-          .eq("id", session.user.id)
-          .maybeSingle();
-      }
       if (!result.error) profile = result.data || null;
     } catch (error) {
       console.warn("RK BlogSphere profile lookup:", error);
@@ -354,248 +347,6 @@
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
     // Load the native header skin last so Origin/iOS page styles never restyle
     // the shared header. This file changes only #siteHeader, not page content.
-    if (!document.getElementById("rkSelfContainedHeaderCss")) {
-      const sc = document.createElement("style");
-      sc.id = "rkSelfContainedHeaderCss";
-      sc.textContent = `
-        #siteHeader.rk-site-header {
-          position: relative !important;
-          z-index: 1200 !important;
-          width: 100% !important;
-          display: block !important;
-          color: #ffffff !important;
-          font-family: inherit !important;
-        }
-        #siteHeader * { box-sizing: border-box; }
-        /* Bar 1: Utility Header */
-        #siteHeader .rk-utility-header {
-          background: var(--rk-part-bg, #071f45) !important;
-          border-bottom: 1px solid rgba(255,255,255,0.14) !important;
-          padding: 6px 14px !important;
-          display: block !important;
-        }
-        #siteHeader .rk-utility-inner {
-          max-width: 1240px !important;
-          margin: 0 auto !important;
-          display: flex !important;
-          justify-content: flex-end !important;
-          align-items: center !important;
-        }
-        #siteHeader .rk-utility-controls {
-          display: flex !important;
-          flex-wrap: wrap !important;
-          align-items: center !important;
-          gap: 8px !important;
-        }
-        #siteHeader .rk-header-tool,
-        #siteHeader .rk-language-wrap {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 6px !important;
-          padding: 6px 11px !important;
-          border-radius: 10px !important;
-          border: 1px solid rgba(255,255,255,0.22) !important;
-          background: var(--rk-header-button-bg, rgba(255,255,255,0.12)) !important;
-          color: var(--rk-header-button-text, #ffffff) !important;
-          font-size: 12.5px !important;
-          font-weight: 700 !important;
-          cursor: pointer !important;
-          position: relative !important;
-          z-index: 2 !important;
-        }
-        #siteHeader .rk-language-select {
-          background: transparent !important;
-          border: 0 !important;
-          color: #ffffff !important;
-          font-weight: 700 !important;
-          font-size: 12.5px !important;
-          outline: none !important;
-          cursor: pointer !important;
-        }
-        #siteHeader .rk-language-select option {
-          background: #0f2347 !important;
-          color: #ffffff !important;
-        }
-        /* Bar 2: Brand & Account Header */
-        #siteHeader .rk-top-header {
-          background: linear-gradient(135deg, var(--rk-part-bg, #0b2e62) 0%, #15458c 100%) !important;
-          padding: 12px 14px !important;
-          border-bottom: 1px solid rgba(255,255,255,0.14) !important;
-          display: block !important;
-        }
-        #siteHeader .rk-top-inner {
-          max-width: 1240px !important;
-          margin: 0 auto !important;
-          display: flex !important;
-          flex-wrap: wrap !important;
-          justify-content: space-between !important;
-          align-items: center !important;
-          gap: 12px !important;
-        }
-        #siteHeader .rk-brand {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 12px !important;
-          text-decoration: none !important;
-          color: #ffffff !important;
-          position: relative !important;
-          z-index: 2 !important;
-        }
-        #siteHeader .rk-header-logo-img {
-          width: 46px !important;
-          height: 46px !important;
-          border-radius: 12px !important;
-          object-fit: contain !important;
-          display: block !important;
-          background: rgba(255,255,255,0.12) !important;
-          padding: 3px !important;
-          box-shadow: 0 4px 14px rgba(0,0,0,0.25) !important;
-        }
-        #siteHeader .rk-brand-copy {
-          display: flex !important;
-          flex-direction: column !important;
-          line-height: 1.2 !important;
-        }
-        #siteHeader .rk-brand-name {
-          font-size: 20px !important;
-          font-weight: 900 !important;
-          color: #ffffff !important;
-          letter-spacing: 0.2px !important;
-        }
-        #siteHeader .rk-brand-tagline {
-          font-size: 11.5px !important;
-          color: #bfdbfe !important;
-          font-weight: 600 !important;
-        }
-        #siteHeader .rk-account-tools,
-        #siteHeader .rk-auth-area {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 8px !important;
-          position: relative !important;
-          z-index: 2 !important;
-        }
-        #siteHeader .rk-auth-btn {
-          padding: 9px 16px !important;
-          border-radius: 12px !important;
-          border: 1px solid rgba(255,255,255,0.3) !important;
-          background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
-          color: #ffffff !important;
-          font-weight: 800 !important;
-          font-size: 13.5px !important;
-          cursor: pointer !important;
-          box-shadow: 0 4px 0 #1e3a8a, 0 8px 18px rgba(0,0,0,0.24) !important;
-        }
-        #siteHeader .rk-signed-in-label {
-          font-size: 11px !important;
-          font-weight: 800 !important;
-          padding: 4px 9px !important;
-          border-radius: 999px !important;
-          background: rgba(255,255,255,0.18) !important;
-          color: #fde047 !important;
-        }
-        #siteHeader .rk-account-name {
-          font-size: 14px !important;
-          font-weight: 800 !important;
-          color: #ffffff !important;
-          display: inline-flex !important;
-          align-items: center !important;
-        }
-        #siteHeader .rk-profile-avatar {
-          width: 36px !important;
-          height: 36px !important;
-          border-radius: 50% !important;
-          object-fit: cover !important;
-          border: 2px solid #ffffff !important;
-          display: inline-flex !important;
-          align-items: center !important;
-          justify-content: center !important;
-          background: #1d4ed8 !important;
-          color: #fff !important;
-          font-weight: 800 !important;
-        }
-        /* Bar 3: Enlarged 3D Navigation Header */
-        #siteHeader .rk-nav-header {
-          background: linear-gradient(180deg, var(--rk-part-bg, #154684) 0%, #0e3263 100%) !important;
-          min-height: 62px !important;
-          padding: 10px 14px !important;
-          border-bottom: 1px solid rgba(255,255,255,0.16) !important;
-          box-shadow: 0 8px 22px rgba(7, 20, 48, 0.22) !important;
-          display: block !important;
-        }
-        #siteHeader .rk-nav-inner {
-          max-width: 1240px !important;
-          margin: 0 auto !important;
-          display: flex !important;
-          flex-wrap: wrap !important;
-          align-items: center !important;
-          gap: 10px !important;
-        }
-        #siteHeader .rk-navigation {
-          display: flex !important;
-          flex-wrap: wrap !important;
-          align-items: center !important;
-          gap: 9px !important;
-          width: 100% !important;
-        }
-        #siteHeader .rk-nav-link,
-        #siteHeader .rk-menu-toggle {
-          display: inline-flex !important;
-          align-items: center !important;
-          gap: 6px !important;
-          padding: 10px 16px !important;
-          border-radius: 12px !important;
-          background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.07) 100%) !important;
-          border: 1px solid rgba(255,255,255,0.24) !important;
-          color: #ffffff !important;
-          text-decoration: none !important;
-          font-size: 14px !important;
-          font-weight: 800 !important;
-          box-shadow: 0 3px 0 rgba(5, 16, 40, 0.45) !important;
-          transition: transform 0.14s ease, background 0.14s ease !important;
-          position: relative !important;
-          z-index: 2 !important;
-        }
-        #siteHeader .rk-nav-link:hover,
-        #siteHeader .rk-nav-link.is-active {
-          background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%) !important;
-          border-color: #93c5fd !important;
-          transform: translateY(-1px) !important;
-        }
-        #siteHeader .rk-menu-toggle { display: none !important; }
-        /* Bar 4: Running Ticker */
-        #siteHeader .rk-running-message-bar {
-          display: flex !important;
-          align-items: center !important;
-          background: #0a1f44 !important;
-          color: #ffffff !important;
-          border-bottom: 1px solid rgba(255,255,255,0.12) !important;
-          overflow: hidden !important;
-          min-height: 36px !important;
-        }
-        #siteHeader .rk-running-message-label {
-          background: #f59e0b !important;
-          color: #111827 !important;
-          font-weight: 900 !important;
-          font-size: 11.5px !important;
-          padding: 8px 12px !important;
-          text-transform: uppercase !important;
-          flex-shrink: 0 !important;
-          z-index: 2 !important;
-        }
-        #siteHeader .rk-running-message-viewport {
-          overflow: hidden !important;
-          flex: 1 !important;
-          padding: 6px 12px !important;
-        }
-        #siteHeader .rk-running-message-track {
-          display: inline-flex !important;
-          gap: 32px !important;
-          white-space: nowrap !important;
-        }
-      `;
-      document.head.appendChild(sc);
-    }
     if (!document.getElementById("rkNativeHeaderStyles")) {
       const headerStyles = document.createElement("link");
       headerStyles.id = "rkNativeHeaderStyles";
@@ -603,7 +354,14 @@
       headerStyles.href = "rk-header-native.css?v=20261212-header-3d-design-v2";
       document.head.appendChild(headerStyles);
     }
-
+    if (!document.getElementById("rkHomeRedesignStyles")) {
+      const designLink = document.createElement("link");
+      designLink.id = "rkHomeRedesignStyles";
+      designLink.rel = "stylesheet";
+      designLink.href = "home-redesign.css";
+      document.head.appendChild(designLink);
+    }
+    lockUsernameFieldsOnPage();
     return mount;
   }
 
@@ -641,10 +399,6 @@
 
     const profile = context.profile || {};
     const fullName = profile.full_name || profile.username || context.session.user.email || "Member";
-    const badgeColor = ["super_admin", "superadmin"].includes(context.role)
-      ? "gold"
-      : String(profile.verification_badge || "none").toLowerCase();
-    const tickHtml = renderVerificationTickHtml(badgeColor);
     const initials = String(fullName).trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase() || "U";
     const avatar = profile.avatar_url
       ? `<img class="rk-profile-avatar" src="${escapeHTML(profile.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
@@ -652,7 +406,7 @@
     area.dataset.authState = "signed-in";
     area.innerHTML = `
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
-      <span class="rk-account-name">${escapeHTML(fullName)}${tickHtml}</span>
+      <span class="rk-account-name">${escapeHTML(fullName)}</span>
       <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open ${escapeHTML(fullName)} account" title="My Account">${avatar}</a>
     `;
   }
@@ -915,87 +669,17 @@
     return error?.message || "Translation service request failed.";
   }
 
-  const RK_BUILTIN_HI_MAP = new Map([
-    ["Home", "होम"],
-    ["Articles", "लेख"],
-    ["Write Article", "लेख लिखें"],
-    ["Dashboard", "डैशबोर्ड"],
-    ["Article Moderation", "लेख मॉडरेशन"],
-    ["Super Admin", "सुपर एडमिन"],
-    ["Analytics", "एनालिटिक्स"],
-    ["Reader", "रीडर"],
-    ["My Account", "मेरा खाता"],
-    ["About", "हमारे बारे में"],
-    ["Contact", "संपर्क करें"],
-    ["FAQ", "सामान्य प्रश्न"],
-    ["Sign In", "साइन इन करें"],
-    ["Sign In / Sign Up", "साइन इन / साइन अप"],
-    ["Log Out", "लॉग आउट"],
-    ["Notifications", "सूचनाएं"],
-    ["Dark mode", "डार्क मोड"],
-    ["Light", "लाइट मोड"],
-    ["Dark", "डार्क मोड"],
-    ["Menu", "मेनू"],
-    ["Updates", "अपडेट्स"],
-    ["Read • Learn • Grow", "पढ़ें • सीखें • आगे बढ़ें"],
-    ["About", "हमारे बारे में"],
-    ["Privacy Policy", "गोपनीयता नीति"],
-    ["Terms & Conditions", "नियम और शर्तें"],
-    ["Disclaimer", "अस्वीकरण"],
-    ["Cookie Policy", "कुकी नीति"],
-    ["Back to Top", "ऊपर जाएं"],
-    ["Useful Website Links", "उपयोगी वेबसाइट लिंक"],
-    ["Latest Articles", "नवीनतम लेख"],
-    ["Featured Articles", "विशेष लेख"],
-    ["Read More", "और पढ़ें"],
-    ["Search", "खोजें"],
-    ["Categories", "श्रेणियाँ"],
-    ["Overview", "अवलोकन"],
-    ["Article Management", "लेख प्रबंधन"],
-    ["User Management", "उपयोगकर्ता प्रबंधन"],
-    ["Roles & Permissions", "भूमिकाएं और अनुमतियां"],
-    ["Admin Management", "एडमिन प्रबंधन"],
-    ["Audit Logs", "ऑडिट लॉग"],
-    ["Website Settings", "वेबसाइट सेटिंग्स"],
-    ["Private Vault", "प्राइवेट वॉल्ट"],
-    ["Security & MPIN", "सुरक्षा और MPIN"],
-    ["Ad Studio", "विज्ञापन स्टूडियो"],
-    ["System Status", "सिस्टम स्थिति"],
-    ["Media Gallery", "मीडिया गैलरी"]
-  ]);
-
-  function translateFragmentLocally(text, targetLanguage) {
-    const raw = String(text || "");
-    if (targetLanguage !== "hi") return raw;
-    const trimmed = raw.trim();
-    if (!trimmed) return raw;
-    if (RK_BUILTIN_HI_MAP.has(trimmed)) {
-      return raw.replace(trimmed, RK_BUILTIN_HI_MAP.get(trimmed));
-    }
-    // Word/phrase replacement fallback for common UI strings
-    let out = raw;
-    RK_BUILTIN_HI_MAP.forEach((hiVal, enVal) => {
-      if (enVal.length >= 4 && out.includes(enVal)) {
-        out = out.split(enVal).join(hiVal);
-      }
-    });
-    return out;
-  }
-
   async function invokeSiteTranslation(texts, targetLanguage) {
     const client = getClient();
-    if (client?.functions?.invoke) {
-      try {
-        const { data, error } = await client.functions.invoke("rk-translate-site", {
-          body: { targetLanguage, texts }
-        });
-        if (!error && Array.isArray(data?.translations) && data.translations.length === texts.length) {
-          return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
-        }
-      } catch (_) {}
+    if (!client?.functions?.invoke) throw new Error("Supabase is not connected. Check config.js and the Supabase client script.");
+    const { data, error } = await client.functions.invoke("rk-translate-site", {
+      body: { targetLanguage, texts }
+    });
+    if (error) throw new Error(await describeTranslationRequestError(error));
+    if (!Array.isArray(data?.translations) || data.translations.length !== texts.length) {
+      throw new Error(data?.error || "Translation service returned an incomplete result. Check the Supabase Edge Function response.");
     }
-    // Instant local bilingual fallback so header multi-language toggle NEVER fails
-    return texts.map(t => translateFragmentLocally(t, targetLanguage));
+    return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
   }
 
   function splitTranslationText(text, maxLength = 3500) {
@@ -2385,224 +2069,30 @@
     }
   }
 
-
-  function renderVerificationTickHtml(colorInput) {
-    const c = String(colorInput || "none").toLowerCase().trim();
-    if (!["gold", "blue", "black", "green"].includes(c)) return "";
-    const palette = {
-      gold:  { bg: "#f59e0b", ring: "#fef3c7", title: "Verified Super Admin (Gold Tick)" },
-      blue:  { bg: "#2563eb", ring: "#dbeafe", title: "Verified Account (Blue Tick)" },
-      black: { bg: "#111827", ring: "#e5e7eb", title: "Verified Official (Black Tick)" },
-      green: { bg: "#16a34a", ring: "#dcfce7", title: "Verified Creator (Green Tick)" }
-    }[c];
-    return `<span class="rk-verify-tick rk-tick-${c}" title="${palette.title}" aria-label="${palette.title}" style="display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-left:5px;border-radius:50%;background:${palette.bg};box-shadow:0 0 0 2px ${palette.ring};vertical-align:middle;flex-shrink:0;"><svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5 10.5 8.2 14.2 15.5 6.5"/></svg></span>`;
-  }
-  window.RK_RENDER_TICK = renderVerificationTickHtml;
-
-  async function mountUserAccountRequestStudio(context) {
-    const page = currentPage();
-    if (!["phase4-account.html", "my-account.html", "dashboard.html"].includes(page)) return;
-    if (!context?.session?.user) return;
-    const isSuper = ["super_admin", "superadmin"].includes(context.role);
-
-    const mainEl = document.querySelector("main");
-    if (!mainEl || document.getElementById("rkUserRequestsStudioCard")) return;
-
-    const card = document.createElement("section");
-    card.id = "rkUserRequestsStudioCard";
-    card.className = "p4-card card";
-    card.style.cssText = "margin:20px auto;max-width:960px;padding:22px;border-radius:20px;border:1px solid #dbe6f8;background:#ffffff;box-shadow:0 12px 30px rgba(15,35,71,0.07);";
-
-    const currentBadge = isSuper ? "gold" : String(context.profile?.verification_badge || "none").toLowerCase();
-    const currentUsername = context.profile?.username || "";
-
-    card.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-        <div>
-          <h2 style="margin:0 0 4px;font-size:20px;color:#0f2347;">✅ Verification Tick &amp; Username Controls</h2>
-          <p style="margin:0;font-size:13px;color:#526584;">Current Username: <strong>@${escapeHTML(currentUsername || "pending")}</strong> ${renderVerificationTickHtml(currentBadge)}</p>
-        </div>
-      </div>
-
-      ${isSuper ? `
-        <div style="padding:14px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px;">
-          <strong style="color:#92400e;">👑 Super Admin Permanent Golden Verification Active</strong>
-          <p style="margin:4px 0 10px;font-size:13px;color:#78350f;">Your Super Admin account permanently displays the Golden Verification Tick, and you can update your own username directly anytime.</p>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-            <input id="rkSuperOwnNewUsername" type="text" maxlength="30" value="${escapeHTML(currentUsername)}" placeholder="new_username" style="padding:10px 12px;border-radius:10px;border:1px solid #cbd7ee;max-width:240px;">
-            <button id="rkSuperSaveOwnUsernameBtn" type="button" class="btn" style="padding:10px 16px;border-radius:10px;">Update My Username</button>
-            <a href="phase5-admin.html#p5-requests" class="btn secondary" style="padding:10px 16px;border-radius:10px;">Manage User Requests ↗</a>
-          </div>
-          <p id="rkSuperOwnUsernameMsg" style="margin:8px 0 0;font-size:13px;font-weight:700;"></p>
-        </div>
-      ` : `
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:12px;">
-          <div style="padding:16px;border-radius:16px;background:#f8faff;border:1px solid #dbe6f8;">
-            <h3 style="margin:0 0 6px;font-size:16px;color:#0f2347;">🔄 Request Username Change</h3>
-            <p style="margin:0 0 10px;font-size:12.5px;color:#526584;">Your username is locked by default. Submit a request to Super Admin to change it.</p>
-            <input id="rkReqNewUsername" type="text" maxlength="30" placeholder="Enter desired username (e.g. rahul_dev)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:8px;">
-            <input id="rkReqUsernameReason" type="text" maxlength="200" placeholder="Reason for change (optional)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:10px;">
-            <button id="rkSubmitUsernameReqBtn" type="button" class="btn" style="width:100%;">Send Username Request</button>
-          </div>
-
-          <div style="padding:16px;border-radius:16px;background:#f8faff;border:1px solid #dbe6f8;">
-            <h3 style="margin:0 0 6px;font-size:16px;color:#0f2347;">☑️ Request Verification Tick</h3>
-            <p style="margin:0 0 10px;font-size:12.5px;color:#526584;">Apply for a Blue, Black, or Green verification tick. Super Admin reviews &amp; approves requests.</p>
-            <select id="rkReqBadgeColor" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:8px;">
-              <option value="blue">🔵 Blue Verification Tick (Standard Verified)</option>
-              <option value="black">⚫ Black Verification Tick (Official / Editorial)</option>
-              <option value="green">🟢 Green Verification Tick (Trusted Creator)</option>
-            </select>
-            <input id="rkReqBadgeReason" type="text" maxlength="200" placeholder="Why should your account be verified?" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:10px;">
-            <button id="rkSubmitBadgeReqBtn" type="button" class="btn" style="width:100%;">Send Verification Request</button>
-          </div>
-        </div>
-        <p id="rkUserReqStatusMsg" style="margin:10px 0 0;font-size:13px;font-weight:700;"></p>
-        <div id="rkMyRequestsHistory" style="margin-top:14px;"></div>
-      `}
-    `;
-
-    mainEl.appendChild(card);
-    const db = getClient();
-
-    if (isSuper) {
-      document.getElementById("rkSuperSaveOwnUsernameBtn")?.addEventListener("click", async () => {
-        const nextU = (document.getElementById("rkSuperOwnNewUsername")?.value || "").trim().toLowerCase();
-        const msg = document.getElementById("rkSuperOwnUsernameMsg");
-        try {
-          if (msg) { msg.style.color = "#1d4ed8"; msg.textContent = "Updating Super Admin username..."; }
-          const { error } = await db.rpc("rkb_admin_update_username", {
-            p_target_user_id: context.session.user.id,
-            p_new_username: nextU
-          });
-          if (error) throw error;
-          if (msg) { msg.style.color = "#15803d"; msg.textContent = `Username updated to @${nextU}!`; }
-        } catch (e) {
-          if (msg) { msg.style.color = "#dc2626"; msg.textContent = e.message || "Update failed."; }
-        }
-      });
-      return;
-    }
-
-    const loadMyReqs = async () => {
-      const box = document.getElementById("rkMyRequestsHistory");
-      if (!box || !db) return;
-      try {
-        const { data } = await db.from("rkb_user_requests")
-          .select("id,request_type,requested_value,status,admin_note,created_at")
-          .eq("user_id", context.session.user.id)
-          .order("created_at", { ascending: false })
-          .limit(10);
-        if (!data?.length) {
-          box.innerHTML = '<p style="font-size:12.5px;color:#64748b;">No requests submitted yet.</p>';
-          return;
-        }
-        box.innerHTML = `<h4 style="margin:0 0 8px;font-size:14px;color:#0f2347;">My Submitted Requests</h4>` + data.map(r => `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;margin-bottom:6px;font-size:12.5px;">
-            <span><strong>${r.request_type === "username_change" ? "Username → @" + escapeHTML(r.requested_value) : "Verification → " + escapeHTML(r.requested_value.toUpperCase()) + " Tick"}</strong></span>
-            <span style="font-weight:800;text-transform:uppercase;color:${r.status === "approved" ? "#16a34a" : (r.status === "pending" ? "#d97706" : "#dc2626")};">${escapeHTML(r.status)}</span>
-          </div>
-        `).join("");
-      } catch (_) {}
-    };
-    await loadMyReqs();
-
-    document.getElementById("rkSubmitUsernameReqBtn")?.addEventListener("click", async () => {
-      const desired = (document.getElementById("rkReqNewUsername")?.value || "").trim().toLowerCase();
-      const reason = (document.getElementById("rkReqUsernameReason")?.value || "").trim();
-      const st = document.getElementById("rkUserReqStatusMsg");
-      if (!/^[a-z0-9_]{3,30}$/.test(desired)) {
-        if (st) { st.style.color = "#dc2626"; st.textContent = "Username must be 3–30 lowercase letters, numbers, or underscores."; }
-        return;
-      }
-      try {
-        const { error } = await db.from("rkb_user_requests").insert({
-          user_id: context.session.user.id,
-          request_type: "username_change",
-          requested_value: desired,
-          reason
-        });
-        if (error) throw error;
-        document.getElementById("rkReqNewUsername").value = "";
-        document.getElementById("rkReqUsernameReason").value = "";
-        if (st) { st.style.color = "#15803d"; st.textContent = "Username change request sent to Super Admin!"; }
-        await loadMyReqs();
-      } catch (e) {
-        if (st) { st.style.color = "#dc2626"; st.textContent = e.message || "Request failed."; }
-      }
-    });
-
-    document.getElementById("rkSubmitBadgeReqBtn")?.addEventListener("click", async () => {
-      const color = document.getElementById("rkReqBadgeColor")?.value || "blue";
-      const reason = (document.getElementById("rkReqBadgeReason")?.value || "").trim();
-      const st = document.getElementById("rkUserReqStatusMsg");
-      try {
-        const { error } = await db.from("rkb_user_requests").insert({
-          user_id: context.session.user.id,
-          request_type: "verification_tick",
-          requested_value: color,
-          reason
-        });
-        if (error) throw error;
-        document.getElementById("rkReqBadgeReason").value = "";
-        if (st) { st.style.color = "#15803d"; st.textContent = `${color.toUpperCase()} verification tick request sent to Super Admin!`; }
-        await loadMyReqs();
-      } catch (e) {
-        if (st) { st.style.color = "#dc2626"; st.textContent = e.message || "Request failed."; }
-      }
-    });
-  }
-
   async function initializeHeader() {
     const mount = createHeader();
     setupMenu();
     setupHeaderTools();
     setupAuthActions();
 
-    // 1. Instant non-blocking first paint so 3rd navigation bar & account controls never hang
-    let cachedRole = "guest";
+    let context = { role: "guest", session: null, profile: null };
     try {
-      const savedRole = localStorage.getItem("rkb_cached_header_role");
-      if (savedRole && Object.prototype.hasOwnProperty.call(ROLE_NAMES, savedRole)) {
-        cachedRole = savedRole;
-      }
-    } catch (_) {}
+      context = await getAuthContext();
+    } catch (error) {
+      console.warn("RK BlogSphere header account lookup:", error);
+    }
 
-    renderNavigation(cachedRole);
-    renderAuth({ role: "guest", session: null, profile: null });
-    renderFooter(cachedRole);
+    if (await enforceOptionalMfa(context)) return;
+    activeHeaderContext = context;
+    renderNavigation(context.role);
+    renderAuth(context);
+    renderFooter(context.role);
     applyDisplayMode(getInitialDisplayMode());
-
-    // Expose RK_HEADER immediately so page scripts can access it without waiting
-    window.RK_HEADER = {
-      role: cachedRole,
-      getContext: () => activeHeaderContext,
-      getSession: () => activeHeaderContext?.session || null,
-      applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
-      applyHeaderAppearance: raw => applyHeaderAppearance(raw),
-      getSiteName: () => currentSiteName,
-      isRegistrationEnabled: () => publicRegistrationEnabled,
-      setRunningMessages: raw => renderRunningMessages(raw),
-      refreshRunningMessages: async () => {
-        const db = getClient();
-        if (!db) return false;
-        return loadPublicRunningMessages(db);
-      },
-      refresh: async () => {
-        const next = await getAuthContext();
-        activeHeaderContext = next;
-        window.RK_HEADER.role = next.role;
-        renderNavigation(next.role);
-        renderAuth(next);
-        renderFooter(next.role);
-        applyDisplayMode(getInitialDisplayMode());
-        await Promise.allSettled([
-          applySiteSettings(),
-          loadHeaderNotifications(next)
-        ]);
-        return next.role;
-      }
-    };
+    await Promise.allSettled([
+      applySiteSettings(),
+      loadHeaderNotifications(context)
+    ]);
+    subscribeHeaderNotifications(context);
 
     const authClient = getClient();
     if (authClient && !window.__rkHeaderAuthListener) {
@@ -2618,20 +2108,13 @@
             }
             if (await enforceOptionalMfa(next)) return;
             activeHeaderContext = next;
-            if (window.RK_HEADER) window.RK_HEADER.role = next.role;
-            try {
-              if (next.session?.user) localStorage.setItem("rkb_cached_header_role", next.role || "user");
-              else localStorage.removeItem("rkb_cached_header_role");
-            } catch (_) {}
             renderNavigation(next.role);
             renderAuth(next);
-            renderFooter(next.role);
             await loadHeaderNotifications(next);
             subscribeHeaderNotifications(next);
           } catch (error) {
             console.warn("RK BlogSphere header session refresh failed:", error);
             activeHeaderContext = { role: "guest", session: null, profile: null };
-            if (window.RK_HEADER) window.RK_HEADER.role = "guest";
             renderAuth(activeHeaderContext);
             renderNavigation("guest");
             await loadHeaderNotifications(activeHeaderContext);
@@ -2641,45 +2124,48 @@
       });
     }
 
-    // 2. Background non-blocking session, profile, badges & site settings sync
-    (async () => {
-      let context = { role: "guest", session: null, profile: null };
-      try {
-        context = await Promise.race([
-          getAuthContext(),
-          new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 4500))
+    const pageName = currentPage();
+    const allowedRoles = PAGE_ACCESS[pageName];
+    // Dashboard is intentionally exempt from the header's early role redirect.
+    // app.js waits for the shared Supabase session, then renders a role-specific
+    // dashboard or a sign-in prompt. This prevents false guest redirects.
+    if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
+      location.replace(pageName === "gallery.html" ? "dashboard.html" : "index.html");
+      return;
+    }
+
+    window.RK_HEADER = {
+      role: context.role,
+      // Expose the exact auth context already verified by the shared header.
+      // Dashboard and other modules can reuse this instead of creating a second
+      // independent auth lookup during page startup.
+      getContext: () => activeHeaderContext,
+      getSession: () => activeHeaderContext?.session || null,
+      applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
+      applyHeaderAppearance: raw => applyHeaderAppearance(raw),
+      getSiteName: () => currentSiteName,
+      isRegistrationEnabled: () => publicRegistrationEnabled,
+      setRunningMessages: raw => renderRunningMessages(raw),
+      refreshRunningMessages: async () => {
+        const db = getClient();
+        if (!db) return false;
+        return loadPublicRunningMessages(db);
+      },
+      refresh: async () => {
+        const next = await getAuthContext();
+        activeHeaderContext = next;
+        renderNavigation(next.role);
+        renderAuth(next);
+        renderFooter(next.role);
+        applyDisplayMode(getInitialDisplayMode());
+        await Promise.allSettled([
+          applySiteSettings(),
+          loadHeaderNotifications(next)
         ]);
-      } catch (error) {
-        console.warn("RK BlogSphere header account lookup:", error);
+        return next.role;
       }
+    };
 
-      if (await enforceOptionalMfa(context)) return;
-      activeHeaderContext = context;
-      if (window.RK_HEADER) window.RK_HEADER.role = context.role;
-      try {
-        if (context.session?.user) localStorage.setItem("rkb_cached_header_role", context.role || "user");
-        else localStorage.removeItem("rkb_cached_header_role");
-      } catch (_) {}
-
-      renderNavigation(context.role);
-      renderAuth(context);
-      renderFooter(context.role);
-      mountUserAccountRequestStudio(context);
-      lockUsernameFieldsOnPage();
-
-      await Promise.allSettled([
-        applySiteSettings(),
-        loadHeaderNotifications(context)
-      ]);
-      subscribeHeaderNotifications(context);
-
-      // Run role-based page access guard ONLY AFTER real auth context has resolved!
-      const pageName = currentPage();
-      const allowedRoles = PAGE_ACCESS[pageName];
-      if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
-        location.replace(pageName === "gallery.html" ? "dashboard.html" : "index.html");
-      }
-    })();
     return mount;
   }
 
