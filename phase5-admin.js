@@ -524,7 +524,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : (role === "super_admin" ? " <span title=\"Permanent Super Admin Verified\">🏅</span>" : "")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>

@@ -407,7 +407,7 @@
     area.dataset.authState = "signed-in";
     area.innerHTML = `
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
-      <span class="rk-account-name">${escapeHTML(fullName)}</span>
+      <span class="rk-account-name">${escapeHTML(fullName)}${getVerifiedTickHtml(context.role, profile)}</span>
       <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open ${escapeHTML(fullName)} account" title="My Account">${avatar}</a>
     `;
   }
@@ -2070,7 +2070,83 @@
     }
   }
 
+
+  // RK BlogSphere Verified Tick System (Permanent Gold Tick for Super Admin + Verified User Ticks)
+  const SUPER_ADMIN_GOLD_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Verified" aria-label="Permanent Super Admin Verified">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+        <path d="M12 2.2L14.8 4.1L18.1 3.9L19.4 7L22.2 8.9L21.3 12.2L22.2 15.5L19.4 17.4L18.1 20.5L14.8 20.3L12 22.2L9.2 20.3L5.9 20.5L4.6 17.4L1.8 15.5L2.7 12.2L1.8 8.9L4.6 7L5.9 3.9L9.2 4.1L12 2.2Z" fill="url(#rkGoldGrad)" stroke="#b45309" stroke-width="1.2"/>
+        <path d="M8.2 12.3L10.8 14.9L16.1 9.6" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="rkGoldGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="50%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+  `;
+
+  const MEMBER_BLUE_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-verified" title="Verified Member" aria-label="Verified Member">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.2"/>
+        <path d="M8.2 12.2L10.7 14.7L15.9 9.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+  `;
+
+  function getVerifiedTickHtml(role, profile = {}) {
+    const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    // Super Admin ALWAYS has a permanent gold tick
+    if (cleanRole === "super_admin" || cleanRole === "superadmin") {
+      return SUPER_ADMIN_GOLD_TICK_HTML;
+    }
+    const isExplicitlyVerified = Boolean(
+      profile?.is_verified === true ||
+      profile?.verified_tick === true ||
+      ["admin", "editor", "author", "contributor"].includes(cleanRole)
+    );
+    return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
+  }
+
+  function injectVerifiedTickStyles() {
+    if (document.getElementById("rkVerifiedTickCss")) return;
+    const st = document.createElement("style");
+    st.id = "rkVerifiedTickCss";
+    st.textContent = `
+      .rk-tick-badge {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        vertical-align: middle;
+        margin-left: 5px;
+        flex-shrink: 0;
+      }
+      .rk-tick-gold svg {
+        filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.72));
+        animation: rkGoldTickPulse 2.8s ease-in-out infinite;
+      }
+      .rk-tick-verified svg {
+        filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
+      }
+      @keyframes rkGoldTickPulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.1); }
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  window.RK_VERIFIED_TICK = {
+    goldHtml: SUPER_ADMIN_GOLD_TICK_HTML,
+    verifiedHtml: MEMBER_BLUE_TICK_HTML,
+    getBadgeHtml: getVerifiedTickHtml
+  };
+
   async function initializeHeader() {
+    injectVerifiedTickStyles();
     const mount = createHeader();
     setupMenu();
     setupHeaderTools();
