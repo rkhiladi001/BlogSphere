@@ -822,6 +822,8 @@
         vid.addEventListener("play", () => { playBtn.textContent = "⏸ Pause"; });
         vid.addEventListener("pause", () => { playBtn.textContent = "▶ Play"; });
         vid.addEventListener("loadedmetadata", () => {
+          applyAdaptiveOrientation(vid, vid.videoWidth, vid.videoHeight);
+          applyAdaptiveOrientation(shell, vid.videoWidth, vid.videoHeight);
           seek.max = vid.duration || 100;
           durEl.textContent = fmtT(vid.duration);
         });
@@ -972,13 +974,56 @@
     if (media) media.playbackRate = Number(rate) || 1;
   }
 
-  async function toggleViewerFullscreen() {
-    const target = ui.viewer?.querySelector(".rkg-viewer-dialog") || ui.viewer;
+  
+  function applyAdaptiveOrientation(el, naturalW, naturalH) {
+    if (!el || !naturalW || !naturalH) return;
+    const isPortrait = naturalH > naturalW * 1.05;
+    const isLandscape = naturalW > naturalH * 1.05;
+    el.dataset.rkOrientation = isPortrait ? "portrait" : (isLandscape ? "landscape" : "square");
+    if (isPortrait) {
+      el.style.width = "auto";
+      el.style.height = "auto";
+      el.style.maxWidth = "min(92vw, 540px)";
+      el.style.maxHeight = "74vh";
+      el.style.aspectRatio = `${naturalW} / ${naturalH}`;
+      el.style.objectFit = "contain";
+    } else {
+      el.style.width = "100%";
+      el.style.maxWidth = "min(94vw, 960px)";
+      el.style.maxHeight = "72vh";
+      el.style.aspectRatio = `${naturalW} / ${naturalH}`;
+      el.style.objectFit = "contain";
+    }
+  }
+
+async function toggleViewerFullscreen() {
+    const dialog = ui.viewer?.querySelector(".rkg-viewer-dialog") || ui.viewer;
+    if (!dialog) return;
+    const isFallbackActive = dialog.classList.contains("rk-bs-pseudo-fullscreen");
+    const hasNativeFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+
+    if (hasNativeFs || isFallbackActive) {
+      dialog.classList.remove("rk-bs-pseudo-fullscreen");
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } catch (_) {}
+      if ($("rkg-viewer-fullscreen")) $("rkg-viewer-fullscreen").classList.remove("is-active");
+      return;
+    }
+
+    // Try native fullscreen on stage/dialog first, with guaranteed CSS full-viewport fallback
+    dialog.classList.add("rk-bs-pseudo-fullscreen");
+    if ($("rkg-viewer-fullscreen")) $("rkg-viewer-fullscreen").classList.add("is-active");
     try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else if (target?.requestFullscreen) await target.requestFullscreen();
-      else setMessage("Fullscreen is not supported by this browser.");
-    } catch (error) { setMessage(`Fullscreen unavailable: ${error.message || "Browser restriction."}`); }
+      if (dialog.requestFullscreen) {
+        await dialog.requestFullscreen();
+      } else if (dialog.webkitRequestFullscreen) {
+        dialog.webkitRequestFullscreen();
+      }
+    } catch (_) {
+      // Pseudo-fullscreen class remains active smoothly even when browser restricts native fullscreen API
+    }
   }
 
   async function downloadItem(item) {

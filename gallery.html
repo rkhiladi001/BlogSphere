@@ -235,6 +235,50 @@
     }
   </style>
 
+
+  <style id="rkFullscreenOrientationCss">
+    .rkg-viewer-dialog.rk-bs-pseudo-fullscreen,
+    .rkg-viewer-dialog:fullscreen,
+    .rkg-viewer-dialog:-webkit-full-screen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      border-radius: 0 !important;
+      z-index: 999999 !important;
+      margin: 0 !important;
+    }
+    .rkg-viewer-dialog.rk-bs-pseudo-fullscreen .rkg-viewer-stage,
+    .rkg-viewer-dialog:fullscreen .rkg-viewer-stage {
+      flex: 1 1 auto !important;
+      max-height: none !important;
+      height: calc(100vh - 135px) !important;
+    }
+    .rkg-viewer-stage img,
+    .rkg-viewer-stage video {
+      margin: 0 auto !important;
+      border-radius: 14px !important;
+      transition: all 0.22s ease !important;
+    }
+    @media (orientation: landscape) and (max-height: 540px) {
+      .rkg-viewer-stage img,
+      .rkg-viewer-stage video {
+        max-height: 78vh !important;
+        max-width: 88vw !important;
+      }
+    }
+    @media (orientation: portrait) {
+      .rkg-viewer-stage img[data-rk-orientation="portrait"],
+      .rkg-viewer-stage video[data-rk-orientation="portrait"] {
+        width: auto !important;
+        max-width: 92vw !important;
+        max-height: 70vh !important;
+      }
+    }
+  </style>
+
 </head>
 <body>
   <main class="rkg-shell" hidden>
@@ -383,7 +427,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261213-book-pdf-video-studio-v4"></script>
-  <script src="common-header.js?v=20261213-book-pdf-video-studio-v4"></script>
+  <script src="gallery.js?v=20261213-fullscreen-orientation-v5"></script>
+  <script src="common-header.js?v=20261213-fullscreen-orientation-v5"></script>
 </body>
 </html>
