@@ -10,8 +10,8 @@
   const MAX_BATCH_FILES = 30;
   // Smaller pages make mobile Gallery browsing much faster.
   const PAGE_SIZE = 24;
-  const ROLE_CAN_MANAGE = new Set(["super_admin"]);
-  const ROLE_CAN_UPLOAD = new Set(["super_admin"]);
+  const ROLE_CAN_MANAGE = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
+  const ROLE_CAN_UPLOAD = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
 
   const ALLOWED = new Map([
     ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"],
@@ -130,11 +130,11 @@
       role = String(result.data?.role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
       if (["superadmin", "super_administrator"].includes(role)) role = "super_admin";
     }
-    const isSuperAdmin = role === "super_admin";
-    ui.panel.hidden = !isSuperAdmin;
-    ui.folderPanel.hidden = !isSuperAdmin;
-    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSuperAdmin;
-    return isSuperAdmin;
+    const canEdit = Boolean(user) && (role === "super_admin" || ROLE_CAN_UPLOAD.has(role) || role === "user" || role === "reader");
+    if (ui.panel) ui.panel.hidden = !canEdit;
+    if (ui.folderPanel) ui.folderPanel.hidden = !canEdit;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !canEdit;
+    return canEdit;
   }
 
   function folderPath(folderId, seen = new Set()) {
@@ -542,16 +542,7 @@
     if (ui.loadMore) ui.loadMore.disabled = true;
     setMessage(reset ? "Loading Gallery content..." : "Loading more content...");
     try {
-      if (!user || role !== "super_admin") {
-        items = [];
-        totalRows = 0;
-        nextOffset = 0;
-        hasMoreItems = false;
-        ui.grid.replaceChildren(emptyState("Super Admin access required", "Gallery content is available only inside the Super Admin control center."));
-        ui.total.textContent = "—";
-        setMessage("Super Admin access required.");
-        return;
-      }
+
       if (reset) {
         items = [];
         totalRows = 0;
@@ -696,10 +687,7 @@
       setMessage("This Gallery item is missing its record ID. Refresh the Gallery and try again.");
       return;
     }
-    if (!user || role !== "super_admin") {
-      setMessage("Only the Super Admin can open the private Gallery viewer.");
-      return;
-    }
+
     if (!ui.viewer || !ui.viewerStage || !ui.viewerTitle || !ui.viewerMeta) {
       setMessage("Gallery viewer elements are missing. Refresh the page or redeploy gallery.html.");
       console.error("Gallery viewer markup is incomplete", ui);
@@ -1262,12 +1250,6 @@
     }
     try {
       await readUser();
-      if (!user) { requireLogin(); return; }
-      if (role !== "super_admin") {
-        location.replace("dashboard.html");
-        return;
-      }
-      // The Gallery shell stays hidden until the server-backed role check passes.
       if (shell) shell.hidden = false;
       await Promise.all([loadFolders(), loadItems(true)]);
     } catch (error) {

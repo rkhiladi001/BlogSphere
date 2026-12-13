@@ -18,6 +18,7 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
+    ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
@@ -44,7 +45,7 @@
     "phase5-admin.html": ["super_admin"],
     "phase5-users.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"],
-    "gallery.html": ["super_admin"]
+
   };
 
   const DEFAULT_LOGO = "rk-blogsphere-header-logo.png";
@@ -347,19 +348,6 @@
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
     // Load the native header skin last so Origin/iOS page styles never restyle
     // the shared header. This file changes only #siteHeader, not page content.
-    if (!document.getElementById("rkHeaderFooterSafetyCss")) {
-      const hs = document.createElement("style");
-      hs.id = "rkHeaderFooterSafetyCss";
-      hs.textContent = `
-        #siteHeader.rk-site-header { display: block !important; width: 100% !important; position: relative !important; z-index: 1000 !important; }
-        #siteHeader .rk-utility-header, #siteHeader .rk-top-header, #siteHeader .rk-nav-header { display: block !important; }
-        #siteHeader .rk-nav-inner, #siteHeader .rk-top-inner, #siteHeader .rk-utility-inner { display: flex !important; flex-wrap: wrap !important; align-items: center !important; }
-        #siteHeader .rk-navigation { display: flex !important; flex-wrap: wrap !important; gap: 8px !important; align-items: center !important; }
-        #siteHeader .rk-nav-link, #siteHeader .rk-auth-btn, #siteHeader .rk-header-tool { display: inline-flex !important; align-items: center !important; gap: 6px !important; }
-        #rkSiteFooter.rk-site-footer { display: block !important; width: 100% !important; position: relative !important; z-index: 500 !important; }
-      `;
-      document.head.appendChild(hs);
-    }
     if (!document.getElementById("rkNativeHeaderStyles")) {
       const headerStyles = document.createElement("link");
       headerStyles.id = "rkNativeHeaderStyles";
@@ -2088,37 +2076,15 @@
     setupHeaderTools();
     setupAuthActions();
 
-    // Immediate non-blocking initial render so header nav, auth button & footer never stay blank/stuck
-    let cachedRole = "guest";
-    try {
-      const saved = localStorage.getItem("rkb_cached_header_role");
-      if (saved && Object.prototype.hasOwnProperty.call(ROLE_NAMES, saved)) {
-        cachedRole = saved;
-      }
-    } catch (_) {}
-
-    renderNavigation(cachedRole);
-    renderAuth({ role: "guest", session: null, profile: null });
-    renderFooter(cachedRole);
-    applyDisplayMode(getInitialDisplayMode());
-
     let context = { role: "guest", session: null, profile: null };
     try {
-      context = await Promise.race([
-        getAuthContext(),
-        new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 3500))
-      ]);
+      context = await getAuthContext();
     } catch (error) {
       console.warn("RK BlogSphere header account lookup:", error);
     }
 
     if (await enforceOptionalMfa(context)) return;
     activeHeaderContext = context;
-    try {
-      if (context.session?.user) localStorage.setItem("rkb_cached_header_role", context.role || "user");
-      else localStorage.removeItem("rkb_cached_header_role");
-    } catch (_) {}
-
     renderNavigation(context.role);
     renderAuth(context);
     renderFooter(context.role);
