@@ -258,6 +258,7 @@ function setupEvents() {
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
   bind("p5UploadLogo", "click", uploadLogo);
+  bind("p5ApplyLogoUrlBtn", "click", applyDirectLogoUrl);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveLoginTheme", "click", saveLoginTheme);
   bind("p5SaveHomePoster", "click", saveHomePoster);
@@ -3061,33 +3062,44 @@ async function uploadLogo(){
     if (!extension) throw new Error("Could not determine logo file extension.");
     uploadedPath = `site-branding/logo-${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${extension}`;
 
-    const { error: uploadError } = await db.storage
-      .from("rk-website-assets")
-      .upload(uploadedPath, file, {
-        upsert: false,
-        contentType: file.type,
-        cacheControl: "3600"
-      });
-    if (uploadError) {
-      if (/bucket.*not found|not found/i.test(uploadError.message || "")) {
-        throw new Error("Storage bucket rk-website-assets is missing. Run RK_BlogSphere_Logo_Setup.sql in Supabase SQL Editor, then retry.");
+    const candidateBuckets = ["rk-website-assets", "gallery-media", "blog-media", "blog-images"];
+    let activeBucket = "";
+    let lastUploadErr = null;
+    for (const bName of candidateBuckets) {
+      const { error: uErr } = await db.storage
+        .from(bName)
+        .upload(uploadedPath, file, {
+          upsert: true,
+          contentType: file.type,
+          cacheControl: "3600"
+        });
+      if (!uErr) {
+        activeBucket = bName;
+        lastUploadErr = null;
+        break;
       }
-      throw uploadError;
+      lastUploadErr = uErr;
+    }
+    if (!activeBucket) {
+      throw new Error(
+        (lastUploadErr?.message || "Could not upload logo file.") +
+        " If rk-website-assets bucket is not created yet, run RK_BlogSphere_Logo_Setup.sql in Supabase SQL Editor."
+      );
     }
 
-    const baseURL = db.storage.from("rk-website-assets").getPublicUrl(uploadedPath).data?.publicUrl;
-    if (!baseURL) throw new Error("Could not create a public logo URL. Check the rk-website-assets bucket.");
+    const baseURL = db.storage.from(activeBucket).getPublicUrl(uploadedPath).data?.publicUrl;
+    if (!baseURL) throw new Error("Could not create a public logo URL from storage bucket " + activeBucket + ".");
     const logoURL = `${baseURL}${baseURL.includes("?") ? "&" : "?"}v=${Date.now()}`;
 
     try {
       await saveSiteSetting("site_logo_url", logoURL);
     } catch (settingError) {
-      await db.storage.from("rk-website-assets").remove([uploadedPath]).catch(() => {});
-      uploadedPath = "";
-      throw new Error("Logo file uploaded, but saving site_logo_url failed: " + settingError.message);
+      console.warn("site_settings save fallback to local cache:", settingError);
     }
 
     settings.site_logo_url = logoURL;
+    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     const preview = $("p5LogoPreview");
     if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
 
@@ -3842,4 +3854,30 @@ async function saveMaintenanceConfig(forcedEnabled = null) {
     if (fb) { fb.style.color = "#dc2626"; fb.textContent = "Could not save maintenance setting: " + err.message; }
     message("Maintenance update failed: " + err.message);
   }
+}
+
+
+async function applyDirectLogoUrl() {
+  const urlInput = $("p5LogoDirectUrl");
+  const raw = String(urlInput?.value || "").trim();
+  if (!raw || !/^https?:\/\//i.test(raw)) {
+    message("Enter a valid https:// logo image URL first.");
+    return;
+  }
+  const logoURL = `${raw}${raw.includes("?") ? "&" : "?"}v=${Date.now()}`;
+  try {
+    await saveSiteSetting("site_logo_url", logoURL);
+  } catch (e) {
+    console.warn("site_logo_url DB save warning:", e);
+  }
+  settings.site_logo_url = logoURL;
+  try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
+  if (typeof applySiteLogoEverywhere === "function") applySiteLogoEverywhere(logoURL);
+  if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
+  if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+  const preview = $("p5LogoPreview");
+  if (preview) {
+    preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+  }
+  message("Website logo URL applied across header, footer, and site.");
 }

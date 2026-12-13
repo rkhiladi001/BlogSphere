@@ -363,6 +363,12 @@
       designLink.href = "home-redesign.css";
       document.head.appendChild(designLink);
     }
+    try {
+      const cachedLogo = localStorage.getItem("rkb_site_logo_url");
+      if (cachedLogo && /^https?:\/\//i.test(cachedLogo.trim())) {
+        applySiteLogoEverywhere(cachedLogo.trim());
+      }
+    } catch (_) {}
     lockUsernameFieldsOnPage();
     return mount;
   }
@@ -1227,27 +1233,17 @@
   let siteLogoObserver = null;
   let currentSiteLogoURL = "";
 
-  function isSiteLogoImage(img) {
+    function isSiteLogoImage(img) {
     if (!(img instanceof HTMLImageElement)) return false;
     if (img.dataset.rkSiteLogo === "true") return true;
     if (img.matches(
-      ".rk-header-logo-img, .rk-footer-logo, .rkb-logo-image, .rkb-home-brandline img, .rk-home-brand-logo, .brand img, .mobile-brand img, .rk-footer-brand-link img"
+      ".rk-header-logo-img, .rk-footer-logo, .rkb-logo-image, .rkb-home-brandline img, .rk-home-brand-logo, .brand img, .mobile-brand img, .rk-footer-brand-link img, footer img, #rkSiteFooter img"
     )) return true;
     const src = (img.getAttribute("src") || "").split("?")[0].toLowerCase();
-    return /(?:^|\/)rk-(?:blogspheere-logo|blogsphere-header-logo)\.png$/.test(src);
+    return /(?:^|\/)(?:rk-(?:blogspheere-logo|blogsphere-header-logo))\.png$/.test(src);
   }
 
-  function applySiteLogoToImage(img, logoURL) {
-    if (!isSiteLogoImage(img)) return;
-    img.dataset.rkSiteLogo = "true";
-    if (img.getAttribute("src") !== logoURL) img.src = logoURL;
-    img.onerror = () => {
-      const fallback = DEFAULT_LOGO;
-      if (!img.src.endsWith(fallback)) img.src = fallback;
-    };
-  }
-
-  const SITE_LOGO_SELECTOR = [
+const SITE_LOGO_SELECTOR = [
     "img.rk-header-logo-img", "img.rk-footer-logo", "img.rkb-logo-image",
     "img.rk-home-brand-logo", ".rkb-home-brandline img", ".brand img",
     ".mobile-brand img", ".rk-footer-brand-link img",
@@ -1270,6 +1266,7 @@
     if (!logoURL) return;
     currentSiteLogoURL = logoURL;
     window.RK_SITE_LOGO_URL = logoURL;
+    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
 
     // Update only known brand-logo nodes instead of scanning every image on every page.
     scanSiteLogoNodes(document, logoURL);
@@ -1491,8 +1488,9 @@
       footerCopyrightName.textContent = settingValue(settings.site_name).trim();
     }
     const logoURL = settingValue(settings.site_logo_url).trim();
-    // The public logo RPC already applies the same URL. Apply the table value only when it differs.
-    if (logoURL && logoURL !== currentSiteLogoURL) applySiteLogoEverywhere(logoURL);
+    if (logoURL && /^https?:\/\//i.test(logoURL)) {
+      applySiteLogoEverywhere(logoURL);
+    }
     if (logo) logo.dataset.rkSiteLogo = "true";
     if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
 

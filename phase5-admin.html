@@ -544,6 +544,10 @@ Refresh Logs
       <p>Upload PNG, JPG, SVG or WebP (max 2 MB) to update header, footer, login page &amp; QR cards.</p>
       <input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml">
       <button class="btn" id="p5UploadLogo" type="button" style="margin-top:10px;">Upload &amp; Apply Logo</button>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
+        <input type="url" id="p5LogoDirectUrl" placeholder="Or paste direct https:// logo URL" style="flex:1;min-width:180px;">
+        <button class="btn secondary" id="p5ApplyLogoUrlBtn" type="button">Apply URL</button>
+      </div>
       <div id="p5LogoPreview" style="margin-top:10px;"></div>
     </article>
 
@@ -1079,8 +1083,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-isolated-sections-v19"></script>
+<script src="phase5-admin.js?v=20261213-logo-upload-fix-v20"></script>
 
-<script src="common-header.js?v=20261213-isolated-sections-v19"></script>
+<script src="common-header.js?v=20261213-logo-upload-fix-v20"></script>
 </body>
 </html>
