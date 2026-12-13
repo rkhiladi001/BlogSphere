@@ -1454,7 +1454,7 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1592,6 +1592,18 @@
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
+    if (settings.tick_settings) {
+      let ts = settings.tick_settings;
+      if (typeof ts === "string") { try { ts = JSON.parse(ts); } catch { ts = null; } }
+      if (ts && typeof ts === "object") {
+        window.RK_TICK_CONFIG = {
+          enabled: ts.enabled !== false,
+          autoTeam: ts.autoTeam !== false,
+          userMap: (ts.userMap && typeof ts.userMap === "object") ? ts.userMap : {}
+        };
+        renderAuth(activeHeaderContext);
+      }
+    }
   }
 
 
@@ -2100,14 +2112,22 @@
 
   function getVerifiedTickHtml(role, profile = {}) {
     const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    // Super Admin ALWAYS has a permanent gold tick
+    // Super Admin ALWAYS has a permanent gold tick (cannot be disabled)
     if (cleanRole === "super_admin" || cleanRole === "superadmin") {
       return SUPER_ADMIN_GOLD_TICK_HTML;
     }
+    const cfg = window.RK_TICK_CONFIG || { enabled: true, autoTeam: true, userMap: {} };
+    if (cfg.enabled === false) return "";
+
+    const uid = String(profile?.id || profile?.user_id || "");
+    if (uid && Object.prototype.hasOwnProperty.call(cfg.userMap || {}, uid)) {
+      return cfg.userMap[uid] ? MEMBER_BLUE_TICK_HTML : "";
+    }
+
     const isExplicitlyVerified = Boolean(
       profile?.is_verified === true ||
       profile?.verified_tick === true ||
-      ["admin", "editor", "author", "contributor"].includes(cleanRole)
+      (cfg.autoTeam !== false && ["admin", "editor", "author", "contributor"].includes(cleanRole))
     );
     return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
   }

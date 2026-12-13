@@ -221,6 +221,7 @@ function setupNavigation() {
       if (section === "articles") loadArticles();
       if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
       if (section === "ads") { loadSettings(); }
+      if (section === "ticks") { loadTicksSection(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -282,6 +283,10 @@ function setupEvents() {
   bind("p5AddAd", "click", addSiteAd);
   bind("p5SaveAds", "click", saveSiteAds);
   bind("p5RefreshAdsBtn", "click", async () => { await loadSettings(); const st = $("p5AdsStatusMsg"); if (st) { st.style.color = "#15803d"; st.textContent = "Advertisements reloaded."; } });
+  bind("p5RefreshTicksBtn", "click", loadTicksSection);
+  bind("p5SaveTickSettingsBtn", "click", saveTickSettings);
+  bind("p5TickUserSearch", "input", renderTickUsersList);
+  bind("p5TickUsersList", "click", handleTickUserToggle);
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
@@ -3524,3 +3529,132 @@ initialize();
 
 })();
   
+
+
+let tickSettingsState = { enabled: true, autoTeam: true, userMap: {} };
+
+async function loadTicksSection() {
+  try {
+    const prevEl = $("rkSaGoldTickPreview");
+    if (prevEl && window.RK_VERIFIED_TICK?.goldHtml) {
+      prevEl.innerHTML = window.RK_VERIFIED_TICK.goldHtml + ' <strong style="color:#b45309;">Super Admin (Always Active)</strong>';
+    }
+    const { data } = await db.from("site_settings").select("value").eq("key", "tick_settings").maybeSingle();
+    let parsed = data?.value;
+    if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+    if (parsed && typeof parsed === "object") {
+      tickSettingsState = {
+        enabled: parsed.enabled !== false,
+        autoTeam: parsed.autoTeam !== false,
+        userMap: (parsed.userMap && typeof parsed.userMap === "object") ? parsed.userMap : {}
+      };
+    }
+    if ($("p5TicksGlobalEnabled")) $("p5TicksGlobalEnabled").checked = tickSettingsState.enabled;
+    if ($("p5TicksAutoTeamEnabled")) $("p5TicksAutoTeamEnabled").checked = tickSettingsState.autoTeam;
+    if (!Array.isArray(users) || !users.length) {
+      await loadUsers();
+    }
+    renderTickUsersList();
+  } catch (err) {
+    const st = $("p5TicksStatusMsg");
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Could not load tick settings: " + err.message; }
+  }
+}
+
+function renderTickUsersList() {
+  const host = $("p5TickUsersList");
+  if (!host) return;
+  const q = String($("p5TickUserSearch")?.value || "").trim().toLowerCase();
+  const list = (Array.isArray(users) ? users : []).filter(u => {
+    if (!q) return true;
+    return [u.full_name, u.username, u.email, u.role].some(v => String(v || "").toLowerCase().includes(q));
+  });
+
+  const totalCount = (Array.isArray(users) ? users.length : 0);
+  let activeCount = 0;
+  (Array.isArray(users) ? users : []).forEach(u => {
+    const r = userRole(u);
+    if (r === "super_admin") { activeCount += 1; return; }
+    const uid = String(u.id || "");
+    if (Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)) {
+      if (tickSettingsState.userMap[uid]) activeCount += 1;
+    } else if (tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r)) {
+      activeCount += 1;
+    }
+  });
+  setText("p5TicksTotalCount", totalCount);
+  setText("p5TicksActiveCount", activeCount);
+
+  if (!list.length) {
+    host.innerHTML = '<p class="p5-muted">No matching users found.</p>';
+    return;
+  }
+
+  host.innerHTML = list.map(u => {
+    const r = userRole(u);
+    const uid = String(u.id || "");
+    const isSA = r === "super_admin";
+    const hasTick = isSA ? true : (
+      Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)
+        ? Boolean(tickSettingsState.userMap[uid])
+        : Boolean(tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r))
+    );
+    const badgeHtml = isSA
+      ? (window.RK_VERIFIED_TICK?.goldHtml || "🏅")
+      : (hasTick ? (window.RK_VERIFIED_TICK?.verifiedHtml || "✓") : "");
+
+    return `
+      <article class="p5-ad-row">
+        <div class="p5-ad-row-main">
+          <strong>${escapeHTML(u.full_name || u.username || u.email || "User")} ${badgeHtml}</strong>
+          <span>${escapeHTML(r.replaceAll("_", " "))} · ${escapeHTML(u.email || "")}</span>
+        </div>
+        <span class="p5-ad-status ${hasTick ? "is-enabled" : "is-disabled"}">${isSA ? "Permanent Gold Tick" : (hasTick ? "Verified Tick ON" : "No Tick")}</span>
+        <div class="p5-ad-row-actions">
+          ${isSA
+            ? '<button type="button" class="btn secondary" disabled>Locked (Permanent)</button>'
+            : `<button type="button" class="btn secondary" data-toggle-user-tick="${escapeHTML(uid)}">${hasTick ? "Remove Tick" : "Give Tick"}</button>`
+          }
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+async function handleTickUserToggle(e) {
+  const btn = e.target.closest("[data-toggle-user-tick]");
+  if (!btn) return;
+  const uid = String(btn.dataset.toggleUserTick || "");
+  if (!uid) return;
+  const target = (Array.isArray(users) ? users : []).find(u => String(u.id) === uid);
+  if (target && userRole(target) === "super_admin") return;
+
+  const currentHas = Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)
+    ? Boolean(tickSettingsState.userMap[uid])
+    : Boolean(tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(userRole(target || {})));
+
+  tickSettingsState.userMap[uid] = !currentHas;
+  renderTickUsersList();
+  await saveTickSettings();
+}
+
+async function saveTickSettings() {
+  const st = $("p5TicksStatusMsg");
+  try {
+    tickSettingsState.enabled = Boolean($("p5TicksGlobalEnabled")?.checked ?? true);
+    tickSettingsState.autoTeam = Boolean($("p5TicksAutoTeamEnabled")?.checked ?? true);
+    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving verified tick settings..."; }
+    await saveSiteSetting("tick_settings", tickSettingsState);
+    window.RK_TICK_CONFIG = {
+      enabled: tickSettingsState.enabled,
+      autoTeam: tickSettingsState.autoTeam,
+      userMap: { ...tickSettingsState.userMap }
+    };
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    if (st) { st.style.color = "#15803d"; st.textContent = "Verified tick settings saved! Super Admin permanent gold tick remains active."; }
+    message("Verified tick settings saved.");
+  } catch (err) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + err.message; }
+    message("Tick save failed: " + err.message);
+  }
+}
