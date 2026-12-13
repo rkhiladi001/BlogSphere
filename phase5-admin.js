@@ -185,6 +185,7 @@ async function initialize() {
     await loadUserActivity();
     await loadLogs();
     await loadSettings();
+    await loadTickStudioData();
     const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
@@ -202,6 +203,7 @@ function setupNavigation() {
     button.addEventListener("click", () => {
       const section = button.dataset.section;
       if (section === "users") { loadUsers(); loadUserActivity(); }
+      if (section === "ticks") { loadUsers().then(loadTickStudioData); }
 
       document.querySelectorAll(".p5-nav").forEach(nav => {
         nav.classList.remove("active");
@@ -228,104 +230,256 @@ function setupNavigation() {
 
 /* EVENTS */
 
+
+/* DEDICATED ANIMATED ROUND TICK & MANUAL USER TICK STUDIO */
+const DEFAULT_TICK_STYLES = [
+  {
+  document.addEventListener("click", async (ev) => {
+    const presetEl = ev.target.closest("[data-select-tick-style]");
+    if (presetEl) {
+      p5SelectedTickId = presetEl.dataset.selectTickStyle;
+      renderTickPresetsAndSelects();
+      return;
+    }
+    const qGrant = ev.target.closest("[data-quick-grant-tick]");
+    if (qGrant) {
+      const styleVal = $("p5ManualTickStyleSelect")?.value || p5SelectedTickId || "royal_scallop";
+      await setUserManualTick(qGrant.dataset.quickGrantTick, styleVal);
+      return;
+    }
+    const qRevoke = ev.target.closest("[data-quick-revoke-tick]");
+    if (qRevoke) {
+      await setUserManualTick(qRevoke.dataset.quickRevokeTick, "");
+      return;
+    }
+  });
+
+  $("p5AddCustomTickBtn")?.addEventListener("click", () => {
+    const lbl = ($("p5CustomTickLabel")?.value || "").trim();
+    if (!lbl) {
+      if ($("p5TickChoiceMessage")) $("p5TickChoiceMessage").textContent = "Enter a label for the new tick.";
+      return;
+    }
+    const id = "custom_" + lbl.toLowerCase().replace(/[^a-z0-9]+/g, "_") + "_" + Date.now().toString(36);
+    const c1 = $("p5CustomTickColor1")?.value || "#16a34a";
+    const c2 = $("p5CustomTickColor2")?.value || "#22c55e";
+    const center = $("p5CustomTickCenter")?.value || "white";
+    p5TickStyles.push({ id, label: lbl, c1, c2, center });
+    p5SelectedTickId = id;
+    if ($("p5CustomTickLabel")) $("p5CustomTickLabel").value = "";
+    renderTickPresetsAndSelects();
+    if ($("p5TickChoiceMessage")) $("p5TickChoiceMessage").textContent = `Added "${lbl}" — click Save Selected Website Tick Style to publish.`;
+  });
+
+  $("p5SaveTickChoiceBtn")?.addEventListener("click", async () => {
+    try {
+      await saveSiteSetting("rk_tick_styles", p5TickStyles);
+      await saveSiteSetting("rk_active_tick_style", p5SelectedTickId);
+      if ($("p5TickChoiceMessage")) $("p5TickChoiceMessage").textContent = "Saved animated tick style to website ✓";
+    } catch (e) {
+      if ($("p5TickChoiceMessage")) $("p5TickChoiceMessage").textContent = "Save failed: " + e.message;
+    }
+  });
+
+  $("p5GrantUserTickBtn")?.addEventListener("click", async () => {
+    const uid = $("p5ManualTickUserSelect")?.value || "";
+    const sid = $("p5ManualTickStyleSelect")?.value || p5SelectedTickId || "royal_scallop";
+    await setUserManualTick(uid, sid);
+  });
+
+  $("p5RevokeUserTickBtn")?.addEventListener("click", async () => {
+    const uid = $("p5ManualTickUserSelect")?.value || "";
+    await setUserManualTick(uid, "");
+  });
+
+  $("p5RefreshTickStudioBtn")?.addEventListener("click", async () => {
+    await loadUsers();
+    await loadTickStudioData();
+  });
+ id: "emerald_scallop", label: "Emerald Verified", c1: "#16a34a", c2: "#22c55e", center: "white" },
+  { id: "royal_scallop", label: "Royal Blue Tick", c1: "#2563eb", c2: "#3b82f6", center: "white" },
+  { id: "indigo_wave", label: "Indigo Gradient Tick", c1: "#4338ca", c2: "#38bdf8", center: "dark" },
+  { id: "sky_split", label: "Sky & Azure Badge", c1: "#38bdf8", c2: "#2563eb", center: "open" },
+  { id: "gold_vip", label: "Permanent Gold VIP", c1: "#d97706", c2: "#facc15", center: "white" }
+];
+
+let p5TickStyles = [...DEFAULT_TICK_STYLES];
+let p5SelectedTickId = "royal_scallop";
+let p5UserTicksMap = {};
+
+function renderAnimatedRoundTickSvg(styleObj, sizePx = 54, isInline = false) {
+  const st = styleObj || DEFAULT_TICK_STYLES[1];
+  const uid = `rkTickGrad_${st.id}_${Math.random().toString(36).slice(2, 7)}`;
+  const ringFill = st.center === "open" ? "none" : `url(#${uid})`;
+  const ringStroke = st.center === "open" ? `url(#${uid})` : "none";
+  const strokeW = st.center === "open" ? "3.2" : "0";
+
+  const centerDisc = st.center === "open"
+    ? ""
+    : `<circle cx="32" cy="32" r="17.5" fill="${st.center === "dark" ? "#090d16" : "#ffffff"}"/>`;
+
+  const checkColor = st.center === "open"
+    ? `url(#${uid})`
+    : (st.center === "dark" ? "#111827" : (st.center === "white" ? st.c1 : "#ffffff"));
+
+  const wrapClass = isInline ? "rk-tick-inline-badge" : "rk-rot-badge";
+  const wrapStyle = isInline ? "" : `style="width:${sizePx}px;height:${sizePx}px;"`;
+
+  return `
+    <span class="${wrapClass}" ${wrapStyle} title="${escapeHTML(st.label)}" aria-label="${escapeHTML(st.label)}">
+      <svg class="rk-rot-ring" viewBox="0 0 64 64" aria-hidden="true">
+        <defs>
+          <linearGradient id="${uid}" x1="6" y1="6" x2="58" y2="58" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="${escapeHTML(st.c1)}"/>
+            <stop offset="100%" stop-color="${escapeHTML(st.c2)}"/>
+          </linearGradient>
+        </defs>
+        <path d="M32 3.5C35.2 3.5 37.3 6.6 40.3 7.4C43.3 8.2 46.8 6.6 49.5 8.2C52.2 9.8 52.6 13.6 54.8 15.8C57 18 60.8 18.4 62.4 21.1C64 23.8 62.4 27.3 63.2 30.3C64 33.3 67.1 35.4 67.1 38.6" transform="translate(-2.55 -2.55) scale(0.96)" fill="${ringFill}" stroke="${ringStroke}" stroke-width="${strokeW}"/>
+        <path d="M32 4.5 C34.8 4.5, 36.8 7.5, 39.6 8.2 C42.4 8.9, 45.7 7.3, 48.2 8.8 C50.7 10.3, 51.1 13.9, 53.2 16 C55.3 18.1, 58.9 18.5, 60.4 21 C61.9 23.5, 60.3 26.8, 61 29.6 C61.7 32.4, 64.7 34.4, 64.7 37.2 C64.7 40, 61.7 42, 61 44.8 C60.3 47.6, 61.9 50.9, 60.4 53.4 C58.9 55.9, 55.3 56.3, 53.2 58.4 C51.1 60.5, 50.7 64.1, 48.2 65.6" transform="translate(-1.5 -5.2) scale(0.95)" fill="none"/>
+        <path d="M32 4
+          C34.7 4, 36.8 7.2, 39.5 7.9
+          C42.2 8.6, 45.6 6.9, 48.1 8.4
+          C50.6 9.9, 50.9 13.6, 53 15.7
+          C55.1 17.8, 58.8 18.1, 60.3 20.6
+          C61.8 23.1, 60.1 26.5, 60.8 29.2
+          C61.5 31.9, 64.7 34, 64.7 36.7
+          C64.7 39.4, 61.5 41.5, 60.8 44.2
+          C60.1 46.9, 61.8 50.3, 60.3 52.8
+          C58.8 55.3, 55.1 55.6, 53 57.7
+          C50.9 59.8, 50.6 63.5, 48.1 65
+          C45.6 66.5, 42.2 64.8, 39.5 65.5
+          C36.8 66.2, 34.7 69.4, 32 69.4
+          C29.3 69.4, 27.2 66.2, 24.5 65.5
+          C21.8 64.8, 18.4 66.5, 15.9 65
+          C13.4 63.5, 13.1 59.8, 11 57.7
+          C8.9 55.6, 5.2 55.3, 3.7 52.8
+          C2.2 50.3, 3.9 46.9, 3.2 44.2
+          C2.5 41.5, -0.7 39.4, -0.7 36.7
+          C-0.7 34, 2.5 31.9, 3.2 29.2
+          C3.9 26.5, 2.2 23.1, 3.7 20.6
+          C5.2 18.1, 8.9 17.8, 11 15.7
+          C13.1 13.6, 13.4 9.9, 15.9 8.4
+          C18.4 6.9, 21.8 8.6, 24.5 7.9
+          C27.2 7.2, 29.3 4, 32 4 Z"
+          transform="translate(0 -4.7) scale(1 0.99)"
+          fill="${ringFill}" stroke="${ringStroke}" stroke-width="${strokeW}"/>
+        ${centerDisc}
+      </svg>
+      <span class="rk-rot-check">
+        <svg viewBox="0 0 24 24" width="100%" height="100%" fill="none" aria-hidden="true">
+          <path d="M6.5 12.4L10.3 16.2L17.8 8.4" stroke="${checkColor}" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </span>
+  `;
+}
+
+function getTickStyleById(id) {
+  return p5TickStyles.find(t => t.id === id) || p5TickStyles[1] || DEFAULT_TICK_STYLES[1];
+}
+
+function renderTickPresetsAndSelects() {
+  const grid = $("p5TickPresetsGrid");
+  const sel = $("p5ManualTickStyleSelect");
+  if (grid) {
+    grid.innerHTML = p5TickStyles.map(st => `
+      <div class="rk-tick-preset-card ${st.id === p5SelectedTickId ? "is-selected" : ""}" data-select-tick-style="${escapeHTML(st.id)}">
+        ${renderAnimatedRoundTickSvg(st, 54, false)}
+        <strong style="font-size:13.5px;color:#0f2347;">${escapeHTML(st.label)}</strong>
+        <span style="font-size:11px;color:#64748b;">${st.id === p5SelectedTickId ? "Selected ✓" : "Click to select"}</span>
+      </div>
+    `).join("");
+  }
+  if (sel) {
+    sel.innerHTML = p5TickStyles.map(st => `<option value="${escapeHTML(st.id)}">${escapeHTML(st.label)}</option>`).join("");
+  }
+}
+
+function renderManualTickUsersTable() {
+  const userSel = $("p5ManualTickUserSelect");
+  const tbody = $("p5ManualTickUsersTable");
+  const list = Array.isArray(users) ? users : [];
+  if (userSel) {
+    const prev = userSel.value;
+    userSel.innerHTML = '<option value="">-- Choose a user --</option>' + list.map(u => {
+      const label = `${u.full_name || u.username || u.email || u.id} (${userRole(u)})`;
+      return `<option value="${escapeHTML(u.id)}">${escapeHTML(label)}</option>`;
+    }).join("");
+    if (prev) userSel.value = prev;
+  }
+  if (!tbody) return;
+  if (!list.length) {
+    tbody.innerHTML = '<tr><td colspan="5">No users loaded yet.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = list.map(u => {
+    const r = userRole(u);
+    const isSA = r === "super_admin";
+    const assignedId = isSA ? "gold_vip" : (p5UserTicksMap[u.id] || "");
+    const styleObj = assignedId ? getTickStyleById(assignedId) : null;
+    const badgePreview = isSA
+      ? `${renderAnimatedRoundTickSvg(DEFAULT_TICK_STYLES[4], 22, true)} <strong>Permanent Gold VIP</strong>`
+      : (styleObj ? `${renderAnimatedRoundTickSvg(styleObj, 22, true)} <strong>${escapeHTML(styleObj.label)}</strong>` : '<span class="p5-muted">No tick</span>');
+    const actionBtn = isSA
+      ? '<span class="p5-muted">Locked (Super Admin)</span>'
+      : (assignedId
+          ? `<button type="button" class="btn secondary" data-quick-revoke-tick="${escapeHTML(u.id)}">Remove Tick</button>`
+          : `<button type="button" class="btn" data-quick-grant-tick="${escapeHTML(u.id)}">Give Tick</button>`);
+    return `
+      <tr>
+        <td><strong>${escapeHTML(u.full_name || u.username || u.email || u.id)}</strong><br><small class="p5-muted">${escapeHTML(u.email || "")}</small></td>
+        <td>${escapeHTML(r.replaceAll("_", " "))}</td>
+        <td>${isSA || assignedId ? '<span style="color:#15803d;font-weight:800;">● Verified</span>' : '<span style="color:#64748b;">○ Standard</span>'}</td>
+        <td>${badgePreview}</td>
+        <td>${actionBtn}</td>
+      </tr>
+    `;
+  }).join("");
+}
+
+async function loadTickStudioData() {
+  try {
+    const { data: rows } = await db.from("site_settings").select("key,value").in("key", ["rk_tick_styles", "rk_active_tick_style", "rk_user_ticks"]);
+    const map = Object.fromEntries((rows || []).map(r => [r.key, r.value]));
+    if (Array.isArray(map.rk_tick_styles) && map.rk_tick_styles.length) {
+      p5TickStyles = map.rk_tick_styles;
+    }
+    if (typeof map.rk_active_tick_style === "string" && map.rk_active_tick_style.trim()) {
+      p5SelectedTickId = map.rk_active_tick_style.trim();
+    }
+    if (map.rk_user_ticks && typeof map.rk_user_ticks === "object") {
+      p5UserTicksMap = { ...map.rk_user_ticks };
+    }
+  } catch (_) {}
+  renderTickPresetsAndSelects();
+  renderManualTickUsersTable();
+}
+
+async function setUserManualTick(targetUserId, tickStyleIdOrEmpty) {
+  if (!targetUserId) {
+    if ($("p5ManualTickMessage")) $("p5ManualTickMessage").textContent = "Please select a user first.";
+    return;
+  }
+  const targetUser = (users || []).find(u => String(u.id) === String(targetUserId));
+  if (targetUser && userRole(targetUser) === "super_admin") {
+    if ($("p5ManualTickMessage")) $("p5ManualTickMessage").textContent = "Super Admin already has a permanent gold tick.";
+    return;
+  }
+  if (tickStyleIdOrEmpty) {
+    p5UserTicksMap[targetUserId] = tickStyleIdOrEmpty;
+  } else {
+    delete p5UserTicksMap[targetUserId];
+  }
+  await saveSiteSetting("rk_user_ticks", p5UserTicksMap);
+  renderManualTickUsersTable();
+  if ($("p5ManualTickMessage")) {
+    $("p5ManualTickMessage").textContent = tickStyleIdOrEmpty
+      ? `Tick (${getTickStyleById(tickStyleIdOrEmpty).label}) assigned to user ✓`
+      : "User tick removed ✓";
+  }
+}
+
 function setupEvents() {
-
-  function getTickConfigState() {
-    const raw = settings?.verified_tick_config;
-    return {
-      enabled: raw?.enabled !== false,
-      superAdminStyle: raw?.superAdminStyle || "gold_spin",
-      defaultUserStyle: raw?.defaultUserStyle || "blue_spin",
-      manualUserTicks: (raw?.manualUserTicks && typeof raw.manualUserTicks === "object") ? { ...raw.manualUserTicks } : {}
-    };
-  }
-
-  function populateManualTickControls() {
-    const cfgObj = getTickConfigState();
-    if ($("p5TickSystemEnabled")) $("p5TickSystemEnabled").checked = cfgObj.enabled;
-    if ($("p5SuperAdminTickStyle")) $("p5SuperAdminTickStyle").value = cfgObj.superAdminStyle;
-    if ($("p5DefaultUserTickStyle")) $("p5DefaultUserTickStyle").value = cfgObj.defaultUserStyle;
-    if (window.RK_VERIFIED_TICK?.setConfig) window.RK_VERIFIED_TICK.setConfig(cfgObj);
-
-    const sel = $("p5ManualTickUserSelect");
-    if (sel && Array.isArray(users) && users.length) {
-      const prev = sel.value;
-      sel.innerHTML = '<option value="">Choose user...</option>' + users.map(u => {
-        const label = `${u.full_name || u.username || u.email || u.id} (${userRole(u)})`;
-        return `<option value="${escapeHTML(u.id)}">${escapeHTML(label)}</option>`;
-      }).join("");
-      if (prev) sel.value = prev;
-    }
-
-    const listBox = $("p5ManualTickUserList");
-    if (listBox) {
-      const entries = Object.entries(cfgObj.manualUserTicks).filter(([, v]) => v && v.enabled);
-      if (!entries.length) {
-        listBox.innerHTML = '<span style="font-size:12.5px;color:#64748b;">No manual user ticks assigned yet.</span>';
-      } else {
-        listBox.innerHTML = entries.map(([uid, info]) => {
-          const foundU = (users || []).find(u => String(u.id) === String(uid));
-          const uName = foundU ? (foundU.full_name || foundU.username || foundU.email || uid) : uid;
-          const badge = window.RK_VERIFIED_TICK?.buildSvg ? window.RK_VERIFIED_TICK.buildSvg(info.style || "blue_spin", 16) : "✓";
-          return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;font-weight:700;color:#0f2347;">${badge} ${escapeHTML(uName)}</span>`;
-        }).join("");
-      }
-    }
-  }
-
-  async function persistTickConfig(nextCfg, fbText = "Tick settings saved ✓") {
-    await saveSiteSetting("verified_tick_config", nextCfg);
-    settings.verified_tick_config = nextCfg;
-    if (window.RK_VERIFIED_TICK?.setConfig) window.RK_VERIFIED_TICK.setConfig(nextCfg);
-    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
-    populateManualTickControls();
-    renderUsers();
-    if ($("rkFcFbTick")) $("rkFcFbTick").textContent = fbText;
-    message(fbText);
-  }
-
-  $("p5SaveTickSettings")?.addEventListener("click", async () => {
-    try {
-      const cur = getTickConfigState();
-      const next = {
-        ...cur,
-        enabled: Boolean($("p5TickSystemEnabled")?.checked),
-        superAdminStyle: $("p5SuperAdminTickStyle")?.value || "gold_spin",
-        defaultUserStyle: $("p5DefaultUserTickStyle")?.value || "blue_spin"
-      };
-      await persistTickConfig(next, "Website tick styles & settings saved ✓");
-    } catch (e) {
-      message("Tick save failed: " + e.message);
-    }
-  });
-
-  $("p5GrantManualTickBtn")?.addEventListener("click", async () => {
-    const uid = ($("p5ManualTickUserSelect")?.value || "").trim();
-    if (!uid) { message("Please select a user first."); return; }
-    try {
-      const cur = getTickConfigState();
-      const chosenStyle = $("p5ManualTickStyleSelect")?.value || cur.defaultUserStyle || "blue_spin";
-      cur.manualUserTicks[uid] = { enabled: true, style: chosenStyle };
-      await persistTickConfig(cur, "Manual tick granted to user ✓");
-    } catch (e) {
-      message("Could not grant tick: " + e.message);
-    }
-  });
-
-  $("p5RevokeManualTickBtn")?.addEventListener("click", async () => {
-    const uid = ($("p5ManualTickUserSelect")?.value || "").trim();
-    if (!uid) { message("Please select a user first."); return; }
-    try {
-      const cur = getTickConfigState();
-      if (cur.manualUserTicks[uid]) {
-        cur.manualUserTicks[uid] = { ...cur.manualUserTicks[uid], enabled: false };
-      }
-      await persistTickConfig(cur, "Manual tick removed from user ✓");
-    } catch (e) {
-      message("Could not remove tick: " + e.message);
-    }
-  });
-
 
   document.querySelectorAll("[data-fc-filter]").forEach(btn => {
     btn.addEventListener("click", () => {
@@ -564,7 +718,6 @@ async function loadUsers() {
     renderUserStats();
     renderUsers();
     renderAdmins();
-    populateManualTickControls();
   } catch (error) {
     users = [];
     renderUserStats();
@@ -634,7 +787,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : ""}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : (role === "super_admin" ? " <span title=\"Permanent Super Admin Verified\">🏅</span>" : "")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
@@ -3296,7 +3449,6 @@ async function loadSettings() {
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
     toggleAdTypeFields();
-    populateManualTickControls();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
   } catch (error) {
