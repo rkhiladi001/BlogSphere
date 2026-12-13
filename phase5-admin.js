@@ -341,7 +341,13 @@ function setupEvents() {
   bind("p5UserStatusFilter", "change", renderUsers);
   bind("p5RefreshUsers", "click", refreshUserManagement);
   bind("p5ExportUsers", "click", exportUsersCSV);
-  bind("p5UserTable", "click", handleUserTableAction);
+  bind("p5UserTable", "click", (e) => {
+    const grantBtn = e.target.closest("[data-tick-grant]");
+    if (grantBtn) { toggleUserVerifiedTick(grantBtn.dataset.tickGrant, true); return; }
+    const remBtn = e.target.closest("[data-tick-remove]");
+    if (remBtn) { toggleUserVerifiedTick(remBtn.dataset.tickRemove, false); return; }
+    handleUserTableAction(e);
+  });
   bind("p5UserTable", "change", handleUserTableChange);
   bind("p5UsersSelectAll", "change", toggleAllVisibleUsers);
   bind("p5BulkSuspend", "click", () => bulkSetUserStatus("suspended"));
@@ -506,7 +512,12 @@ function renderUsers() {
   const selectAll = $("p5UsersSelectAll");
   if (selectAll) selectAll.checked = false;
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="9">No matching user accounts found.</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9">No matching user accounts found.</td><td data-label="Verified Tick">${role === "super_admin"
+        ? '<span style="font-size:11.5px;font-weight:800;color:#b45309;background:#fef3c7;padding:5px 9px;border-radius:999px;">🏅 Gold Tick Locked</span>'
+        : (window.__RK_VERIFIED_TICK_SET && window.__RK_VERIFIED_TICK_SET.has(String(user.id))
+          ? `<button class="btn secondary" type="button" data-tick-remove="${escapeHTML(user.id)}" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">✕ Remove Tick</button>`
+          : `<button class="btn" type="button" data-tick-grant="${escapeHTML(user.id)}" style="background:#2563eb;color:#fff;">✓ Give Tick</button>`)
+      }</td></tr>';
     updateSelectedCount();
     return;
   }
@@ -524,7 +535,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : (role === "super_admin" ? " <span title=\"Permanent Super Admin Verified\">🏅</span>" : "")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${role === "super_admin" ? ' <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Gold Tick">🏅</span>' : (window.__RK_VERIFIED_TICK_SET && window.__RK_VERIFIED_TICK_SET.has(String(user.id)) ? ' <span class="rk-tick-badge rk-tick-verified" title="Verified Tick Active">✔️</span>' : '')}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
@@ -1218,6 +1229,34 @@ const uiThemes = [
   { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
   { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
 ];
+
+
+async function toggleUserVerifiedTick(targetUserId, grant) {
+  try {
+    const targetUser = users.find(u => String(u.id) === String(targetUserId));
+    if (targetUser && userRole(targetUser) === "super_admin") {
+      message("Super Admin has a permanent Gold Tick that cannot be removed.");
+      return;
+    }
+    let currentIds = [];
+    const { data: row } = await db.from("site_settings").select("value").eq("key", "verified_tick_ids").maybeSingle();
+    if (row?.value) {
+      currentIds = Array.isArray(row.value) ? row.value.map(String) : JSON.parse(String(row.value) || "[]").map(String);
+    }
+    const idSet = new Set(currentIds);
+    if (grant) idSet.add(String(targetUserId));
+    else idSet.delete(String(targetUserId));
+
+    const nextArr = Array.from(idSet);
+    await saveSiteSetting("verified_tick_ids", nextArr);
+    window.__RK_VERIFIED_TICK_SET = new Set(nextArr);
+    renderUsers();
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    message(grant ? "Verified tick granted to user!" : "Verified tick removed from user.");
+  } catch (err) {
+    message("Tick update failed: " + err.message);
+  }
+}
 
 async function saveSiteSetting(key,value){
   const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
@@ -3185,6 +3224,10 @@ async function loadSettings() {
     renderSiteAdsEditor();
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
+    let vIds = settings.verified_tick_ids;
+    if (typeof vIds === "string") { try { vIds = JSON.parse(vIds || "[]"); } catch { vIds = []; } }
+    window.__RK_VERIFIED_TICK_SET = new Set(Array.isArray(vIds) ? vIds.map(String) : []);
+    renderUsers();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 

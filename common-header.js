@@ -413,7 +413,7 @@
     `;
   }
 
-  function renderFooter(role) {
+  function renderFooter(_role) {
     let footer = document.getElementById("rkSiteFooter");
     if (!footer) footer = document.querySelector("body > footer, body footer");
     if (!footer) {
@@ -1454,7 +1454,8 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads",
+      "verified_tick_ids"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1591,6 +1592,9 @@
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
+    let tickList = settings.verified_tick_ids;
+    if (typeof tickList === "string") { try { tickList = JSON.parse(tickList || "[]"); } catch { tickList = []; } }
+    window.__RK_VERIFIED_TICK_SET = new Set(Array.isArray(tickList) ? tickList.map(String) : []);
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
   }
 
@@ -2104,10 +2108,13 @@
     if (cleanRole === "super_admin" || cleanRole === "superadmin") {
       return SUPER_ADMIN_GOLD_TICK_HTML;
     }
+    const uid = String(profile?.id || profile?.user_id || "").trim();
+    const tickSet = window.__RK_VERIFIED_TICK_SET instanceof Set ? window.__RK_VERIFIED_TICK_SET : null;
+    const inSet = uid && tickSet ? tickSet.has(uid) : false;
     const isExplicitlyVerified = Boolean(
+      inSet ||
       profile?.is_verified === true ||
-      profile?.verified_tick === true ||
-      ["admin", "editor", "author", "contributor"].includes(cleanRole)
+      profile?.verified_tick === true
     );
     return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
   }
