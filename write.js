@@ -350,6 +350,8 @@
     $("rkPublishDirectBtn")?.addEventListener("click", () => saveArticle("published"));
     $("rkPreviewArticleBtn")?.addEventListener("click", openLivePreview);
     $("rkClosePreviewBtn")?.addEventListener("click", () => { $("rkPreviewModal").hidden = true; });
+    $("rkPreviewModal")?.addEventListener("click", (e) => { if (e.target === $("rkPreviewModal")) $("rkPreviewModal").hidden = true; });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("rkPreviewModal") && !$("rkPreviewModal").hidden) $("rkPreviewModal").hidden = true; });
     $("rkNewArticleResetBtn")?.addEventListener("click", resetEditor);
     $("rkRefreshMyPostsBtn")?.addEventListener("click", loadMyArticles);
     $("rkMyArticlesList")?.addEventListener("click", e => {

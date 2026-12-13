@@ -214,6 +214,7 @@
     .rk-badge-draft { background: #e0e7ff; color: #3730a3; }
 
     /* Live Preview Modal */
+    .rk-preview-modal[hidden] { display: none !important; }
     .rk-preview-modal {
       position: fixed; inset: 0; z-index: 99980;
       background: rgba(15, 23, 42, 0.78);
@@ -347,7 +348,7 @@
     <article class="rk-preview-sheet">
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #e2e8f0;padding-bottom:12px;margin-bottom:16px;">
         <span style="font-weight:800;color:#1d4ed8;font-size:13px;">LIVE READER PREVIEW</span>
-        <button type="button" id="rkClosePreviewBtn" class="rk-btn-secondary">✕ Close Preview</button>
+        <button type="button" id="rkClosePreviewBtn" class="rk-btn-secondary" style="background:#f1f5f9 !important;color:#0f2347 !important;border:1px solid #cbd5e1 !important;">✕ Close Preview</button>
       </div>
       <img id="rkPreviewCover" alt="Cover preview" style="width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-bottom:16px;" hidden>
       <h1 id="rkPreviewTitle" style="margin:0 0 8px;font-size:28px;color:#0f2347;"></h1>
@@ -362,6 +363,6 @@
   <script src="config.js"></script>
   <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
   <script src="common-header.js?v=20261213-popup-ads-studio-v10"></script>
-  <script src="write.js?v=20261213-studio-v10"></script>
+  <script src="write.js?v=20261213-studio-modal-fix-v11"></script>
 </body>
 </html>

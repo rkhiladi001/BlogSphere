@@ -834,18 +834,34 @@
     if (window.__rkQrCodeLoading) return window.__rkQrCodeLoading;
     window.__rkQrCodeLoading = new Promise((resolve, reject) => {
       const script = document.createElement("script");
-      script.src = new URL("rk-qrcode.js?v=20261212-local-qr-v1", document.baseURI).href;
+      script.src = new URL("rk-qrcode.js?v=20261213-local-qr-v2", document.baseURI).href;
       script.async = true;
       script.onload = () => {
         if (window.RKQRCode?.toCanvas) resolve(window.RKQRCode);
         else {
           window.__rkQrCodeLoading = null;
-          reject(new Error("The local QR generator did not initialize. Confirm rk-qrcode.js is uploaded to the website root."));
+          reject(new Error("Local QR generator failed to initialize."));
         }
       };
       script.onerror = () => {
-        window.__rkQrCodeLoading = null;
-        reject(new Error("Local QR generator file is missing. Upload rk-qrcode.js to the website root and redeploy."));
+        // Fallback to jsDelivr QRCode bundle if local rk-qrcode.js is not yet deployed
+        const cdn = document.createElement("script");
+        cdn.src = "https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js";
+        cdn.async = true;
+        cdn.onload = () => {
+          if (window.QRCode?.toCanvas) {
+            window.RKQRCode = { toCanvas: (c, u, o) => window.QRCode.toCanvas(c, u, o) };
+            resolve(window.RKQRCode);
+          } else {
+            window.__rkQrCodeLoading = null;
+            reject(new Error("Local QR generator file is missing. Upload rk-qrcode.js to the website root and redeploy."));
+          }
+        };
+        cdn.onerror = () => {
+          window.__rkQrCodeLoading = null;
+          reject(new Error("Local QR generator file is missing. Upload rk-qrcode.js to the website root and redeploy."));
+        };
+        document.head.appendChild(cdn);
       };
       document.head.appendChild(script);
     });
