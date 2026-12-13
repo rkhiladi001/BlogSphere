@@ -2339,13 +2339,81 @@
     renderFooter(cachedRole);
     applyDisplayMode(getInitialDisplayMode());
 
+    // Expose RK_HEADER immediately so page scripts can access it without waiting
+    window.RK_HEADER = {
+      role: cachedRole,
+      getContext: () => activeHeaderContext,
+      getSession: () => activeHeaderContext?.session || null,
+      applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
+      applyHeaderAppearance: raw => applyHeaderAppearance(raw),
+      getSiteName: () => currentSiteName,
+      isRegistrationEnabled: () => publicRegistrationEnabled,
+      setRunningMessages: raw => renderRunningMessages(raw),
+      refreshRunningMessages: async () => {
+        const db = getClient();
+        if (!db) return false;
+        return loadPublicRunningMessages(db);
+      },
+      refresh: async () => {
+        const next = await getAuthContext();
+        activeHeaderContext = next;
+        window.RK_HEADER.role = next.role;
+        renderNavigation(next.role);
+        renderAuth(next);
+        renderFooter(next.role);
+        applyDisplayMode(getInitialDisplayMode());
+        await Promise.allSettled([
+          applySiteSettings(),
+          loadHeaderNotifications(next)
+        ]);
+        return next.role;
+      }
+    };
+
+    const authClient = getClient();
+    if (authClient && !window.__rkHeaderAuthListener) {
+      window.__rkHeaderAuthListener = true;
+      authClient.auth.onAuthStateChange((_event, session) => {
+        // Defer profile queries outside the auth callback to avoid lock contention.
+        setTimeout(async () => {
+          try {
+            let next = { role: "guest", session: null, profile: null };
+            if (session?.user) {
+              document.querySelectorAll(".rk-live-ad-slot, #rkPopupAdOverlay").forEach(el => el.remove());
+              next = await getAuthContext();
+            }
+            if (await enforceOptionalMfa(next)) return;
+            activeHeaderContext = next;
+            if (window.RK_HEADER) window.RK_HEADER.role = next.role;
+            try {
+              if (next.session?.user) localStorage.setItem("rkb_cached_header_role", next.role || "user");
+              else localStorage.removeItem("rkb_cached_header_role");
+            } catch (_) {}
+            renderNavigation(next.role);
+            renderAuth(next);
+            renderFooter(next.role);
+            await loadHeaderNotifications(next);
+            subscribeHeaderNotifications(next);
+          } catch (error) {
+            console.warn("RK BlogSphere header session refresh failed:", error);
+            activeHeaderContext = { role: "guest", session: null, profile: null };
+            if (window.RK_HEADER) window.RK_HEADER.role = "guest";
+            renderAuth(activeHeaderContext);
+            renderNavigation("guest");
+            await loadHeaderNotifications(activeHeaderContext);
+            subscribeHeaderNotifications(activeHeaderContext);
+          }
+        }, 0);
+      });
+    }
+
     // 2. Background non-blocking session, profile, badges & site settings sync
     (async () => {
       let context = { role: "guest", session: null, profile: null };
       try {
         context = await Promise.race([
           getAuthContext(),
-          new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 3500))
+          new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 4500))
         ]);
       } catch (error) {
         console.warn("RK BlogSphere header account lookup:", error);
@@ -2353,6 +2421,7 @@
 
       if (await enforceOptionalMfa(context)) return;
       activeHeaderContext = context;
+      if (window.RK_HEADER) window.RK_HEADER.role = context.role;
       try {
         if (context.session?.user) localStorage.setItem("rkb_cached_header_role", context.role || "user");
         else localStorage.removeItem("rkb_cached_header_role");
@@ -2369,80 +2438,14 @@
         loadHeaderNotifications(context)
       ]);
       subscribeHeaderNotifications(context);
-    })();
 
-    const authClient = getClient();
-    if (authClient && !window.__rkHeaderAuthListener) {
-      window.__rkHeaderAuthListener = true;
-      authClient.auth.onAuthStateChange((_event, session) => {
-        // Defer profile queries outside the auth callback to avoid lock contention.
-        setTimeout(async () => {
-          try {
-            let next = { role: "guest", session: null, profile: null };
-            if (session?.user) {
-              document.querySelectorAll(".rk-live-ad-slot, #rkPopupAdOverlay").forEach(el => el.remove());
-              next = await getAuthContext();
-            }
-            if (await enforceOptionalMfa(next)) return;
-            activeHeaderContext = next;
-            renderNavigation(next.role);
-            renderAuth(next);
-            await loadHeaderNotifications(next);
-            subscribeHeaderNotifications(next);
-          } catch (error) {
-            console.warn("RK BlogSphere header session refresh failed:", error);
-            activeHeaderContext = { role: "guest", session: null, profile: null };
-            renderAuth(activeHeaderContext);
-            renderNavigation("guest");
-            await loadHeaderNotifications(activeHeaderContext);
-            subscribeHeaderNotifications(activeHeaderContext);
-          }
-        }, 0);
-      });
-    }
-
-    const pageName = currentPage();
-    const allowedRoles = PAGE_ACCESS[pageName];
-    // Dashboard is intentionally exempt from the header's early role redirect.
-    // app.js waits for the shared Supabase session, then renders a role-specific
-    // dashboard or a sign-in prompt. This prevents false guest redirects.
-    if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
-      location.replace(pageName === "gallery.html" ? "dashboard.html" : "index.html");
-      return;
-    }
-
-    window.RK_HEADER = {
-      role: context.role,
-      // Expose the exact auth context already verified by the shared header.
-      // Dashboard and other modules can reuse this instead of creating a second
-      // independent auth lookup during page startup.
-      getContext: () => activeHeaderContext,
-      getSession: () => activeHeaderContext?.session || null,
-      applySiteLogo: rawURL => applySiteLogoEverywhere(rawURL),
-      applyHeaderAppearance: raw => applyHeaderAppearance(raw),
-      getSiteName: () => currentSiteName,
-      isRegistrationEnabled: () => publicRegistrationEnabled,
-      setRunningMessages: raw => renderRunningMessages(raw),
-      refreshRunningMessages: async () => {
-        const db = getClient();
-        if (!db) return false;
-        return loadPublicRunningMessages(db);
-      },
-      refresh: async () => {
-        const next = await getAuthContext();
-        activeHeaderContext = next;
-        renderNavigation(next.role);
-        renderAuth(next);
-        renderFooter(next.role);
-        applyDisplayMode(getInitialDisplayMode());
-        await Promise.allSettled([
-          applySiteSettings(),
-          loadHeaderNotifications(next)
-        ]);
-        return next.role;
+      // Run role-based page access guard ONLY AFTER real auth context has resolved!
+      const pageName = currentPage();
+      const allowedRoles = PAGE_ACCESS[pageName];
+      if (pageName !== "dashboard.html" && allowedRoles && !allowedRoles.includes(context.role)) {
+        location.replace(pageName === "gallery.html" ? "dashboard.html" : "index.html");
       }
-    };
-
+    })();
     return mount;
   }
 
