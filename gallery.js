@@ -357,14 +357,6 @@
       if (sortMode === "smallest") return Number(a.file_size || 0) - Number(b.file_size || 0);
       return new Date(b.created_at || 0) - new Date(a.created_at || 0);
     });
-    if (activeContentFolder) {
-      if (["image", "video", "audio", "pdf"].includes(activeContentFolder)) {
-        filtered = filtered.filter(it => mediaKindOf(it) === activeContentFolder);
-      } else if (activeContentFolder.startsWith("custom:")) {
-        const fid = activeContentFolder.slice(7);
-        filtered = filtered.filter(it => String(it.folder_id || "") === fid);
-      }
-    }
     return filtered;
   }
 
@@ -528,12 +520,6 @@
   }
 
   function render() {
-    renderContentWiseFoldersShelf();
-    if (!activeContentFolder) {
-      if (ui.grid) ui.grid.replaceChildren();
-      return;
-    }
-
     if (previewObserver) previewObserver.disconnect();
     const visible = filteredItems();
     const fragment = document.createDocumentFragment();
@@ -769,9 +755,118 @@
         ui.viewerStage.append(element);
         element.src = url;
       } else if (mediaKind === "video") {
-        const built = buildRKCustomVideoPlayer(url, item.title || item.file_name || "Video");
-        element = built.videoEl;
-        ui.viewerStage.append(built.shell);
+        const shell = document.createElement("div");
+        shell.className = "rk-bs-video-shell";
+        const screen = document.createElement("div");
+        screen.className = "rk-bs-video-screen";
+        const vid = document.createElement("video");
+        vid.controls = false;
+        vid.playsInline = true;
+        vid.preload = "metadata";
+        vid.src = url;
+        screen.appendChild(vid);
+
+        const deck = document.createElement("div");
+        deck.className = "rk-bs-video-deck";
+        deck.innerHTML = `
+          <div class="rk-bs-seek-row">
+            <span class="rk-bs-time" data-rk-cur>0:00</span>
+            <input type="range" class="rk-bs-seek" min="0" max="100" value="0" step="0.1" aria-label="Seek video">
+            <span class="rk-bs-time" data-rk-dur>0:00</span>
+          </div>
+          <div class="rk-bs-ctrl-row">
+            <div class="rk-bs-ctrl-group">
+              <button type="button" class="rk-bs-btn" data-rk-play>▶ Play</button>
+              <button type="button" class="rk-bs-btn" data-rk-rew>-10s</button>
+              <button type="button" class="rk-bs-btn" data-rk-fwd>+10s</button>
+              <button type="button" class="rk-bs-btn" data-rk-mute>🔊</button>
+              <input type="range" class="rk-bs-vol" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+            </div>
+            <div class="rk-bs-ctrl-group">
+              <select class="rk-bs-btn" data-rk-rate aria-label="Playback speed">
+                <option value="0.75">0.75x</option>
+                <option value="1" selected>1x</option>
+                <option value="1.25">1.25x</option>
+                <option value="1.5">1.5x</option>
+                <option value="2">2x</option>
+              </select>
+              <button type="button" class="rk-bs-btn" data-rk-loop title="Loop video">↻ Loop</button>
+              <button type="button" class="rk-bs-btn" data-rk-pip title="Picture-in-Picture">⧉ PiP</button>
+            </div>
+          </div>
+        `;
+        shell.append(screen, deck);
+        ui.viewerStage.append(shell);
+        element = vid;
+
+        const fmtT = (sec) => {
+          if (!Number.isFinite(sec) || sec < 0) return "0:00";
+          const m = Math.floor(sec / 60);
+          const s = Math.floor(sec % 60);
+          return `${m}:${s < 10 ? "0" : ""}${s}`;
+        };
+        const playBtn = deck.querySelector("[data-rk-play]");
+        const seek = deck.querySelector(".rk-bs-seek");
+        const curEl = deck.querySelector("[data-rk-cur]");
+        const durEl = deck.querySelector("[data-rk-dur]");
+        const muteBtn = deck.querySelector("[data-rk-mute]");
+        const volSlider = deck.querySelector(".rk-bs-vol");
+        const rateSel = deck.querySelector("[data-rk-rate]");
+        const loopBtn = deck.querySelector("[data-rk-loop]");
+        const pipBtn = deck.querySelector("[data-rk-pip]");
+
+        playBtn.addEventListener("click", () => {
+          if (vid.paused) vid.play().catch(() => {});
+          else vid.pause();
+        });
+        vid.addEventListener("play", () => { playBtn.textContent = "⏸ Pause"; });
+        vid.addEventListener("pause", () => { playBtn.textContent = "▶ Play"; });
+        vid.addEventListener("loadedmetadata", () => {
+          seek.max = vid.duration || 100;
+          durEl.textContent = fmtT(vid.duration);
+        });
+        vid.addEventListener("timeupdate", () => {
+          seek.value = vid.currentTime || 0;
+          curEl.textContent = fmtT(vid.currentTime);
+        });
+        seek.addEventListener("input", () => {
+          vid.currentTime = Number(seek.value) || 0;
+        });
+        deck.querySelector("[data-rk-rew]").addEventListener("click", () => {
+          vid.currentTime = Math.max(0, (vid.currentTime || 0) - 10);
+        });
+        deck.querySelector("[data-rk-fwd]").addEventListener("click", () => {
+          vid.currentTime = Math.min(vid.duration || 0, (vid.currentTime || 0) + 10);
+        });
+        muteBtn.addEventListener("click", () => {
+          vid.muted = !vid.muted;
+          muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+        });
+        volSlider.addEventListener("input", () => {
+          vid.volume = Number(volSlider.value);
+          vid.muted = vid.volume === 0;
+          muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+        });
+        rateSel.addEventListener("change", () => {
+          vid.playbackRate = Number(rateSel.value) || 1;
+        });
+        loopBtn.addEventListener("click", () => {
+          vid.loop = !vid.loop;
+          loopBtn.classList.toggle("is-on", vid.loop);
+        });
+        pipBtn.addEventListener("click", async () => {
+          try {
+            if (document.pictureInPictureElement) await document.exitPictureInPicture();
+            else if (vid.requestPictureInPicture) await vid.requestPictureInPicture();
+          } catch (_) {}
+        });
+        vid.addEventListener("error", () => {
+          if (requestId === viewerRequestId) {
+            ui.viewerStage.append(emptyState("Video could not be played", "This video may use an unsupported codec or the original file may be missing. MP4 (H.264) and WebM are recommended."));
+            setMessage("Video playback failed. Check its format or Storage file.");
+          }
+        }, { once: true });
+        vid.load();
       } else if (mediaKind === "audio") {
         const wrapper = document.createElement("div");
         wrapper.className = "rkg-audio-viewer-card";
@@ -789,11 +884,68 @@
         element.src = url;
         element.load();
       } else if (mediaKind === "pdf") {
-        const bookEl = await buildRKSwipeableBookPdfViewer(url, item.title || item.file_name || "PDF Book");
-        element = bookEl;
-        ui.viewerStage.append(bookEl);
-      }
-        element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
+        let bookPage = 1;
+        const bookShell = document.createElement("div");
+        bookShell.className = "rk-bs-book-shell";
+        bookShell.innerHTML = `
+          <div class="rk-bs-book-header">
+            <span class="rk-bs-book-badge">📘 RK BlogSphere Book Reader · Swipe Left/Right to Turn Page</span>
+            <span class="rk-bs-book-badge" data-rk-book-page-label>Page 1</span>
+          </div>
+          <div class="rk-bs-book-page" data-rk-book-leaf>
+            <iframe title="${escapeText(item.title || "PDF Book")}" loading="eager" allow="fullscreen"></iframe>
+          </div>
+          <div class="rk-bs-book-footer">
+            <button type="button" class="rk-bs-btn" data-rk-book-prev>◀ Previous Page</button>
+            <span style="font-size:12px;color:#cbd5e1;">Tip: Swipe horizontally on the book page to flip</span>
+            <button type="button" class="rk-bs-btn" data-rk-book-next>Next Page ▶</button>
+          </div>
+        `;
+        const leaf = bookShell.querySelector("[data-rk-book-leaf]");
+        const frame = bookShell.querySelector("iframe");
+        const pageLabel = bookShell.querySelector("[data-rk-book-page-label]");
+        const renderBookPage = (pNum, dir = 0) => {
+          bookPage = Math.max(1, pNum);
+          if (pageLabel) pageLabel.textContent = `Page ${bookPage}`;
+          if ($("rkg-pdf-page-indicator")) $("rkg-pdf-page-indicator").textContent = `Page ${bookPage}`;
+          if (dir !== 0) {
+            leaf.classList.add(dir > 0 ? "is-flip-next" : "is-flip-prev");
+            setTimeout(() => leaf.classList.remove("is-flip-next", "is-flip-prev"), 260);
+          }
+          frame.src = `${url}#page=${bookPage}&toolbar=0&navpanes=0&view=FitH`;
+        };
+        renderBookPage(1, 0);
+
+        bookShell.querySelector("[data-rk-book-prev]").addEventListener("click", () => renderBookPage(bookPage - 1, -1));
+        bookShell.querySelector("[data-rk-book-next]").addEventListener("click", () => renderBookPage(bookPage + 1, 1));
+        $("rkg-pdf-prev-page")?.addEventListener("click", () => renderBookPage(bookPage - 1, -1));
+        $("rkg-pdf-next-page")?.addEventListener("click", () => renderBookPage(bookPage + 1, 1));
+        $("rkg-pdf-open")?.addEventListener("click", () => {
+          if (bookShell.requestFullscreen) bookShell.requestFullscreen().catch(() => {});
+        });
+
+        // Touch & Pointer Swipe Gesture to flip PDF book pages
+        let swipeStartX = 0;
+        let swipeStartY = 0;
+        leaf.addEventListener("touchstart", (e) => {
+          const t = e.touches?.[0];
+          if (!t) return;
+          swipeStartX = t.clientX;
+          swipeStartY = t.clientY;
+        }, { passive: true });
+        leaf.addEventListener("touchend", (e) => {
+          const t = e.changedTouches?.[0];
+          if (!t) return;
+          const dx = t.clientX - swipeStartX;
+          const dy = t.clientY - swipeStartY;
+          if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            if (dx < 0) renderBookPage(bookPage + 1, 1);
+            else renderBookPage(bookPage - 1, -1);
+          }
+        }, { passive: true });
+
+        ui.viewerStage.append(bookShell);
+        element = frame;
       } else {
         throw new Error(`Unsupported Gallery file type: ${item.mime_type || mediaKind || "unknown"}`);
       }
@@ -1157,13 +1309,6 @@
     try {
       for (let index = 0; index < valid.length; index += 1) {
         const { file, mime, kind } = valid[index];
-        let targetFolderId = folderId && folderId !== "__auto_type" ? folderId : null;
-        if (!targetFolderId && Array.isArray(folders) && folders.length) {
-          const sectionMap = { image: "images", video: "videos", audio: "audio", pdf: "pdfs" };
-          const wantedSec = sectionMap[kind] || "general";
-          const matched = folders.find(f => String(f.section || "").toLowerCase() === wantedSec);
-          if (matched) targetFolderId = matched.id;
-        }
         const ext = extOf(file.name).replace(/[^a-z0-9]/g, "") || "bin";
         const unique = window.crypto?.randomUUID?.() || Math.random().toString(16).slice(2);
         const path = `${user.id}/${Date.now()}-${unique}.${ext}`;
@@ -1177,7 +1322,7 @@
           const insert = await db.from("gallery_items").insert({
             title: baseTitle.slice(0, 120), description: "", file_name: fileNameSafe(file.name),
             storage_bucket: BUCKET, storage_path: path, mime_type: mime, file_size: file.size,
-            media_kind: kind, folder_id: targetFolderId, uploaded_by: user.id
+            media_kind: kind, folder_id: folderId, uploaded_by: user.id
           });
           if (insert.error) {
             await db.storage.from(BUCKET).remove([path]);
@@ -1228,252 +1373,6 @@
       ui.progress.textContent = count ? `${count} file(s) selected.` : "No files selected.";
     });
   }
-
-  
-  let activeContentFolder = null;
-
-  function buildRKCustomVideoPlayer(url, title) {
-    const shell = document.createElement("div");
-    shell.className = "rk-bs-video-shell";
-    const stage = document.createElement("div");
-    stage.className = "rk-bs-video-stage";
-    const vid = document.createElement("video");
-    vid.src = url;
-    vid.playsInline = true;
-    vid.preload = "metadata";
-    vid.controls = false;
-    vid.setAttribute("aria-label", title || "RK BlogSphere Video");
-    stage.appendChild(vid);
-    shell.appendChild(stage);
-
-    const fmtTime = (sec) => {
-      if (!Number.isFinite(sec) || sec < 0) return "0:00";
-      const m = Math.floor(sec / 60);
-      const s = Math.floor(sec % 60);
-      return `${m}:${s < 10 ? "0" : ""}${s}`;
-    };
-
-    const controls = document.createElement("div");
-    controls.className = "rk-bs-controls";
-    const seekRow = document.createElement("div");
-    seekRow.className = "rk-bs-seek-row";
-    const curTimeEl = document.createElement("span");
-    curTimeEl.className = "rk-bs-time";
-    curTimeEl.textContent = "0:00";
-    const seekBar = document.createElement("input");
-    seekBar.type = "range";
-    seekBar.min = "0";
-    seekBar.max = "100";
-    seekBar.step = "0.1";
-    seekBar.value = "0";
-    seekBar.className = "rk-bs-seek";
-    const durTimeEl = document.createElement("span");
-    durTimeEl.className = "rk-bs-time";
-    durTimeEl.textContent = "0:00";
-    seekRow.append(curTimeEl, seekBar, durTimeEl);
-    controls.appendChild(seekRow);
-
-    const bar = document.createElement("div");
-    bar.className = "rk-bs-btn-bar";
-    const leftGrp = document.createElement("div");
-    leftGrp.className = "rk-bs-btn-group";
-    const playBtn = document.createElement("button"); playBtn.type = "button"; playBtn.className = "rk-bs-btn"; playBtn.textContent = "▶ Play";
-    const back5Btn = document.createElement("button"); back5Btn.type = "button"; back5Btn.className = "rk-bs-btn"; back5Btn.textContent = "⏪ -5s";
-    const fwd5Btn = document.createElement("button"); fwd5Btn.type = "button"; fwd5Btn.className = "rk-bs-btn"; fwd5Btn.textContent = "+5s ⏩";
-    const muteBtn = document.createElement("button"); muteBtn.type = "button"; muteBtn.className = "rk-bs-btn"; muteBtn.textContent = "🔊";
-    const volSlider = document.createElement("input"); volSlider.type = "range"; volSlider.min = "0"; volSlider.max = "1"; volSlider.step = "0.05"; volSlider.value = "1"; volSlider.className = "rk-bs-vol";
-    leftGrp.append(playBtn, back5Btn, fwd5Btn, muteBtn, volSlider);
-
-    const rightGrp = document.createElement("div");
-    rightGrp.className = "rk-bs-btn-group";
-    const loopBtn = document.createElement("button"); loopBtn.type = "button"; loopBtn.className = "rk-bs-btn"; loopBtn.textContent = "🔁 Loop";
-    const pipBtn = document.createElement("button"); pipBtn.type = "button"; pipBtn.className = "rk-bs-btn"; pipBtn.textContent = "⧉ PiP";
-    const fsBtn = document.createElement("button"); fsBtn.type = "button"; fsBtn.className = "rk-bs-btn"; fsBtn.textContent = "⛶ Full";
-    rightGrp.append(loopBtn, pipBtn, fsBtn);
-    bar.append(leftGrp, rightGrp);
-    controls.appendChild(bar);
-    shell.appendChild(controls);
-
-    const togglePlay = () => { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); };
-    playBtn.onclick = togglePlay;
-    stage.onclick = (e) => { if (e.target === vid) togglePlay(); };
-    vid.onplay = () => { playBtn.textContent = "⏸ Pause"; playBtn.classList.add("is-active"); };
-    vid.onpause = () => { playBtn.textContent = "▶ Play"; playBtn.classList.remove("is-active"); };
-    back5Btn.onclick = () => { vid.currentTime = Math.max(0, (vid.currentTime || 0) - 5); };
-    fwd5Btn.onclick = () => { vid.currentTime = Math.min(vid.duration || vid.currentTime + 5, (vid.currentTime || 0) + 5); };
-    vid.onloadedmetadata = () => { durTimeEl.textContent = fmtTime(vid.duration); seekBar.max = String(vid.duration || 100); };
-    vid.ontimeupdate = () => {
-      curTimeEl.textContent = fmtTime(vid.currentTime);
-      if (Number.isFinite(vid.duration) && vid.duration > 0) { seekBar.max = String(vid.duration); seekBar.value = String(vid.currentTime); }
-    };
-    seekBar.oninput = () => { vid.currentTime = Number(seekBar.value); };
-    muteBtn.onclick = () => { vid.muted = !vid.muted; muteBtn.textContent = vid.muted ? "🔇" : "🔊"; };
-    volSlider.oninput = () => { vid.volume = Number(volSlider.value); vid.muted = vid.volume === 0; muteBtn.textContent = vid.muted ? "🔇" : "🔊"; };
-    loopBtn.onclick = () => { vid.loop = !vid.loop; loopBtn.classList.toggle("is-active", vid.loop); };
-    pipBtn.onclick = async () => {
-      try { if (document.pictureInPictureElement) await document.exitPictureInPicture(); else if (vid.requestPictureInPicture) await vid.requestPictureInPicture(); } catch (_) {}
-    };
-    fsBtn.onclick = () => { if (shell.requestFullscreen) shell.requestFullscreen().catch(() => {}); else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen(); };
-    vid.load();
-    return { shell, videoEl: vid };
-  }
-
-  async function buildRKSwipeableBookPdfViewer(url, title) {
-    const shell = document.createElement("div");
-    shell.className = "rk-pdf-book-shell";
-    const topbar = document.createElement("div");
-    topbar.className = "rk-pdf-book-topbar";
-    const prevBtn = document.createElement("button"); prevBtn.type = "button"; prevBtn.className = "rk-bs-btn"; prevBtn.textContent = "◀ Previous Page";
-    const pageInfo = document.createElement("span"); pageInfo.style.cssText = "font-size:13px;font-weight:800;color:#e0e7ff;"; pageInfo.textContent = "Loading book pages...";
-    const nextBtn = document.createElement("button"); nextBtn.type = "button"; nextBtn.className = "rk-bs-btn"; nextBtn.textContent = "Next Page ▶";
-    topbar.append(prevBtn, pageInfo, nextBtn);
-    shell.appendChild(topbar);
-
-    const swipeStage = document.createElement("div");
-    swipeStage.className = "rk-pdf-swipe-stage";
-    const canvas = document.createElement("canvas");
-    canvas.className = "rk-pdf-book-page";
-    swipeStage.appendChild(canvas);
-    shell.appendChild(swipeStage);
-
-    const hint = document.createElement("div");
-    hint.className = "rk-pdf-swipe-hint";
-    hint.textContent = "📖 Swipe Left / Right (or tap buttons) to turn book pages inside RK BlogSphere";
-    shell.appendChild(hint);
-
-    const headerInd = document.getElementById("rkg-pdf-page-indicator");
-    const hdrPrev = document.getElementById("rkg-pdf-prev-page");
-    const hdrNext = document.getElementById("rkg-pdf-next-page");
-
-    let pdfDoc = null, curPage = 1, totalPages = 1, rendering = false, pendingPage = null;
-    const renderPage = async (num, dir = 0) => {
-      if (!pdfDoc) return;
-      if (rendering) { pendingPage = num; return; }
-      rendering = true;
-      if (dir > 0) { canvas.classList.add("is-flip-next"); await new Promise(r => setTimeout(r, 110)); }
-      else if (dir < 0) { canvas.classList.add("is-flip-prev"); await new Promise(r => setTimeout(r, 110)); }
-      try {
-        const page = await pdfDoc.getPage(num);
-        const containerW = Math.max(280, Math.min(720, swipeStage.clientWidth - 28));
-        const unscaled = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: containerW / unscaled.width });
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
-        curPage = num;
-        const label = `Page ${curPage} of ${totalPages}`;
-        pageInfo.textContent = label;
-        if (headerInd) headerInd.textContent = label;
-        prevBtn.disabled = curPage <= 1;
-        nextBtn.disabled = curPage >= totalPages;
-        if (hdrPrev) hdrPrev.disabled = curPage <= 1;
-        if (hdrNext) hdrNext.disabled = curPage >= totalPages;
-      } catch (_) {
-        pageInfo.textContent = "Could not render PDF page.";
-      } finally {
-        canvas.classList.remove("is-flip-next", "is-flip-prev");
-        rendering = false;
-        if (pendingPage !== null && pendingPage !== curPage) { const np = pendingPage; pendingPage = null; renderPage(np, 0); }
-      }
-    };
-
-    const goNextPage = () => { if (curPage < totalPages) renderPage(curPage + 1, 1); };
-    const goPrevPage = () => { if (curPage > 1) renderPage(curPage - 1, -1); };
-    prevBtn.onclick = goPrevPage;
-    nextBtn.onclick = goNextPage;
-    if (hdrPrev) hdrPrev.onclick = goPrevPage;
-    if (hdrNext) hdrNext.onclick = goNextPage;
-
-    let sx = 0, sy = 0;
-    swipeStage.addEventListener("touchstart", (e) => { if (e.touches?.[0]) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; } }, { passive: true });
-    swipeStage.addEventListener("touchend", (e) => {
-      if (!e.changedTouches?.[0]) return;
-      const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) { if (dx < 0) goNextPage(); else goPrevPage(); }
-    }, { passive: true });
-
-    try {
-      if (window.pdfjsLib) {
-        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-        pdfDoc = await window.pdfjsLib.getDocument(url).promise;
-        totalPages = pdfDoc.numPages || 1;
-        await renderPage(1, 0);
-      }
-    } catch (_) {
-      pageInfo.textContent = "Unable to load PDF pages in book viewer.";
-    }
-    return shell;
-  }
-
-  function renderContentWiseFoldersShelf() {
-    const shelf = document.getElementById("rkg-folder-shelf");
-    const insideView = document.getElementById("rkg-inside-folder-view");
-    const backBtn = document.getElementById("rkg-back-to-folders");
-    const heading = document.getElementById("rkg-browse-heading");
-    const subtitle = document.getElementById("rkg-browse-subtitle");
-    const outsideMsg = document.getElementById("rkg-message-outside");
-    if (!shelf || !insideView) return;
-
-    const coreFolders = [
-      { key: "image", title: "Photos Folder", desc: "All photos automatically grouped & opened here", icon: "🖼️", grad: "linear-gradient(135deg,#2563eb,#06b6d4)" },
-      { key: "video", title: "Videos Folder", desc: "All videos automatically grouped & opened here", icon: "🎬", grad: "linear-gradient(135deg,#7c3aed,#db2777)" },
-      { key: "audio", title: "Audio Folder", desc: "All audio & voice clips grouped & opened here", icon: "🎵", grad: "linear-gradient(135deg,#0d9488,#16a34a)" },
-      { key: "pdf", title: "PDFs Folder", desc: "All PDF books & documents opened as swipeable books", icon: "📚", grad: "linear-gradient(135deg,#ea580c,#dc2626)" }
-    ];
-    const customList = Array.isArray(folders) ? folders : [];
-
-    if (!activeContentFolder) {
-      shelf.hidden = false;
-      insideView.hidden = true;
-      if (backBtn) backBtn.hidden = true;
-      if (heading) heading.textContent = "Content Folders";
-      if (subtitle) subtitle.textContent = "Open Photos, Videos, Audio, or PDFs folder to see related content inside that folder.";
-      if (outsideMsg) outsideMsg.textContent = "Open any folder above to view its content.";
-
-      const coreHtml = coreFolders.map(cf => {
-        const count = (items || []).filter(it => mediaKindOf(it) === cf.key).length;
-        return `<button type="button" class="rk-cdir-card" style="--rk-dir-grad:${cf.grad}" data-open-cdir="${cf.key}"><span class="rk-cdir-badge" aria-hidden="true">${cf.icon}</span><span class="rk-cdir-info"><span class="rk-cdir-title">${cf.title}</span><span class="rk-cdir-count">${count} item${count === 1 ? "" : "s"}</span><span class="rk-cdir-desc">${cf.desc}</span></span></button>`;
-      }).join("");
-
-      const customHtml = customList.map(f => {
-        const count = (items || []).filter(it => String(it.folder_id || "") === String(f.id)).length;
-        const safeName = String(f.name || "Folder").replace(/</g, "&lt;");
-        return `<button type="button" class="rk-cdir-card" style="--rk-dir-grad:linear-gradient(135deg,#0f172a,#334155)" data-open-cdir="custom:${String(f.id)}"><span class="rk-cdir-badge" aria-hidden="true">📁</span><span class="rk-cdir-info"><span class="rk-cdir-title">${safeName}</span><span class="rk-cdir-count">${count} item${count === 1 ? "" : "s"}</span><span class="rk-cdir-desc">Custom folder</span></span></button>`;
-      }).join("");
-
-      shelf.innerHTML = coreHtml + customHtml;
-    } else {
-      shelf.hidden = true;
-      insideView.hidden = false;
-      if (backBtn) backBtn.hidden = false;
-      if (outsideMsg) outsideMsg.textContent = "";
-      const coreMatch = coreFolders.find(c => c.key === activeContentFolder);
-      if (coreMatch) {
-        if (heading) heading.textContent = `${coreMatch.icon} ${coreMatch.title}`;
-        if (subtitle) subtitle.textContent = coreMatch.desc;
-      } else if (activeContentFolder.startsWith("custom:")) {
-        const fid = activeContentFolder.slice(7);
-        const fObj = customList.find(f => String(f.id) === fid);
-        if (heading) heading.textContent = `📁 ${fObj?.name || "Folder"}`;
-        if (subtitle) subtitle.textContent = "Viewing items inside this folder.";
-      }
-    }
-  }
-
-  document.addEventListener("click", (e) => {
-    const dirBtn = e.target.closest("[data-open-cdir]");
-    if (dirBtn) {
-      activeContentFolder = dirBtn.dataset.openCdir;
-      renderContentWiseFoldersShelf();
-      if (typeof render === "function") render();
-      return;
-    }
-    if (e.target.closest("#rkg-back-to-folders")) {
-      activeContentFolder = null;
-      renderContentWiseFoldersShelf();
-      if (typeof render === "function") render();
-    }
-  });
 
   async function init() {
     const shell = document.querySelector(".rkg-shell");
@@ -1660,19 +1559,23 @@
 
   function openGalleryFolder(folderId, virtualKind = "") {
     openedFolderId = folderId;
+    const fObj = (Array.isArray(folders) ? folders : []).find(f => String(f.id) === String(folderId));
+    const secMap = { images: "image", videos: "video", audio: "audio", pdfs: "pdf" };
+    const inferredKind = virtualKind || (fObj && secMap[String(fObj.section || "").toLowerCase()]) || "";
+
     if (ui.folderFilter) {
-      if (virtualKind) {
+      if (inferredKind && !fObj) {
         ui.folderFilter.value = "";
-        activeKind = virtualKind;
-        document.querySelectorAll(".rkg-filter").forEach(btn => {
-          const match = btn.dataset.kind === virtualKind;
-          btn.classList.toggle("is-active", match);
-          btn.setAttribute("aria-pressed", String(match));
-        });
       } else {
-        ui.folderFilter.value = folderId;
+        ui.folderFilter.value = fObj ? String(fObj.id) : "";
       }
     }
+    activeKind = inferredKind || "all";
+    document.querySelectorAll(".rkg-filter").forEach(btn => {
+      const match = btn.dataset.kind === activeKind;
+      btn.classList.toggle("is-active", match);
+      btn.setAttribute("aria-pressed", String(match));
+    });
     renderFolderShelf();
     if (typeof renderGrid === "function") renderGrid();
   }
@@ -1707,5 +1610,3 @@
   setTimeout(renderFolderShelf, 120);
 
 })();
-
-if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', () => setTimeout(renderContentWiseFoldersShelf, 50)); } else { setTimeout(renderContentWiseFoldersShelf, 50); }
