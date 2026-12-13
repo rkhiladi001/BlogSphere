@@ -1752,17 +1752,22 @@
       hero.style.borderRadius = "26px";
       hero.style.transition = "background 0.4s ease";
 
-      // Attach or update the flipping logo badge inside the homepage hero poster
-      let flipWrap = hero.querySelector(".rk-hero-flip-logo-wrap");
-      if (!flipWrap) {
-        flipWrap = document.createElement("div");
-        flipWrap.className = "rk-hero-flip-logo-wrap";
-        flipWrap.innerHTML = `<img class="rk-hero-flip-logo" src="rk-hero-flip-logo.png" alt="RK BlogSphere Create Share Inspire">`;
-        const visualSlot = hero.querySelector(".hero-visual, .hero-art, .hero-badge, .hero-right");
-        if (visualSlot) {
-          visualSlot.replaceChildren(flipWrap);
+      // Replace existing logo/emblem inside the homepage hero poster (never duplicate)
+      const existingVisual = hero.querySelector(
+        ".hero-visual, .hero-art, .hero-badge, .hero-right, .hero-logo, .rk-hero-logo, .hero-emblem, .hero-media, svg, img"
+      );
+      if (existingVisual) {
+        if (existingVisual.tagName === "IMG") {
+          existingVisual.src = "rk-hero-flip-logo.png";
+          existingVisual.alt = "RK BlogSphere Create Share Inspire";
+          existingVisual.classList.add("rk-hero-flip-logo");
+          existingVisual.style.display = "";
+          if (existingVisual.parentElement) {
+            existingVisual.parentElement.style.perspective = "1000px";
+          }
         } else {
-          hero.appendChild(flipWrap);
+          existingVisual.classList.add("rk-hero-flip-logo-wrap");
+          existingVisual.innerHTML = `<img class="rk-hero-flip-logo" src="rk-hero-flip-logo.png" alt="RK BlogSphere Create Share Inspire">`;
         }
       }
     }
