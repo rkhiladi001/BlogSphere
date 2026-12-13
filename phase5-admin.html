@@ -12,6 +12,26 @@
 <link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
+
+  <style id="rkIsolatedSectionPanelsCss">
+    .p5-section[hidden] {
+      display: none !important;
+    }
+    .p5-section:not([hidden]) {
+      display: block !important;
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 20px;
+      padding: 22px;
+      box-shadow: 0 12px 32px rgba(15, 35, 71, 0.06);
+      animation: rkSectionFadeIn 0.2s ease;
+    }
+    @keyframes rkSectionFadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+
 </head>
 
 <body>
@@ -93,6 +113,10 @@ Website Settings
 
 <button data-section="ads" class="p5-nav" type="button">
 📢 Ad Studio
+</button>
+
+<button data-section="maintenance" class="p5-nav" type="button">
+🛠️ Website Maintenance
 </button>
 
 <button data-section="ticks" class="p5-nav" type="button">
@@ -964,6 +988,58 @@ Refresh Logs
   </div>
 </section>
 
+<!-- WEBSITE MAINTENANCE STUDIO (DEDICATED SECTION) -->
+<section id="p5-maintenance" class="p5-section" hidden>
+  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 55%,#4338ca 100%);">
+    <div>
+      <h2>🛠️ Website Maintenance Mode Control</h2>
+      <p>Turn Website Maintenance ON or OFF with one click, set a custom maintenance notice and expected return time, and preview the live maintenance screen.</p>
+    </div>
+    <button id="p5MaintQuickToggleBtn" class="btn" style="background:#fff;color:#0f172a;font-weight:800;" type="button">⚡ Toggle Maintenance ON/OFF</button>
+  </div>
+
+  <div class="p5-stats" style="margin-bottom:18px;">
+    <div class="p5-stat"><span>Current Status</span><strong id="p5MaintStatusBadge">OFF (Live)</strong></div>
+    <div class="p5-stat"><span>Super Admin Access</span><strong>Always Allowed</strong></div>
+    <div class="p5-stat"><span>Visitor Screen</span><strong id="p5MaintScreenState">Normal Site</strong></div>
+  </div>
+
+  <div class="p5-flash-grid">
+    <article class="p5-flash-card" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Maintenance Switch</span><span class="p5-fc-icon">🛠️</span></div>
+      <h3>Enable / Disable Website Maintenance</h3>
+      <p>When enabled, visitors see the Maintenance Mode screen while Super Admin remains signed in and able to manage the site.</p>
+      <label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:800;font-size:15px;cursor:pointer;">
+        <input id="p5MaintEnabledCheckbox" type="checkbox" style="width:20px;height:20px;">
+        <span>Activate Website Maintenance Mode</span>
+      </label>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <button id="p5MaintEnableNowBtn" class="btn" type="button">🔴 Turn Maintenance ON</button>
+        <button id="p5MaintDisableNowBtn" class="btn secondary" type="button">🟢 Turn Maintenance OFF</button>
+      </div>
+      <p id="p5MaintFeedback" role="status" aria-live="polite" style="margin-top:12px;font-weight:700;"></p>
+    </article>
+
+    <article class="p5-flash-card" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Notice &amp; Schedule</span><span class="p5-fc-icon">📝</span></div>
+      <h3>Maintenance Message &amp; Return Time</h3>
+      <label class="p5-field" style="display:block;margin-bottom:10px;">
+        <span>Maintenance Heading</span>
+        <input id="p5MaintTitleInput" type="text" maxlength="120" placeholder="Website Under Scheduled Maintenance" style="width:100%;margin-top:4px;">
+      </label>
+      <label class="p5-field" style="display:block;margin-bottom:10px;">
+        <span>Visitor Message</span>
+        <textarea id="p5MaintMsgInput" rows="3" maxlength="500" placeholder="We are upgrading RK BlogSphere to deliver a faster experience..." style="width:100%;margin-top:4px;"></textarea>
+      </label>
+      <label class="p5-field" style="display:block;margin-bottom:12px;">
+        <span>Expected Return Time (Optional)</span>
+        <input id="p5MaintEtaInput" type="text" maxlength="80" placeholder="e.g. Today at 6:30 PM IST" style="width:100%;margin-top:4px;">
+      </label>
+      <button id="p5MaintSaveBtn" class="btn" type="button">💾 Save &amp; Apply Maintenance Settings</button>
+    </article>
+  </div>
+</section>
+
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -1003,8 +1079,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-ticks-users-fix-v17"></script>
+<script src="phase5-admin.js?v=20261213-isolated-sections-v19"></script>
 
-<script src="common-header.js?v=20261213-animated-ticks-v16"></script>
+<script src="common-header.js?v=20261213-isolated-sections-v19"></script>
 </body>
 </html>

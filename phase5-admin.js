@@ -211,17 +211,22 @@ function setupNavigation() {
 
       document.querySelectorAll(".p5-section").forEach(panel => {
         panel.hidden = true;
+        panel.style.display = "none";
       });
 
       const target = $("p5-" + section);
 
-      if (target) target.hidden = false;
+      if (target) {
+        target.hidden = false;
+        target.style.display = "";
+      }
 
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
       if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
       if (section === "ads") { loadSettings(); }
       if (section === "ticks") { loadTicksSection(); }
+      if (section === "maintenance") { loadMaintenanceSection(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -289,6 +294,13 @@ function setupEvents() {
   bind("p5TickUsersList", "click", handleTickUserToggle);
   bind("p5TickUsersList", "change", handleTickUserToggle);
   bind("p5TickStylePicker", "click", handleTickUserToggle);
+  bind("p5MaintSaveBtn", "click", () => saveMaintenanceConfig());
+  bind("p5MaintEnableNowBtn", "click", () => saveMaintenanceConfig(true));
+  bind("p5MaintDisableNowBtn", "click", () => saveMaintenanceConfig(false));
+  bind("p5MaintQuickToggleBtn", "click", async () => {
+    const nextState = !Boolean($("p5MaintEnabledCheckbox")?.checked);
+    await saveMaintenanceConfig(nextState);
+  });
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
@@ -3760,5 +3772,74 @@ async function saveTickSettings() {
   } catch (err) {
     if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + err.message; }
     message("Tick save failed: " + err.message);
+  }
+}
+
+
+let maintenanceConfigState = {
+  enabled: false,
+  title: "Website Under Scheduled Maintenance",
+  message: "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
+  estimatedReturn: "",
+  allowSuperAdminBypass: true
+};
+
+function syncMaintenanceUI() {
+  if ($("p5MaintEnabledCheckbox")) $("p5MaintEnabledCheckbox").checked = Boolean(maintenanceConfigState.enabled);
+  if ($("p5MaintTitleInput")) $("p5MaintTitleInput").value = maintenanceConfigState.title || "";
+  if ($("p5MaintMsgInput")) $("p5MaintMsgInput").value = maintenanceConfigState.message || "";
+  if ($("p5MaintEtaInput")) $("p5MaintEtaInput").value = maintenanceConfigState.estimatedReturn || "";
+  setText("p5MaintStatusBadge", maintenanceConfigState.enabled ? "ON (Maintenance)" : "OFF (Live)");
+  setText("p5MaintScreenState", maintenanceConfigState.enabled ? "Maintenance Screen" : "Normal Site");
+}
+
+async function loadMaintenanceSection() {
+  try {
+    const { data } = await db.from("site_settings").select("value").eq("key", "maintenance_mode").maybeSingle();
+    let parsed = data?.value;
+    if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+    if (parsed && typeof parsed === "object") {
+      maintenanceConfigState = {
+        ...maintenanceConfigState,
+        ...parsed,
+        enabled: Boolean(parsed.enabled)
+      };
+    }
+  } catch (_) {}
+  syncMaintenanceUI();
+}
+
+async function saveMaintenanceConfig(forcedEnabled = null) {
+  const fb = $("p5MaintFeedback");
+  const isEnabled = typeof forcedEnabled === "boolean"
+    ? forcedEnabled
+    : Boolean($("p5MaintEnabledCheckbox")?.checked);
+
+  const payload = {
+    enabled: isEnabled,
+    title: String($("p5MaintTitleInput")?.value || "").trim() || "Website Under Scheduled Maintenance",
+    message: String($("p5MaintMsgInput")?.value || "").trim() || "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
+    estimatedReturn: String($("p5MaintEtaInput")?.value || "").trim(),
+    allowSuperAdminBypass: true
+  };
+
+  try {
+    if (fb) { fb.style.color = "#1d4ed8"; fb.textContent = "Saving website maintenance state..."; }
+    await saveSiteSetting("maintenance_mode", payload);
+    maintenanceConfigState = { ...payload };
+    syncMaintenanceUI();
+    if (window.RK_MAINTENANCE) {
+      window.RK_MAINTENANCE.apply(payload, { role: "super_admin" });
+    }
+    if (fb) {
+      fb.style.color = isEnabled ? "#b45309" : "#15803d";
+      fb.textContent = isEnabled
+        ? "Website Maintenance Mode is now ON for visitors (Super Admin access stays active)."
+        : "Website Maintenance Mode is now OFF — website is live for everyone!";
+    }
+    message(isEnabled ? "Website Maintenance Mode turned ON." : "Website Maintenance Mode turned OFF.");
+  } catch (err) {
+    if (fb) { fb.style.color = "#dc2626"; fb.textContent = "Could not save maintenance setting: " + err.message; }
+    message("Maintenance update failed: " + err.message);
   }
 }

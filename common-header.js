@@ -1454,7 +1454,7 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings", "maintenance_mode"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -2213,6 +2213,94 @@
     getTickLogoHtml
   };
 
+
+  // RK BlogSphere Website Maintenance Mode Controller
+  const DEFAULT_MAINTENANCE_CFG = {
+    enabled: false,
+    title: "Website Under Scheduled Maintenance",
+    message: "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
+    estimatedReturn: "",
+    allowSuperAdminBypass: true
+  };
+
+  window.RK_MAINTENANCE_CFG = { ...DEFAULT_MAINTENANCE_CFG };
+
+  function renderMaintenanceOverlay(context = {}) {
+    const cfg = window.RK_MAINTENANCE_CFG || DEFAULT_MAINTENANCE_CFG;
+    const isSA = String(context?.role || "").trim().toLowerCase() === "super_admin";
+    let overlay = document.getElementById("rkMaintenanceOverlay");
+    let saBanner = document.getElementById("rkMaintenanceSaBanner");
+
+    if (!cfg.enabled) {
+      if (overlay) overlay.remove();
+      if (saBanner) saBanner.remove();
+      document.body.classList.remove("rk-maintenance-locked");
+      return;
+    }
+
+    if (isSA && cfg.allowSuperAdminBypass !== false) {
+      if (overlay) overlay.remove();
+      document.body.classList.remove("rk-maintenance-locked");
+      if (!saBanner) {
+        saBanner = document.createElement("div");
+        saBanner.id = "rkMaintenanceSaBanner";
+        saBanner.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:999990;background:linear-gradient(135deg,#92400e,#d97706);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;font-size:12.5px;box-shadow:0 10px 26px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;";
+        saBanner.innerHTML = '<span>🛠 Website Maintenance ON (Super Admin Bypass Active)</span><a href="phase5-admin.html#p5-maintenance" style="color:#fef08a;text-decoration:underline;">Manage</a>';
+        document.body.appendChild(saBanner);
+      }
+      return;
+    }
+
+    if (saBanner) saBanner.remove();
+    document.body.classList.add("rk-maintenance-locked");
+
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "rkMaintenanceOverlay";
+      overlay.setAttribute("role", "dialog");
+      overlay.setAttribute("aria-modal", "true");
+      document.body.appendChild(overlay);
+    }
+
+    const safeTitle = escapeHTML(cfg.title || DEFAULT_MAINTENANCE_CFG.title);
+    const safeMsg = escapeHTML(cfg.message || DEFAULT_MAINTENANCE_CFG.message);
+    const safeEta = cfg.estimatedReturn ? `<p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#93c5fd;">⏱ Expected Return: ${escapeHTML(cfg.estimatedReturn)}</p>` : "";
+
+    overlay.style.cssText = "position:fixed;inset:0;z-index:999995;background:linear-gradient(145deg,#071126 0%,#0f1e3d 55%,#1e1b4b 100%);color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;";
+    overlay.innerHTML = `
+      <div style="max-width:540px;width:100%;background:rgba(15,23,42,0.86);border:1.5px solid rgba(129,140,248,0.35);border-radius:24px;padding:30px 24px;box-shadow:0 28px 70px rgba(0,0,0,0.55);">
+        <div style="font-size:44px;line-height:1;margin-bottom:12px;">🛠️</div>
+        <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;color:#60a5fa;margin-bottom:8px;">RK BLOGSPHERE MAINTENANCE</div>
+        <h1 style="margin:0 0 10px;font-size:26px;color:#ffffff;">${safeTitle}</h1>
+        <p style="margin:0;font-size:15px;line-height:1.65;color:#cbd5e1;">${safeMsg}</p>
+        ${safeEta}
+        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px;">
+          <button type="button" id="rkMaintRefreshBtn" style="padding:10px 18px;border-radius:12px;border:0;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;">↻ Check Again</button>
+          <a href="login.html" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.08);color:#fff;font-weight:800;text-decoration:none;">Admin Sign In</a>
+        </div>
+      </div>
+    `;
+
+    const refBtn = document.getElementById("rkMaintRefreshBtn");
+    if (refBtn && !refBtn.dataset.bound) {
+      refBtn.dataset.bound = "true";
+      refBtn.addEventListener("click", () => location.reload());
+    }
+  }
+
+  window.RK_MAINTENANCE = {
+    apply: (cfg, ctx) => {
+      let parsed = cfg;
+      if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+      window.RK_MAINTENANCE_CFG = {
+        ...DEFAULT_MAINTENANCE_CFG,
+        ...(parsed && typeof parsed === "object" ? parsed : {}),
+        enabled: Boolean(parsed?.enabled)
+      };
+      renderMaintenanceOverlay(ctx || activeHeaderContext);
+    }
+  };
+
   async function initializeHeader() {
     injectVerifiedTickStyles();
     const mount = createHeader();
@@ -2231,6 +2319,9 @@
     activeHeaderContext = context;
     renderNavigation(context.role);
     renderAuth(context);
+    if (window.RK_MAINTENANCE) {
+      window.RK_MAINTENANCE.apply(settings.maintenance_mode !== undefined ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG, context);
+    }
     renderFooter(context.role);
     applyDisplayMode(getInitialDisplayMode());
     await Promise.allSettled([
