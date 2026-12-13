@@ -12,26 +12,6 @@
 <link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
-
-  <style id="rkIsolatedSectionPanelsCss">
-    .p5-section[hidden] {
-      display: none !important;
-    }
-    .p5-section:not([hidden]) {
-      display: block !important;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 20px;
-      padding: 22px;
-      box-shadow: 0 12px 32px rgba(15, 35, 71, 0.06);
-      animation: rkSectionFadeIn 0.2s ease;
-    }
-    @keyframes rkSectionFadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
-
 </head>
 
 <body>
@@ -113,14 +93,6 @@ Website Settings
 
 <button data-section="ads" class="p5-nav" type="button">
 📢 Ad Studio
-</button>
-
-<button data-section="maintenance" class="p5-nav" type="button">
-🛠️ Website Maintenance
-</button>
-
-<button data-section="ticks" class="p5-nav" type="button">
-🏅 Verified Ticks
 </button>
 
 <button data-section="system" class="p5-nav">
@@ -544,10 +516,6 @@ Refresh Logs
       <p>Upload PNG, JPG, SVG or WebP (max 2 MB) to update header, footer, login page &amp; QR cards.</p>
       <input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml">
       <button class="btn" id="p5UploadLogo" type="button" style="margin-top:10px;">Upload &amp; Apply Logo</button>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-        <input type="url" id="p5LogoDirectUrl" placeholder="Or paste direct https:// logo URL" style="flex:1;min-width:180px;">
-        <button class="btn secondary" id="p5ApplyLogoUrlBtn" type="button">Apply URL</button>
-      </div>
       <div id="p5LogoPreview" style="margin-top:10px;"></div>
     </article>
 
@@ -928,122 +896,6 @@ Refresh Logs
   </div>
 </section>
 
-<!-- VERIFIED TICKS STUDIO (DEDICATED SECTION) -->
-<section id="p5-ticks" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#78350f 0%,#d97706 55%,#f59e0b 100%);">
-    <div>
-      <h2>🏅 Verified Ticks &amp; Super Admin Gold Badge Studio</h2>
-      <p>Manage website-wide verified tick settings, view Super Admin permanent gold tick status, and assign verified ticks to users, authors, editors, or admins.</p>
-    </div>
-    <button id="p5RefreshTicksBtn" class="btn" style="background:#fff;color:#78350f;font-weight:800;" type="button">↻ Refresh Tick Users</button>
-  </div>
-
-  <div class="p5-stats" style="margin-bottom:18px;">
-    <div class="p5-stat"><span>Super Admin Gold Tick</span><strong>Permanent</strong></div>
-    <div class="p5-stat"><span>Verified Tick Users</span><strong id="p5TicksActiveCount">0</strong></div>
-    <div class="p5-stat"><span>Total Accounts</span><strong id="p5TicksTotalCount">0</strong></div>
-  </div>
-
-  <div class="p5-flash-grid">
-    <article class="p5-flash-card" style="--fc-accent:#d97706;--fc-tint:#fffbeb;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Super Admin Badge</span><span class="p5-fc-icon">👑</span></div>
-      <h3>Permanent Gold Tick Policy</h3>
-      <p>Super Admin accounts always carry a permanent Gold Tick across the website header, profile, and admin panels. It cannot be disabled.</p>
-      <div style="padding:12px;border-radius:14px;background:#fffbeb;border:1px solid #fcd34d;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-        <span style="font-weight:800;color:#92400e;">Super Admin Gold Tick</span>
-        <span id="rkSaGoldTickPreview"></span>
-      </div>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Website Tick Controls</span><span class="p5-fc-icon">✓</span></div>
-      <h3>Website Verified Tick Settings</h3>
-      <p>Enable verified ticks across the website and choose whether team roles (Admin, Editor, Author, Contributor) automatically show a verified tick.</p>
-      <label style="display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:700;cursor:pointer;">
-        <input id="p5TicksGlobalEnabled" type="checkbox" checked style="width:18px;height:18px;">
-        <span>Enable Website Verified Ticks</span>
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;margin:10px 0 14px;font-weight:700;cursor:pointer;">
-        <input id="p5TicksAutoTeamEnabled" type="checkbox" checked style="width:18px;height:18px;">
-        <span>Auto-verify Admin, Editor, Author &amp; Contributor roles</span>
-      </label>
-      <label style="display:block;font-weight:800;margin-bottom:6px;">Default Animated Tick Logo</label>
-      <div id="p5TickStylePicker" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
-      <button id="p5SaveTickSettingsBtn" class="btn" type="button">Save Tick Settings</button>
-      <p id="p5TicksStatusMsg" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
-    </article>
-
-    <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">User Tick Assignment</span><span class="p5-fc-icon">🏅</span></div>
-      <h3>Assign or Remove Verified Tick Per User</h3>
-      <p>Search any member by name, username, or email and toggle their verified tick badge. Super Admin always stays locked with a permanent Gold Tick.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;">
-        <input id="p5TickUserSearch" type="search" placeholder="Search user by name, username or email..." style="flex:1;min-width:220px;">
-        <select id="p5TickAssignStyle" aria-label="Select tick logo to assign" style="min-width:190px;padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;font-weight:700;">
-          <option value="blue_scallop">Blue Scallop Tick</option>
-          <option value="emerald_scallop">Green Scallop Tick</option>
-          <option value="royal_gradient">Royal Blue Gradient Tick</option>
-          <option value="crimson_badge">Crimson Pro Tick</option>
-          <option value="violet_star">Violet Creator Tick</option>
-        </select>
-      </div>
-      <div id="p5TickUsersList" class="p5-ads-list"><p class="p5-muted">Loading users...</p></div>
-    </article>
-  </div>
-</section>
-
-<!-- WEBSITE MAINTENANCE STUDIO (DEDICATED SECTION) -->
-<section id="p5-maintenance" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 55%,#4338ca 100%);">
-    <div>
-      <h2>🛠️ Website Maintenance Mode Control</h2>
-      <p>Turn Website Maintenance ON or OFF with one click, set a custom maintenance notice and expected return time, and preview the live maintenance screen.</p>
-    </div>
-    <button id="p5MaintQuickToggleBtn" class="btn" style="background:#fff;color:#0f172a;font-weight:800;" type="button">⚡ Toggle Maintenance ON/OFF</button>
-  </div>
-
-  <div class="p5-stats" style="margin-bottom:18px;">
-    <div class="p5-stat"><span>Current Status</span><strong id="p5MaintStatusBadge">OFF (Live)</strong></div>
-    <div class="p5-stat"><span>Super Admin Access</span><strong>Always Allowed</strong></div>
-    <div class="p5-stat"><span>Visitor Screen</span><strong id="p5MaintScreenState">Normal Site</strong></div>
-  </div>
-
-  <div class="p5-flash-grid">
-    <article class="p5-flash-card" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Maintenance Switch</span><span class="p5-fc-icon">🛠️</span></div>
-      <h3>Enable / Disable Website Maintenance</h3>
-      <p>When enabled, visitors see the Maintenance Mode screen while Super Admin remains signed in and able to manage the site.</p>
-      <label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:800;font-size:15px;cursor:pointer;">
-        <input id="p5MaintEnabledCheckbox" type="checkbox" style="width:20px;height:20px;">
-        <span>Activate Website Maintenance Mode</span>
-      </label>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-        <button id="p5MaintEnableNowBtn" class="btn" type="button">🔴 Turn Maintenance ON</button>
-        <button id="p5MaintDisableNowBtn" class="btn secondary" type="button">🟢 Turn Maintenance OFF</button>
-      </div>
-      <p id="p5MaintFeedback" role="status" aria-live="polite" style="margin-top:12px;font-weight:700;"></p>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Notice &amp; Schedule</span><span class="p5-fc-icon">📝</span></div>
-      <h3>Maintenance Message &amp; Return Time</h3>
-      <label class="p5-field" style="display:block;margin-bottom:10px;">
-        <span>Maintenance Heading</span>
-        <input id="p5MaintTitleInput" type="text" maxlength="120" placeholder="Website Under Scheduled Maintenance" style="width:100%;margin-top:4px;">
-      </label>
-      <label class="p5-field" style="display:block;margin-bottom:10px;">
-        <span>Visitor Message</span>
-        <textarea id="p5MaintMsgInput" rows="3" maxlength="500" placeholder="We are upgrading RK BlogSphere to deliver a faster experience..." style="width:100%;margin-top:4px;"></textarea>
-      </label>
-      <label class="p5-field" style="display:block;margin-bottom:12px;">
-        <span>Expected Return Time (Optional)</span>
-        <input id="p5MaintEtaInput" type="text" maxlength="80" placeholder="e.g. Today at 6:30 PM IST" style="width:100%;margin-top:4px;">
-      </label>
-      <button id="p5MaintSaveBtn" class="btn" type="button">💾 Save &amp; Apply Maintenance Settings</button>
-    </article>
-  </div>
-</section>
-
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -1083,8 +935,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-logo-global-sync-v22"></script>
+<script src="phase5-admin.js?v=20261213-gold-tick-v14"></script>
 
-<script src="common-header.js?v=20261213-logo-global-sync-v22"></script>
+<script src="common-header.js?v=20261213-gold-tick-v14"></script>
 </body>
 </html>
