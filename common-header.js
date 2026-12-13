@@ -208,7 +208,7 @@
     try {
       const result = await db
         .from("profiles")
-        .select("role,full_name,username,avatar_url,is_active")
+        .select("role,full_name,username,avatar_url,is_active,verification_badge")
         .eq("id", session.user.id)
         .maybeSingle();
       if (!result.error) profile = result.data || null;
@@ -362,6 +362,7 @@
       document.head.appendChild(designLink);
     }
     lockUsernameFieldsOnPage();
+    mountUserAccountRequestStudio(context);
     return mount;
   }
 
@@ -399,6 +400,10 @@
 
     const profile = context.profile || {};
     const fullName = profile.full_name || profile.username || context.session.user.email || "Member";
+    const badgeColor = ["super_admin", "superadmin"].includes(context.role)
+      ? "gold"
+      : String(profile.verification_badge || "none").toLowerCase();
+    const tickHtml = renderVerificationTickHtml(badgeColor);
     const initials = String(fullName).trim().split(/\s+/).slice(0, 2).map(part => part[0] || "").join("").toUpperCase() || "U";
     const avatar = profile.avatar_url
       ? `<img class="rk-profile-avatar" src="${escapeHTML(profile.avatar_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
@@ -406,7 +411,7 @@
     area.dataset.authState = "signed-in";
     area.innerHTML = `
       <span class="rk-signed-in-label">${escapeHTML(ROLE_NAMES[context.role] || "Member")}</span>
-      <span class="rk-account-name">${escapeHTML(fullName)}</span>
+      <span class="rk-account-name">${escapeHTML(fullName)}${tickHtml}</span>
       <a class="rk-profile-btn" href="phase4-account.html" aria-label="Open ${escapeHTML(fullName)} account" title="My Account">${avatar}</a>
     `;
   }
@@ -669,17 +674,87 @@
     return error?.message || "Translation service request failed.";
   }
 
+  const RK_BUILTIN_HI_MAP = new Map([
+    ["Home", "होम"],
+    ["Articles", "लेख"],
+    ["Write Article", "लेख लिखें"],
+    ["Dashboard", "डैशबोर्ड"],
+    ["Article Moderation", "लेख मॉडरेशन"],
+    ["Super Admin", "सुपर एडमिन"],
+    ["Analytics", "एनालिटिक्स"],
+    ["Reader", "रीडर"],
+    ["My Account", "मेरा खाता"],
+    ["About", "हमारे बारे में"],
+    ["Contact", "संपर्क करें"],
+    ["FAQ", "सामान्य प्रश्न"],
+    ["Sign In", "साइन इन करें"],
+    ["Sign In / Sign Up", "साइन इन / साइन अप"],
+    ["Log Out", "लॉग आउट"],
+    ["Notifications", "सूचनाएं"],
+    ["Dark mode", "डार्क मोड"],
+    ["Light", "लाइट मोड"],
+    ["Dark", "डार्क मोड"],
+    ["Menu", "मेनू"],
+    ["Updates", "अपडेट्स"],
+    ["Read • Learn • Grow", "पढ़ें • सीखें • आगे बढ़ें"],
+    ["About", "हमारे बारे में"],
+    ["Privacy Policy", "गोपनीयता नीति"],
+    ["Terms & Conditions", "नियम और शर्तें"],
+    ["Disclaimer", "अस्वीकरण"],
+    ["Cookie Policy", "कुकी नीति"],
+    ["Back to Top", "ऊपर जाएं"],
+    ["Useful Website Links", "उपयोगी वेबसाइट लिंक"],
+    ["Latest Articles", "नवीनतम लेख"],
+    ["Featured Articles", "विशेष लेख"],
+    ["Read More", "और पढ़ें"],
+    ["Search", "खोजें"],
+    ["Categories", "श्रेणियाँ"],
+    ["Overview", "अवलोकन"],
+    ["Article Management", "लेख प्रबंधन"],
+    ["User Management", "उपयोगकर्ता प्रबंधन"],
+    ["Roles & Permissions", "भूमिकाएं और अनुमतियां"],
+    ["Admin Management", "एडमिन प्रबंधन"],
+    ["Audit Logs", "ऑडिट लॉग"],
+    ["Website Settings", "वेबसाइट सेटिंग्स"],
+    ["Private Vault", "प्राइवेट वॉल्ट"],
+    ["Security & MPIN", "सुरक्षा और MPIN"],
+    ["Ad Studio", "विज्ञापन स्टूडियो"],
+    ["System Status", "सिस्टम स्थिति"],
+    ["Media Gallery", "मीडिया गैलरी"]
+  ]);
+
+  function translateFragmentLocally(text, targetLanguage) {
+    const raw = String(text || "");
+    if (targetLanguage !== "hi") return raw;
+    const trimmed = raw.trim();
+    if (!trimmed) return raw;
+    if (RK_BUILTIN_HI_MAP.has(trimmed)) {
+      return raw.replace(trimmed, RK_BUILTIN_HI_MAP.get(trimmed));
+    }
+    // Word/phrase replacement fallback for common UI strings
+    let out = raw;
+    RK_BUILTIN_HI_MAP.forEach((hiVal, enVal) => {
+      if (enVal.length >= 4 && out.includes(enVal)) {
+        out = out.split(enVal).join(hiVal);
+      }
+    });
+    return out;
+  }
+
   async function invokeSiteTranslation(texts, targetLanguage) {
     const client = getClient();
-    if (!client?.functions?.invoke) throw new Error("Supabase is not connected. Check config.js and the Supabase client script.");
-    const { data, error } = await client.functions.invoke("rk-translate-site", {
-      body: { targetLanguage, texts }
-    });
-    if (error) throw new Error(await describeTranslationRequestError(error));
-    if (!Array.isArray(data?.translations) || data.translations.length !== texts.length) {
-      throw new Error(data?.error || "Translation service returned an incomplete result. Check the Supabase Edge Function response.");
+    if (client?.functions?.invoke) {
+      try {
+        const { data, error } = await client.functions.invoke("rk-translate-site", {
+          body: { targetLanguage, texts }
+        });
+        if (!error && Array.isArray(data?.translations) && data.translations.length === texts.length) {
+          return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
+        }
+      } catch (_) {}
     }
-    return data.translations.map(item => String(item?.translatedText ?? item ?? ""));
+    // Instant local bilingual fallback so header multi-language toggle NEVER fails
+    return texts.map(t => translateFragmentLocally(t, targetLanguage));
   }
 
   function splitTranslationText(text, maxLength = 3500) {
@@ -2067,6 +2142,174 @@
         }, true);
       }
     }
+  }
+
+
+  function renderVerificationTickHtml(colorInput) {
+    const c = String(colorInput || "none").toLowerCase().trim();
+    if (!["gold", "blue", "black", "green"].includes(c)) return "";
+    const palette = {
+      gold:  { bg: "#f59e0b", ring: "#fef3c7", title: "Verified Super Admin (Gold Tick)" },
+      blue:  { bg: "#2563eb", ring: "#dbeafe", title: "Verified Account (Blue Tick)" },
+      black: { bg: "#111827", ring: "#e5e7eb", title: "Verified Official (Black Tick)" },
+      green: { bg: "#16a34a", ring: "#dcfce7", title: "Verified Creator (Green Tick)" }
+    }[c];
+    return `<span class="rk-verify-tick rk-tick-${c}" title="${palette.title}" aria-label="${palette.title}" style="display:inline-flex;align-items:center;justify-content:center;width:17px;height:17px;margin-left:5px;border-radius:50%;background:${palette.bg};box-shadow:0 0 0 2px ${palette.ring};vertical-align:middle;flex-shrink:0;"><svg viewBox="0 0 20 20" width="11" height="11" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5 10.5 8.2 14.2 15.5 6.5"/></svg></span>`;
+  }
+  window.RK_RENDER_TICK = renderVerificationTickHtml;
+
+  async function mountUserAccountRequestStudio(context) {
+    const page = currentPage();
+    if (!["phase4-account.html", "my-account.html", "dashboard.html"].includes(page)) return;
+    if (!context?.session?.user) return;
+    const isSuper = ["super_admin", "superadmin"].includes(context.role);
+
+    const mainEl = document.querySelector("main");
+    if (!mainEl || document.getElementById("rkUserRequestsStudioCard")) return;
+
+    const card = document.createElement("section");
+    card.id = "rkUserRequestsStudioCard";
+    card.className = "p4-card card";
+    card.style.cssText = "margin:20px auto;max-width:960px;padding:22px;border-radius:20px;border:1px solid #dbe6f8;background:#ffffff;box-shadow:0 12px 30px rgba(15,35,71,0.07);";
+
+    const currentBadge = isSuper ? "gold" : String(context.profile?.verification_badge || "none").toLowerCase();
+    const currentUsername = context.profile?.username || "";
+
+    card.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+        <div>
+          <h2 style="margin:0 0 4px;font-size:20px;color:#0f2347;">✅ Verification Tick &amp; Username Controls</h2>
+          <p style="margin:0;font-size:13px;color:#526584;">Current Username: <strong>@${escapeHTML(currentUsername || "pending")}</strong> ${renderVerificationTickHtml(currentBadge)}</p>
+        </div>
+      </div>
+
+      ${isSuper ? `
+        <div style="padding:14px;border-radius:14px;background:#fffbeb;border:1px solid #fde68a;margin-bottom:12px;">
+          <strong style="color:#92400e;">👑 Super Admin Permanent Golden Verification Active</strong>
+          <p style="margin:4px 0 10px;font-size:13px;color:#78350f;">Your Super Admin account permanently displays the Golden Verification Tick, and you can update your own username directly anytime.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+            <input id="rkSuperOwnNewUsername" type="text" maxlength="30" value="${escapeHTML(currentUsername)}" placeholder="new_username" style="padding:10px 12px;border-radius:10px;border:1px solid #cbd7ee;max-width:240px;">
+            <button id="rkSuperSaveOwnUsernameBtn" type="button" class="btn" style="padding:10px 16px;border-radius:10px;">Update My Username</button>
+            <a href="phase5-admin.html#p5-requests" class="btn secondary" style="padding:10px 16px;border-radius:10px;">Manage User Requests ↗</a>
+          </div>
+          <p id="rkSuperOwnUsernameMsg" style="margin:8px 0 0;font-size:13px;font-weight:700;"></p>
+        </div>
+      ` : `
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-top:12px;">
+          <div style="padding:16px;border-radius:16px;background:#f8faff;border:1px solid #dbe6f8;">
+            <h3 style="margin:0 0 6px;font-size:16px;color:#0f2347;">🔄 Request Username Change</h3>
+            <p style="margin:0 0 10px;font-size:12.5px;color:#526584;">Your username is locked by default. Submit a request to Super Admin to change it.</p>
+            <input id="rkReqNewUsername" type="text" maxlength="30" placeholder="Enter desired username (e.g. rahul_dev)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:8px;">
+            <input id="rkReqUsernameReason" type="text" maxlength="200" placeholder="Reason for change (optional)" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:10px;">
+            <button id="rkSubmitUsernameReqBtn" type="button" class="btn" style="width:100%;">Send Username Request</button>
+          </div>
+
+          <div style="padding:16px;border-radius:16px;background:#f8faff;border:1px solid #dbe6f8;">
+            <h3 style="margin:0 0 6px;font-size:16px;color:#0f2347;">☑️ Request Verification Tick</h3>
+            <p style="margin:0 0 10px;font-size:12.5px;color:#526584;">Apply for a Blue, Black, or Green verification tick. Super Admin reviews &amp; approves requests.</p>
+            <select id="rkReqBadgeColor" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:8px;">
+              <option value="blue">🔵 Blue Verification Tick (Standard Verified)</option>
+              <option value="black">⚫ Black Verification Tick (Official / Editorial)</option>
+              <option value="green">🟢 Green Verification Tick (Trusted Creator)</option>
+            </select>
+            <input id="rkReqBadgeReason" type="text" maxlength="200" placeholder="Why should your account be verified?" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd7ee;margin-bottom:10px;">
+            <button id="rkSubmitBadgeReqBtn" type="button" class="btn" style="width:100%;">Send Verification Request</button>
+          </div>
+        </div>
+        <p id="rkUserReqStatusMsg" style="margin:10px 0 0;font-size:13px;font-weight:700;"></p>
+        <div id="rkMyRequestsHistory" style="margin-top:14px;"></div>
+      `}
+    `;
+
+    mainEl.appendChild(card);
+    const db = getClient();
+
+    if (isSuper) {
+      document.getElementById("rkSuperSaveOwnUsernameBtn")?.addEventListener("click", async () => {
+        const nextU = (document.getElementById("rkSuperOwnNewUsername")?.value || "").trim().toLowerCase();
+        const msg = document.getElementById("rkSuperOwnUsernameMsg");
+        try {
+          if (msg) { msg.style.color = "#1d4ed8"; msg.textContent = "Updating Super Admin username..."; }
+          const { error } = await db.rpc("rkb_admin_update_username", {
+            p_target_user_id: context.session.user.id,
+            p_new_username: nextU
+          });
+          if (error) throw error;
+          if (msg) { msg.style.color = "#15803d"; msg.textContent = `Username updated to @${nextU}!`; }
+        } catch (e) {
+          if (msg) { msg.style.color = "#dc2626"; msg.textContent = e.message || "Update failed."; }
+        }
+      });
+      return;
+    }
+
+    const loadMyReqs = async () => {
+      const box = document.getElementById("rkMyRequestsHistory");
+      if (!box || !db) return;
+      try {
+        const { data } = await db.from("rkb_user_requests")
+          .select("id,request_type,requested_value,status,admin_note,created_at")
+          .eq("user_id", context.session.user.id)
+          .order("created_at", { ascending: false })
+          .limit(10);
+        if (!data?.length) {
+          box.innerHTML = '<p style="font-size:12.5px;color:#64748b;">No requests submitted yet.</p>';
+          return;
+        }
+        box.innerHTML = `<h4 style="margin:0 0 8px;font-size:14px;color:#0f2347;">My Submitted Requests</h4>` + data.map(r => `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-radius:10px;background:#fff;border:1px solid #e2e8f0;margin-bottom:6px;font-size:12.5px;">
+            <span><strong>${r.request_type === "username_change" ? "Username → @" + escapeHTML(r.requested_value) : "Verification → " + escapeHTML(r.requested_value.toUpperCase()) + " Tick"}</strong></span>
+            <span style="font-weight:800;text-transform:uppercase;color:${r.status === "approved" ? "#16a34a" : (r.status === "pending" ? "#d97706" : "#dc2626")};">${escapeHTML(r.status)}</span>
+          </div>
+        `).join("");
+      } catch (_) {}
+    };
+    await loadMyReqs();
+
+    document.getElementById("rkSubmitUsernameReqBtn")?.addEventListener("click", async () => {
+      const desired = (document.getElementById("rkReqNewUsername")?.value || "").trim().toLowerCase();
+      const reason = (document.getElementById("rkReqUsernameReason")?.value || "").trim();
+      const st = document.getElementById("rkUserReqStatusMsg");
+      if (!/^[a-z0-9_]{3,30}$/.test(desired)) {
+        if (st) { st.style.color = "#dc2626"; st.textContent = "Username must be 3–30 lowercase letters, numbers, or underscores."; }
+        return;
+      }
+      try {
+        const { error } = await db.from("rkb_user_requests").insert({
+          user_id: context.session.user.id,
+          request_type: "username_change",
+          requested_value: desired,
+          reason
+        });
+        if (error) throw error;
+        document.getElementById("rkReqNewUsername").value = "";
+        document.getElementById("rkReqUsernameReason").value = "";
+        if (st) { st.style.color = "#15803d"; st.textContent = "Username change request sent to Super Admin!"; }
+        await loadMyReqs();
+      } catch (e) {
+        if (st) { st.style.color = "#dc2626"; st.textContent = e.message || "Request failed."; }
+      }
+    });
+
+    document.getElementById("rkSubmitBadgeReqBtn")?.addEventListener("click", async () => {
+      const color = document.getElementById("rkReqBadgeColor")?.value || "blue";
+      const reason = (document.getElementById("rkReqBadgeReason")?.value || "").trim();
+      const st = document.getElementById("rkUserReqStatusMsg");
+      try {
+        const { error } = await db.from("rkb_user_requests").insert({
+          user_id: context.session.user.id,
+          request_type: "verification_tick",
+          requested_value: color,
+          reason
+        });
+        if (error) throw error;
+        document.getElementById("rkReqBadgeReason").value = "";
+        if (st) { st.style.color = "#15803d"; st.textContent = `${color.toUpperCase()} verification tick request sent to Super Admin!`; }
+        await loadMyReqs();
+      } catch (e) {
+        if (st) { st.style.color = "#dc2626"; st.textContent = e.message || "Request failed."; }
+      }
+    });
   }
 
   async function initializeHeader() {
