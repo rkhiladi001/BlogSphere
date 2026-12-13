@@ -628,6 +628,48 @@ Refresh Logs
       <div class="p5-link-save-row"><small>Up to 20 ad entries.</small><button class="btn" id="p5SaveAds" type="button">Save Advertisements</button></div>
     </article>
 
+    <!-- CARD 13 (WIDE): 10 HOMEPAGE POSTER DESIGNS -->
+    <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Homepage Hero · 13</span><span class="p5-fc-icon">🖼️</span></div>
+      <h3>Homepage Hero Poster Designs (10 Styles + 3D Flipping Logo)</h3>
+      <p>Choose from 10 distinct poster styles for the Homepage hero banner. Your RK BlogSphere emblem continuously flips in 3D inside the poster.</p>
+      <div id="p5HomePosterGrid" class="p5-face-grid"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
+        <button class="btn" id="p5SaveHomePoster" type="button">Apply &amp; Save Homepage Poster</button>
+        <a class="btn secondary" href="index.html" target="_blank" rel="noopener">Preview Homepage ↗</a>
+      </div>
+    </article>
+
+    <!-- CARD 14 (WIDE): FOOTER CONTENT & STYLE STUDIO -->
+    <article class="p5-flash-card is-wide" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Footer Builder · 14</span><span class="p5-fc-icon">🧩</span></div>
+      <h3>Footer Content &amp; Custom Card Styles</h3>
+      <p>Add custom announcements, promos, contact cards, or badges to the website footer in 5 distinct visual card styles.</p>
+      <div class="p5-ads-editor-grid">
+        <label>Block Title<input id="p5FooterBlockTitle" maxlength="80" placeholder="Example: Editorial Desk"></label>
+        <label>Card Style
+          <select id="p5FooterBlockStyle">
+            <option value="glass">Glass Frost Card</option>
+            <option value="gradient">Royal Purple Gradient</option>
+            <option value="neon">Cyber Neon Glow</option>
+            <option value="gold">Luxury Champagne Gold</option>
+            <option value="minimal">Clean Accent Border</option>
+          </select>
+        </label>
+        <label>Button Text (optional)<input id="p5FooterBlockLinkText" maxlength="40" placeholder="Explore ↗"></label>
+        <label>Button URL (optional)<input id="p5FooterBlockLinkUrl" type="url" placeholder="https://example.com"></label>
+      </div>
+      <label style="display:block;margin-top:8px;">Content / Description
+        <textarea id="p5FooterBlockContent" rows="2" maxlength="320" placeholder="Write short text to show inside this footer card..."></textarea>
+      </label>
+      <button class="btn" id="p5AddFooterBlock" type="button" style="margin-top:10px;">＋ Add Footer Content Card</button>
+      <div id="p5FooterBlocksList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No custom footer blocks added yet.</p></div>
+      <div class="p5-link-save-row">
+        <small>Up to 12 custom footer cards.</small>
+        <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
+      </div>
+    </article>
+
   </div>
 </section>
 
@@ -743,6 +785,23 @@ Refresh Logs
   <h2>Security &amp; MPIN Control Center</h2>
   <p class="p5-muted">Manage Super Admin Two-Step Verification (Authenticator App) and your 4-Digit Security MPIN for app lock &amp; sensitive actions.</p>
 
+  <div class="p5-card" style="margin-bottom:18px;border-left:5px solid #1d4ed8;background:linear-gradient(180deg,#ffffff,#f4f8ff);">
+    <h3>🌐 Website-Wide Security Policy (Global ON / OFF)</h3>
+    <p class="p5-muted">Control whether Two-Step Verification (2FA) and 4-Digit MPIN Lock are active across the entire website.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:12px 0;">
+      <label style="display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #cbd7ee;border-radius:14px;background:#fff;cursor:pointer;">
+        <input id="p5Global2faEnabled" type="checkbox" checked style="width:18px;height:18px;margin-top:2px;">
+        <span><strong>Enable Website 2-Step Verification</strong><small style="display:block;color:#64748b;">When ON, users with 2FA configured must verify their authenticator code on sign-in.</small></span>
+      </label>
+      <label style="display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid #cbd7ee;border-radius:14px;background:#fff;cursor:pointer;">
+        <input id="p5GlobalMpinEnabled" type="checkbox" checked style="width:18px;height:18px;margin-top:2px;">
+        <span><strong>Enable Website 4-Digit MPIN Lock</strong><small style="display:block;color:#64748b;">When ON, 4-digit MPIN app lock &amp; sensitive action verification remain active.</small></span>
+      </label>
+    </div>
+    <button id="p5SaveGlobalSecurityPolicy" class="btn" type="button">Save Website Security Policy</button>
+    <p id="p5GlobalSecurityStatus" role="status" aria-live="polite" style="margin-top:8px;font-weight:700;"></p>
+  </div>
+
   <div class="p5-card" style="margin-bottom:18px;">
     <h3>Two-Step Verification (TOTP Authenticator)</h3>
     <p id="p5MfaStatus" role="status">Checking two-step verification status...</p>
@@ -824,9 +883,9 @@ Check System
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="mpin-guard.js?v=20261213-mpin-v1"></script>
-<script src="phase5-admin.js?v=20261213-flashcards-themes-v5"></script>
+<script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
+<script src="phase5-admin.js?v=20261213-poster-footer-sec-v6"></script>
 
-<script src="common-header.js?v=20261213-face-themes-v4"></script>
+<script src="common-header.js?v=20261213-poster-footer-sec-v6"></script>
 </body>
 </html>

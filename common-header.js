@@ -234,6 +234,10 @@
     const db = getClient();
     if (!db?.auth?.mfa?.getAuthenticatorAssuranceLevel) return false;
     try {
+      const { data: pol } = await db.from("site_settings").select("value").eq("key", "global_2fa_enabled").maybeSingle();
+      if (pol && (pol.value === false || String(pol.value).toLowerCase() === "false")) return false;
+    } catch (_) {}
+    try {
       const { data, error } = await db.auth.mfa.getAuthenticatorAssuranceLevel();
       if (error) throw error;
       if (data?.nextLevel === "aal2" && data?.currentLevel !== "aal2") {
@@ -1430,7 +1434,8 @@
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
-      "text_color", "background_color", "primary_color", "public_links", "header_appearance"
+      "text_color", "background_color", "primary_color", "public_links", "header_appearance",
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1565,6 +1570,202 @@
 
     renderPublicLinks(settings.public_links || []);
     applyHeaderAppearance(settings.header_appearance || {});
+    renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
+    applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
+    injectGlobalHeaderSizeAndFlipStyles();
+  }
+
+
+  function injectGlobalHeaderSizeAndFlipStyles() {
+    let st = document.getElementById("rkEnhancedUiStyles");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "rkEnhancedUiStyles";
+      document.head.appendChild(st);
+    }
+    st.textContent = `
+      /* 4. Larger 3rd Navigation Header */
+      .rk-nav-header {
+        min-height: 62px !important;
+        padding: 10px 0 !important;
+      }
+      .rk-nav-header .rk-nav-inner {
+        min-height: 44px !important;
+        gap: 10px !important;
+      }
+      .rk-nav-header .rk-navigation a,
+      .rk-nav-header .rk-menu-toggle {
+        padding: 11px 17px !important;
+        font-size: 14.5px !important;
+        font-weight: 800 !important;
+        border-radius: 12px !important;
+        letter-spacing: 0.2px !important;
+      }
+
+      /* 1. Continuous 3D Flip Animation for Homepage Hero Poster Logo */
+      @keyframes rkHeroLogoContinuousFlip {
+        0%   { transform: perspective(900px) rotateY(0deg) scale(1); }
+        50%  { transform: perspective(900px) rotateY(180deg) scale(1.04); }
+        100% { transform: perspective(900px) rotateY(360deg) scale(1); }
+      }
+      .rk-hero-flip-logo-wrap {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        perspective: 1000px;
+        margin: 12px auto;
+      }
+      .rk-hero-flip-logo {
+        width: clamp(145px, 24vw, 215px);
+        height: auto;
+        border-radius: 36% 64% 58% 42% / 44% 48% 52% 56%;
+        filter: drop-shadow(0 16px 32px rgba(15, 35, 71, 0.32));
+        animation: rkHeroLogoContinuousFlip 5.5s linear infinite;
+        transform-style: preserve-3d;
+        will-change: transform;
+      }
+      .rk-hero-flip-logo:hover {
+        animation-play-state: paused;
+      }
+
+      /* 3. Footer Custom Content Styles */
+      .rk-footer-custom-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+        margin: 18px 0 14px;
+        text-align: left;
+      }
+      .rk-fblock {
+        padding: 15px 16px;
+        border-radius: 16px;
+        transition: transform 0.2s ease;
+      }
+      .rk-fblock h4 { margin: 0 0 6px; font-size: 15px; font-weight: 800; }
+      .rk-fblock p { margin: 0 0 8px; font-size: 13px; line-height: 1.55; opacity: 0.92; }
+      .rk-fblock a {
+        display: inline-block; font-size: 12.5px; font-weight: 800;
+        padding: 6px 12px; border-radius: 999px; text-decoration: none;
+      }
+      .rk-fblock-glass {
+        background: rgba(255, 255, 255, 0.10);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        backdrop-filter: blur(8px);
+        color: #ffffff;
+      }
+      .rk-fblock-glass a { background: #ffffff; color: #0f2347; }
+      .rk-fblock-gradient {
+        background: linear-gradient(135deg, rgba(37, 99, 235, 0.55), rgba(124, 58, 237, 0.55));
+        border: 1px solid rgba(196, 181, 253, 0.35);
+        color: #ffffff;
+      }
+      .rk-fblock-gradient a { background: #fde047; color: #1e1b4b; }
+      .rk-fblock-neon {
+        background: #0b1120;
+        border: 1px solid #38bdf8;
+        box-shadow: 0 0 18px rgba(56, 189, 248, 0.25);
+        color: #e0f2fe;
+      }
+      .rk-fblock-neon a { background: #38bdf8; color: #082f49; }
+      .rk-fblock-gold {
+        background: linear-gradient(135deg, #292112, #453518);
+        border: 1px solid #f59e0b;
+        color: #fef3c7;
+      }
+      .rk-fblock-gold a { background: #f59e0b; color: #1c1917; }
+      .rk-fblock-minimal {
+        background: rgba(0, 0, 0, 0.24);
+        border-left: 4px solid #60a5fa;
+        border-radius: 8px;
+        color: #f8fafc;
+      }
+      .rk-fblock-minimal a { background: rgba(255,255,255,0.16); color: #fff; }
+    `;
+  }
+
+  function renderCustomFooterBlocks(rawBlocks, defaultStyle) {
+    let blocks = rawBlocks;
+    if (typeof blocks === "string") {
+      try { blocks = JSON.parse(blocks || "[]"); } catch { blocks = []; }
+    }
+    const footerInner = document.querySelector("#rkSiteFooter .rk-footer-inner");
+    if (!footerInner) return;
+    let host = document.getElementById("rkFooterCustomBlocksHost");
+    if (!Array.isArray(blocks) || !blocks.length) {
+      if (host) host.remove();
+      return;
+    }
+    if (!host) {
+      host = document.createElement("section");
+      host.id = "rkFooterCustomBlocksHost";
+      host.className = "rk-footer-custom-grid";
+      host.setAttribute("aria-label", "Website highlights");
+      const legal = footerInner.querySelector(".rk-footer-legal-links");
+      if (legal) footerInner.insertBefore(host, legal);
+      else footerInner.appendChild(host);
+    }
+    const validStyles = new Set(["glass", "gradient", "neon", "gold", "minimal"]);
+    host.innerHTML = blocks.slice(0, 12).map(b => {
+      const styleKey = validStyles.has(b.style) ? b.style : (validStyles.has(defaultStyle) ? defaultStyle : "glass");
+      const title = escapeHTML(b.title || "");
+      const body = escapeHTML(b.content || "");
+      const linkText = escapeHTML(b.link_text || "Learn More ↗");
+      let safeUrl = "";
+      if (b.link_url) {
+        try {
+          const u = new URL(String(b.link_url).trim(), location.href);
+          if (["http:", "https:"].includes(u.protocol)) safeUrl = u.href;
+        } catch (_) {}
+      }
+      return `
+        <article class="rk-fblock rk-fblock-${styleKey}">
+          ${title ? `<h4>${title}</h4>` : ""}
+          ${body ? `<p>${body}</p>` : ""}
+          ${safeUrl ? `<a href="${escapeHTML(safeUrl)}" rel="noopener noreferrer">${linkText}</a>` : ""}
+        </article>
+      `;
+    }).join("");
+  }
+
+  function applyHomepagePosterAndFlipLogo(posterDesignId) {
+    const page = currentPage();
+    if (page !== "index.html" && page !== "") return;
+
+    const POSTER_THEMES = {
+      "royal-wave": "linear-gradient(135deg, #0d2149 0%, #1d4ed8 55%, #3b82f6 100%)",
+      "cosmic-aurora": "linear-gradient(135deg, #090d16 0%, #312e81 48%, #0d9488 100%)",
+      "sunset-horizon": "linear-gradient(135deg, #7c2d12 0%, #ea580c 52%, #f59e0b 100%)",
+      "emerald-pulse": "linear-gradient(135deg, #064e3b 0%, #059669 52%, #10b981 100%)",
+      "cyber-magenta": "linear-gradient(135deg, #1e1b4b 0%, #7e22ce 50%, #ec4899 100%)",
+      "midnight-gold": "linear-gradient(135deg, #18181b 0%, #422006 55%, #b45309 100%)",
+      "ocean-depth": "linear-gradient(135deg, #082f49 0%, #0369a1 52%, #06b6d4 100%)",
+      "crimson-velvet": "linear-gradient(135deg, #4c0519 0%, #9f1239 52%, #e11d48 100%)",
+      "arctic-glass": "linear-gradient(135deg, #1e293b 0%, #334155 52%, #0284c7 100%)",
+      "galaxy-indigo": "linear-gradient(135deg, #0f172a 0%, #4338ca 52%, #6366f1 100%)"
+    };
+
+    const bgGradient = POSTER_THEMES[posterDesignId] || POSTER_THEMES["royal-wave"];
+    const hero = document.querySelector(".hero, .rk-hero, main > section:first-of-type");
+    if (hero) {
+      hero.style.background = bgGradient;
+      hero.style.color = "#ffffff";
+      hero.style.borderRadius = "26px";
+      hero.style.transition = "background 0.4s ease";
+
+      // Attach or update the flipping logo badge inside the homepage hero poster
+      let flipWrap = hero.querySelector(".rk-hero-flip-logo-wrap");
+      if (!flipWrap) {
+        flipWrap = document.createElement("div");
+        flipWrap.className = "rk-hero-flip-logo-wrap";
+        flipWrap.innerHTML = `<img class="rk-hero-flip-logo" src="rk-hero-flip-logo.png" alt="RK BlogSphere Create Share Inspire">`;
+        const visualSlot = hero.querySelector(".hero-visual, .hero-art, .hero-badge, .hero-right");
+        if (visualSlot) {
+          visualSlot.replaceChildren(flipWrap);
+        } else {
+          hero.appendChild(flipWrap);
+        }
+      }
+    }
   }
 
   async function initializeHeader() {

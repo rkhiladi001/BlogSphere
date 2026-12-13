@@ -36,6 +36,7 @@ let settings = {};
 let publicLinks = [];
 let headerTickerItems = [];
 let siteAds = [];
+let footerBlocks = [];
 let vaultKey = null;
 let vaultRawKey = null;
 let vaultControl = null;
@@ -218,7 +219,7 @@ function setupNavigation() {
 
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
-      if (section === "security") { loadAdminMfa(); loadAdminMpin(); }
+      if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -252,6 +253,11 @@ function setupEvents() {
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveLoginTheme", "click", saveLoginTheme);
+  bind("p5SaveHomePoster", "click", saveHomePoster);
+  bind("p5AddFooterBlock", "click", addFooterBlock);
+  bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
+  bind("p5FooterBlocksList", "click", handleFooterBlockAction);
+  bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
   bind("p5SaveHeaderAppearance", "click", saveHeaderAppearance);
   bind("p5ResetHeaderAppearance", "click", resetHeaderAppearance);
@@ -2817,9 +2823,152 @@ function renderFaceThemeCards(containerId, inputName, selectedId) {
   `).join("");
 }
 
+const homePosterThemes = [
+  { id: "royal-wave", name: "Royal Wave", desc: "Deep navy to electric royal blue", bg: "#0d2149", surface: "#1d4ed8", primary: "#60a5fa", text: "#ffffff" },
+  { id: "cosmic-aurora", name: "Cosmic Aurora", desc: "Indigo night & emerald aurora", bg: "#090d16", surface: "#312e81", primary: "#14b8a6", text: "#ffffff" },
+  { id: "sunset-horizon", name: "Sunset Horizon", desc: "Warm terracotta & amber glow", bg: "#7c2d12", surface: "#ea580c", primary: "#fbbf24", text: "#ffffff" },
+  { id: "emerald-pulse", name: "Emerald Pulse", desc: "Botanical emerald & mint radiance", bg: "#064e3b", surface: "#059669", primary: "#6ee7b7", text: "#ffffff" },
+  { id: "cyber-magenta", name: "Cyber Magenta", desc: "Ultraviolet & neon rose fusion", bg: "#1e1b4b", surface: "#7e22ce", primary: "#f472b6", text: "#ffffff" },
+  { id: "midnight-gold", name: "Midnight Gold", desc: "Obsidian black & warm bronze gold", bg: "#18181b", surface: "#422006", primary: "#f59e0b", text: "#fef3c7" },
+  { id: "ocean-depth", name: "Ocean Depth", desc: "Deep marine blue & cyan tide", bg: "#082f49", surface: "#0369a1", primary: "#22d3ee", text: "#ffffff" },
+  { id: "crimson-velvet", name: "Crimson Velvet", desc: "Rich burgundy & ruby highlights", bg: "#4c0519", surface: "#9f1239", primary: "#fda4af", text: "#ffffff" },
+  { id: "arctic-glass", name: "Arctic Glass", desc: "Cool slate steel & sky frost", bg: "#1e293b", surface: "#334155", primary: "#38bdf8", text: "#f8fafc" },
+  { id: "galaxy-indigo", name: "Galaxy Indigo", desc: "Deep space navy & starlight indigo", bg: "#0f172a", surface: "#4338ca", primary: "#a5b4fc", text: "#ffffff" }
+];
+
 function setupThemePicker() {
   renderFaceThemeCards("p5ThemeGrid", "rkTheme", settings.ui_theme || "classic");
   renderFaceThemeCards("p5LoginThemeGrid", "rkLoginTheme", settings.login_ui_theme || settings.ui_theme || "classic");
+  const posterGrid = $("p5HomePosterGrid");
+  if (posterGrid) {
+    const sel = settings.home_poster_design || "royal-wave";
+    posterGrid.innerHTML = homePosterThemes.map(t => `
+      <label class="p5-face-card">
+        <input type="radio" name="rkHomePoster" value="${t.id}" ${t.id === sel ? "checked" : ""}>
+        <div class="p5-face-preview" style="background:linear-gradient(135deg,${t.bg},${t.surface});">
+          <div class="p5-face-bar" style="background:${t.primary};"></div>
+          <div class="p5-face-box" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.3);">
+            <span style="font-size:10px;font-weight:800;color:${t.text};">RK Flip</span>
+            <span class="p5-face-pill" style="background:${t.primary};"></span>
+          </div>
+        </div>
+        <span class="p5-face-title">${escapeHTML(t.name)}</span>
+        <span class="p5-face-desc">${escapeHTML(t.desc)}</span>
+      </label>
+    `).join("");
+  }
+}
+
+async function saveHomePoster() {
+  const chosen = document.querySelector('input[name="rkHomePoster"]:checked');
+  if (!chosen) { message("Choose a homepage poster design first."); return; }
+  try {
+    message("Saving homepage poster design...");
+    await saveSiteSetting("home_poster_design", chosen.value);
+    settings.home_poster_design = chosen.value;
+    message("Homepage poster design saved! Open index.html to see the poster and flipping logo.");
+  } catch (e) {
+    message("Poster save failed: " + e.message);
+  }
+}
+
+function normalizeFooterBlocks(raw) {
+  let list = raw;
+  if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
+  if (!Array.isArray(list)) return [];
+  return list.filter(b => b && (b.title || b.content)).slice(0, 12);
+}
+
+function renderFooterBlocksEditor() {
+  const host = $("p5FooterBlocksList");
+  if (!host) return;
+  if (!footerBlocks.length) {
+    host.innerHTML = '<p class="p5-muted">No custom footer blocks added yet.</p>';
+    return;
+  }
+  const names = { glass: "Glass Frost", gradient: "Royal Gradient", neon: "Cyber Neon", gold: "Champagne Gold", minimal: "Clean Accent" };
+  host.innerHTML = footerBlocks.map((b, i) => `
+    <article class="p5-ad-row">
+      <div class="p5-ad-row-main">
+        <strong>${escapeHTML(b.title || "Footer Card")}</strong>
+        <span>Style: ${escapeHTML(names[b.style] || b.style)} · ${escapeHTML(String(b.content || "").slice(0, 70))}</span>
+      </div>
+      <button type="button" class="p5-remove-link" data-fblock-remove="${i}">Remove</button>
+    </article>
+  `).join("");
+}
+
+function addFooterBlock() {
+  if (footerBlocks.length >= 12) { message("Maximum 12 footer blocks allowed."); return; }
+  const title = $("p5FooterBlockTitle")?.value.trim() || "";
+  const content = $("p5FooterBlockContent")?.value.trim() || "";
+  const style = $("p5FooterBlockStyle")?.value || "glass";
+  const link_text = $("p5FooterBlockLinkText")?.value.trim() || "";
+  const link_url = $("p5FooterBlockLinkUrl")?.value.trim() || "";
+  if (!title && !content) { message("Enter a title or content for the footer block."); return; }
+  footerBlocks.push({ title, content, style, link_text, link_url });
+  $("p5FooterBlockTitle").value = "";
+  $("p5FooterBlockContent").value = "";
+  $("p5FooterBlockLinkText").value = "";
+  $("p5FooterBlockLinkUrl").value = "";
+  renderFooterBlocksEditor();
+  message("Footer card added. Click Save Footer Content to publish.");
+}
+
+function handleFooterBlockAction(e) {
+  const btn = e.target.closest("[data-fblock-remove]");
+  if (!btn) return;
+  footerBlocks.splice(Number(btn.dataset.fblockRemove), 1);
+  renderFooterBlocksEditor();
+}
+
+async function saveFooterBlocks() {
+  try {
+    message("Saving footer content...");
+    await saveSiteSetting("footer_blocks", footerBlocks);
+    settings.footer_blocks = footerBlocks;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    message("Footer content cards saved and published across the website!");
+  } catch (e) {
+    message("Footer save failed: " + e.message);
+  }
+}
+
+async function loadGlobalSecurityPolicy() {
+  try {
+    const { data, error } = await db.from("site_settings").select("key,value").in("key", ["global_2fa_enabled", "global_mpin_enabled"]);
+    if (error) throw error;
+    const map = Object.fromEntries((data || []).map(r => [r.key, r.value]));
+    const twoFaBox = $("p5Global2faEnabled");
+    const mpinBox = $("p5GlobalMpinEnabled");
+    if (twoFaBox) twoFaBox.checked = !(map.global_2fa_enabled === false || String(map.global_2fa_enabled).toLowerCase() === "false");
+    if (mpinBox) mpinBox.checked = !(map.global_mpin_enabled === false || String(map.global_mpin_enabled).toLowerCase() === "false");
+    const st = $("p5GlobalSecurityStatus");
+    if (st) st.textContent = `Website 2FA: ${twoFaBox?.checked ? "ON" : "OFF"} · Website 4-Digit MPIN: ${mpinBox?.checked ? "ON" : "OFF"}`;
+  } catch (e) {
+    const st = $("p5GlobalSecurityStatus");
+    if (st) st.textContent = "Could not load global security policy: " + e.message;
+  }
+}
+
+async function saveGlobalSecurityPolicy() {
+  const twoFa = Boolean($("p5Global2faEnabled")?.checked);
+  const mpin = Boolean($("p5GlobalMpinEnabled")?.checked);
+  const st = $("p5GlobalSecurityStatus");
+  try {
+    if (st) st.textContent = "Saving website security policy...";
+    await saveSiteSetting("global_2fa_enabled", twoFa);
+    await saveSiteSetting("global_mpin_enabled", mpin);
+    settings.global_2fa_enabled = twoFa;
+    settings.global_mpin_enabled = mpin;
+    if (st) {
+      st.style.color = "#15803d";
+      st.textContent = `Saved! Website 2FA is ${twoFa ? "ON" : "OFF"} and Website MPIN Lock is ${mpin ? "ON" : "OFF"}.`;
+    }
+    message("Website-wide 2FA & MPIN security policy updated.");
+  } catch (e) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + e.message; }
+  }
 }
 
 async function saveTheme() {
@@ -3027,6 +3176,8 @@ async function loadSettings() {
     renderTickerItemsEditor();
     siteAds = normalizeSiteAds(settings.site_ads || []);
     renderSiteAdsEditor();
+    footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
+    renderFooterBlocksEditor();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 

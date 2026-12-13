@@ -12,13 +12,32 @@
       : window.RK_SUPABASE_CLIENT || null;
   }
 
+  async function isGlobalMpinPolicyEnabled(db) {
+    try {
+      const { data, error } = await db
+        .from("site_settings")
+        .select("value")
+        .eq("key", "global_mpin_enabled")
+        .maybeSingle();
+      if (error || !data) return true; // Default ON unless Super Admin turns it OFF
+      const v = data.value;
+      if (v === false || String(v).toLowerCase() === "false") return false;
+      return true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   async function getMpinStatus() {
     const db = getDb();
-    if (!db) return { enabled: false, uid: null };
+    if (!db) return { enabled: false, uid: null, globalEnabled: true };
     try {
+      const globalEnabled = await isGlobalMpinPolicyEnabled(db);
+      if (!globalEnabled) return { enabled: false, uid: null, globalEnabled: false };
+
       const { data: sess } = await db.auth.getSession();
       const uid = sess?.session?.user?.id || null;
-      if (!uid) return { enabled: false, uid: null };
+      if (!uid) return { enabled: false, uid: null, globalEnabled: true };
 
       const { data, error } = await db
         .from("user_mpin_security")
@@ -26,10 +45,10 @@
         .eq("user_id", uid)
         .maybeSingle();
 
-      if (error) return { enabled: false, uid };
-      return { enabled: Boolean(data?.is_enabled), uid };
+      if (error) return { enabled: false, uid, globalEnabled: true };
+      return { enabled: Boolean(data?.is_enabled), uid, globalEnabled: true };
     } catch (_) {
-      return { enabled: false, uid: null };
+      return { enabled: false, uid: null, globalEnabled: true };
     }
   }
 
