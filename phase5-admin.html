@@ -91,10 +91,6 @@ Website Settings
 🛡️ Security &amp; MPIN
 </button>
 
-<button data-section="ticks" class="p5-nav" type="button">
-🏅 Tick Studio
-</button>
-
 <button data-section="ads" class="p5-nav" type="button">
 📢 Ad Studio
 </button>
@@ -970,149 +966,6 @@ Refresh Logs
   </div>
 </section>
 
-<!-- DEDICATED VERIFIED TICK & USER BADGE STUDIO SECTION -->
-<section id="p5-ticks" class="p5-section" hidden>
-  <style id="rkTickStudioSectionCss">
-    @keyframes rkScallopSpin {
-      0% { transform: rotate(0deg); }
-      100% { transform: rotate(360deg); }
-    }
-    @keyframes rkTickPulseGlow {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.07); }
-    }
-    .rk-tick-studio-hero {
-      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
-      padding: 22px 24px; border-radius: 22px; margin-bottom: 20px;
-      background: linear-gradient(135deg, #071937 0%, #1d4ed8 55%, #0284c7 100%);
-      color: #fff; box-shadow: 0 16px 36px rgba(7, 25, 55, 0.22);
-    }
-    .rk-tick-studio-hero h2 { margin: 0 0 5px; color: #fff; font-size: clamp(22px, 3vw, 28px); }
-    .rk-tick-studio-hero p { margin: 0; color: #dbeafe; font-size: 13.5px; max-width: 640px; }
-
-    .rk-tick-presets-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
-      gap: 14px;
-      margin: 14px 0 18px;
-    }
-    .rk-tick-preset-card {
-      position: relative;
-      display: flex; flex-direction: column; align-items: center; text-align: center; gap: 8px;
-      padding: 16px 12px; border-radius: 18px;
-      border: 2px solid #dbe6f8; background: #ffffff; cursor: pointer;
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-    }
-    .rk-tick-preset-card:hover, .rk-tick-preset-card.is-selected {
-      transform: translateY(-3px);
-      border-color: #1d4ed8;
-      background: #f0f6ff;
-      box-shadow: 0 12px 26px rgba(29, 78, 216, 0.16);
-    }
-    .rk-rot-badge {
-      position: relative;
-      width: 54px; height: 54px;
-      display: inline-flex; align-items: center; justify-content: center;
-      flex-shrink: 0;
-    }
-    .rk-rot-ring {
-      position: absolute; inset: 0;
-      width: 100%; height: 100%;
-      animation: rkScallopSpin 9s linear infinite;
-      transform-origin: 50% 50%;
-    }
-    .rk-rot-check {
-      position: relative; z-index: 2;
-      width: 24px; height: 24px;
-      display: inline-flex; align-items: center; justify-content: center;
-      animation: rkTickPulseGlow 2.4s ease-in-out infinite;
-    }
-    .rk-tick-inline-badge {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 20px; height: 20px; position: relative;
-      vertical-align: middle; margin-left: 6px;
-    }
-    .rk-tick-inline-badge .rk-rot-ring { animation: rkScallopSpin 8s linear infinite; }
-    .rk-tick-inline-badge .rk-rot-check { width: 11px; height: 11px; animation: none; }
-  </style>
-
-  <div class="rk-tick-studio-hero">
-    <div>
-      <h2>🏅 Animated Verified Tick &amp; Manual User Grant Studio</h2>
-      <p>Super Admin apni choice ke anusar round animated tick styles add/select kar sakta hai aur kisi bhi user ko manually tick de ya hata sakta hai.</p>
-    </div>
-    <button id="p5RefreshTickStudioBtn" class="btn" style="background:#fff;color:#071937;font-weight:800;" type="button">↻ Refresh Ticks &amp; Users</button>
-  </div>
-
-  <!-- Part A: Super Admin Choice Tick Styles & Custom Tick Builder -->
-  <div class="p5-card">
-    <h3>1. Choose or Add Animated Round Tick Styles (Super Admin Choice)</h3>
-    <p class="p5-muted">Round scalloped animated tick styles chunein ya apna custom tick add karein.</p>
-
-    <div id="p5TickPresetsGrid" class="rk-tick-presets-grid"></div>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;background:#f8fbff;padding:14px;border-radius:14px;border:1px solid #dbe6f8;">
-      <label>New Tick Label<input id="p5CustomTickLabel" maxlength="32" placeholder="e.g. Gold VIP, Official"></label>
-      <label>Primary Ring Color<input id="p5CustomTickColor1" type="color" value="#16a34a"></label>
-      <label>Secondary Accent<input id="p5CustomTickColor2" type="color" value="#22c55e"></label>
-      <label>Center Style
-        <select id="p5CustomTickCenter">
-          <option value="white">White Disc + Colored Check</option>
-          <option value="dark">Dark Disc + Black/White Check</option>
-          <option value="open">Hollow Ring + Colored Check</option>
-        </select>
-      </label>
-      <div style="display:flex;align-items:flex-end;">
-        <button id="p5AddCustomTickBtn" class="btn secondary" type="button" style="width:100%;">＋ Add Tick Style</button>
-      </div>
-    </div>
-
-    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;">
-      <button id="p5SaveTickChoiceBtn" class="btn" type="button">Save Selected Website Tick Style</button>
-      <span id="p5TickChoiceMessage" role="status" aria-live="polite" style="font-weight:700;color:#1d4ed8;"></span>
-    </div>
-  </div>
-
-  <!-- Part B: Manually Grant / Assign / Remove Tick to Any User -->
-  <div class="p5-card">
-    <h3>2. Manually Give or Remove Tick for Any User</h3>
-    <p class="p5-muted">Kisi bhi user ko select karke manually tick assign karein, tick style badlein, ya tick remove karein.</p>
-
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:12px;">
-      <label>Select User
-        <select id="p5ManualTickUserSelect">
-          <option value="">-- Choose a user --</option>
-        </select>
-      </label>
-      <label>Tick Style to Assign
-        <select id="p5ManualTickStyleSelect"></select>
-      </label>
-      <div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;">
-        <button id="p5GrantUserTickBtn" class="btn" type="button">✓ Give Tick to User</button>
-        <button id="p5RevokeUserTickBtn" class="btn secondary" type="button">✕ Remove Tick</button>
-      </div>
-    </div>
-    <p id="p5ManualTickMessage" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
-
-    <div style="margin-top:16px;overflow-x:auto;">
-      <table class="p5-table">
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Role</th>
-            <th>Tick Status</th>
-            <th>Assigned Tick Style</th>
-            <th>Quick Action</th>
-          </tr>
-        </thead>
-        <tbody id="p5ManualTickUsersTable">
-          <tr><td colspan="5">Loading users...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</section>
-
 <!-- ADVERTISEMENT STUDIO (DEDICATED SECTION) -->
 <section id="p5-ads" class="p5-section" hidden>
   <div class="p5-settings-hero" style="background:linear-gradient(135deg,#3b0764 0%,#7e22ce 55%,#c026d3 100%);">
@@ -1232,8 +1085,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-tick-studio-v16"></script>
+<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
 
-<script src="common-header.js?v=20261213-tick-studio-v16"></script>
+<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
 </html>

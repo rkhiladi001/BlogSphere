@@ -363,7 +363,6 @@
       document.head.appendChild(designLink);
     }
     lockUsernameFieldsOnPage();
-    syncWebsiteTickBadges();
     return mount;
   }
 
