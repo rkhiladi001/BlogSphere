@@ -91,6 +91,10 @@ Website Settings
 🛡️ Security &amp; MPIN
 </button>
 
+<button data-section="ads" class="p5-nav" type="button">
+📢 Ad Studio
+</button>
+
 <button data-section="system" class="p5-nav">
 System Status
 </button>
@@ -593,40 +597,7 @@ Refresh Logs
       <div class="p5-link-save-row"><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
     </article>
 
-    <article class="p5-flash-card is-wide p5-link-manager" style="--fc-accent:#9333ea;--fc-tint:#faf5ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Monetization · 12</span><span class="p5-fc-icon">▣</span></div>
-      <h3 id="p5AdsTitle">Advertisement Manager</h3>
-      <p>Upload image/video ads or configure Google AdSense across header, homepage, article, and footer slots.</p>
-      <div class="p5-ads-editor-grid">
-        <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner promotion"></label>
-        <label>Ad Type<select id="p5AdType"><option value="image">Image / Banner Ad</option><option value="video">Video Advertisement</option><option value="adsense">Google AdSense</option></select></label>
-        <label>Placement<select id="p5AdPlacement"><option value="header">Below running message / header</option><option value="home">Homepage after hero</option><option value="article">Articles page</option><option value="footer">Above website footer</option></select></label>
-        <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish this ad</label>
-      </div>
-      <div id="p5ImageAdFields" class="p5-ads-detail-grid">
-        <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="Paste image URL or upload an image"></label>
-        <label>Upload image file<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
-        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF or AVIF · Max 10 MB</small></div>
-        <label>Image description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
-      </div>
-      <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
-        <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="Paste video URL or upload a video"></label>
-        <label>Upload video file<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
-        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM or MOV · Max 50 MB</small></div>
-        <label>Video description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video advertisement"></label>
-      </div>
-      <div id="p5AdTargetFields" class="p5-ads-detail-grid">
-        <label>Click-through URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
-      </div>
-      <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
-        <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456" inputmode="text"></label>
-        <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
-      </div>
-      <p class="p5-ads-safety-note">Upload images or videos directly to the dedicated rk-ad-media storage bucket, or paste an HTTPS media URL. Custom HTML/JavaScript ad code is not accepted.</p>
-      <button class="btn" id="p5AddAd" type="button">＋ Add Advertisement</button>
-      <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
-      <div class="p5-link-save-row"><small>Up to 20 ad entries.</small><button class="btn" id="p5SaveAds" type="button">Save Advertisements</button></div>
-    </article>
+
 
     <!-- CARD 13 (WIDE): 10 HOMEPAGE POSTER DESIGNS -->
     <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
@@ -845,6 +816,86 @@ Refresh Logs
   </div>
 </section>
 
+<!-- ADVERTISEMENT STUDIO (DEDICATED SECTION) -->
+<section id="p5-ads" class="p5-section" hidden>
+  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#3b0764 0%,#7e22ce 55%,#c026d3 100%);">
+    <div>
+      <h2>📢 Advertisement &amp; Monetization Studio</h2>
+      <p>Create, preview, upload, and publish image banners, video promos, or Google AdSense units across all website placements.</p>
+    </div>
+    <button id="p5RefreshAdsBtn" class="btn" style="background:#fff;color:#3b0764;font-weight:800;" type="button">↻ Refresh Ads</button>
+  </div>
+
+  <div class="p5-stats" style="margin-bottom:18px;">
+    <div class="p5-stat"><span>Total Ads</span><strong id="p5AdsTotalCount">0</strong></div>
+    <div class="p5-stat"><span>Active / Published</span><strong id="p5AdsActiveCount">0</strong></div>
+    <div class="p5-stat"><span>Paused</span><strong id="p5AdsPausedCount">0</strong></div>
+  </div>
+
+  <div class="p5-flash-grid">
+    <article class="p5-flash-card is-wide" style="--fc-accent:#9333ea;--fc-tint:#faf5ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Create New Ad</span><span class="p5-fc-icon">➕</span></div>
+      <h3 id="p5AdsTitle">Configure Advertisement Unit</h3>
+      <p>Choose ad format and placement slot. Upload media directly or paste an HTTPS URL.</p>
+
+      <div class="p5-ads-editor-grid">
+        <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner Banner"></label>
+        <label>Ad Type
+          <select id="p5AdType">
+            <option value="image">Image / Banner Ad</option>
+            <option value="video">Video Advertisement</option>
+            <option value="adsense">Google AdSense</option>
+          </select>
+        </label>
+        <label>Placement Slot
+          <select id="p5AdPlacement">
+            <option value="header">Below Header / Ticker Bar</option>
+            <option value="home">Homepage (After Hero Poster)</option>
+            <option value="article">Articles &amp; Reader Page</option>
+            <option value="footer">Above Website Footer</option>
+          </select>
+        </label>
+        <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish immediately</label>
+      </div>
+
+      <div id="p5ImageAdFields" class="p5-ads-detail-grid">
+        <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
+        <label>Upload Image File<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF, AVIF · Max 10 MB</small></div>
+        <label>Banner Alt / Description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
+      </div>
+
+      <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
+        <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
+        <label>Upload Video File<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM, MOV · Max 50 MB</small></div>
+        <label>Video Description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video ad"></label>
+      </div>
+
+      <div id="p5AdTargetFields" class="p5-ads-detail-grid">
+        <label>Click-Through Destination URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
+      </div>
+
+      <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
+        <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456"></label>
+        <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <button class="btn" id="p5AddAd" type="button">＋ Add to Queue</button>
+        <button class="btn" id="p5SaveAds" type="button" style="background:linear-gradient(135deg,#16a34a,#15803d);">✓ Publish &amp; Save All Ads</button>
+      </div>
+      <p id="p5AdsStatusMsg" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
+    </article>
+
+    <article class="p5-flash-card is-wide" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Active &amp; Queued Campaigns</span><span class="p5-fc-icon">📋</span></div>
+      <h3>Configured Advertisements</h3>
+      <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
+    </article>
+  </div>
+</section>
+
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -884,8 +935,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-poster-footer-sec-v6"></script>
+<script src="phase5-admin.js?v=20261213-ads-live-fix-v9"></script>
 
-<script src="common-header.js?v=20261213-replace-hero-logo-v7"></script>
+<script src="common-header.js?v=20261213-ads-live-fix-v9"></script>
 </body>
 </html>

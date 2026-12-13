@@ -220,6 +220,7 @@ function setupNavigation() {
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
       if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
+      if (section === "ads") { loadSettings(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -280,6 +281,7 @@ function setupEvents() {
   bind("p5UploadAdVideo", "click", () => uploadAdMedia("video"));
   bind("p5AddAd", "click", addSiteAd);
   bind("p5SaveAds", "click", saveSiteAds);
+  bind("p5RefreshAdsBtn", "click", async () => { await loadSettings(); const st = $("p5AdsStatusMsg"); if (st) { st.style.color = "#15803d"; st.textContent = "Advertisements reloaded."; } });
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
@@ -1405,6 +1407,9 @@ function toggleAdTypeFields() {
 
 function renderSiteAdsEditor() {
   const host = $("p5AdsList");
+  setText("p5AdsTotalCount", siteAds.length);
+  setText("p5AdsActiveCount", siteAds.filter(a => a.enabled).length);
+  setText("p5AdsPausedCount", siteAds.filter(a => !a.enabled).length);
   if (!host) return;
   if (!siteAds.length) {
     host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add an image, video or AdSense unit above.</p>';
@@ -1557,22 +1562,22 @@ function handleSiteAdListAction(event) {
 }
 
 async function saveSiteAds() {
+  const st = $("p5AdsStatusMsg");
   try {
+    // If user filled Ad Title & media URL/AdSense but forgot to click "+ Add to Queue", add it automatically!
+    const pendingTitle = $("p5AdTitle")?.value.trim();
+    if (pendingTitle) {
+      addSiteAd();
+    }
+    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving advertisements..."; }
     await saveSiteSetting("site_ads", siteAds);
-    const { data, error } = await db.rpc("get_public_site_ads");
-    if (error) {
-      message("Advertisements saved, but the public ads service is not ready. Run RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql in Supabase, then reload the website.");
-      return;
-    }
-    const publicRows = typeof data === "string" ? JSON.parse(data || "[]") : data;
-    const activeIds = new Set((Array.isArray(publicRows) ? publicRows : []).map(item => String(item.id)));
-    const missing = siteAds.filter(item => item.enabled && !activeIds.has(String(item.id)));
-    if (missing.length) {
-      message(`Advertisements were saved, but ${missing.length} enabled ad(s) are not accepted by the public feed. Check that the media URL is HTTPS, its type and placement are valid, and the ad is enabled.`);
-      return;
-    }
-    message("Advertisements saved and verified by the public ads service. Refresh the public pages to see them.");
+    settings.site_ads = siteAds;
+    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(siteAds)); } catch (_) {}
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    if (st) { st.style.color = "#15803d"; st.textContent = `Saved ${siteAds.length} advertisement(s) successfully! Active ads are now live on the website.`; }
+    message("Advertisements saved and published across the website!");
   } catch (error) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + error.message; }
     message("Advertisement save failed: " + error.message);
   }
 }

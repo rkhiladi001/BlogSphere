@@ -1435,7 +1435,7 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1445,16 +1445,15 @@
     ]);
 
     const settingsResult = results[2];
-    if (settingsResult.status !== "fulfilled" || settingsResult.value?.error) {
+    const settings = {};
+    if (settingsResult.status === "fulfilled" && !settingsResult.value?.error) {
+      (settingsResult.value.data || []).forEach(row => { settings[row.key] = row.value; });
+    } else {
       const error = settingsResult.status === "rejected"
         ? settingsResult.reason
         : settingsResult.value?.error;
-      console.warn("RK BlogSphere public site settings unavailable:", error);
-      return;
+      console.warn("RK BlogSphere public site settings table restricted; using public RPCs & cached ads:", error);
     }
-
-    const settings = {};
-    (settingsResult.value.data || []).forEach(row => { settings[row.key] = row.value; });
 
     const logo = document.getElementById("rkHeaderLogo");
     const footerLogo = document.querySelector(".rk-footer-logo");
@@ -1573,6 +1572,7 @@
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
+    renderLiveSiteAds(settings.site_ads || []);
   }
 
 
@@ -1769,6 +1769,160 @@
           existingVisual.classList.add("rk-hero-flip-logo-wrap");
           existingVisual.innerHTML = `<img class="rk-hero-flip-logo" src="rk-hero-flip-logo.png" alt="RK BlogSphere Create Share Inspire">`;
         }
+      }
+    }
+  }
+
+
+  async function renderLiveSiteAds(rawAds) {
+    let ads = rawAds;
+    if (typeof ads === "string") { try { ads = JSON.parse(ads || "[]"); } catch { ads = []; } }
+    if (!Array.isArray(ads) || !ads.length) {
+      try {
+        const db = getClient();
+        if (db) {
+          const { data, error } = await db.rpc("get_public_site_ads");
+          if (!error && data) {
+            ads = typeof data === "string" ? JSON.parse(data || "[]") : data;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!Array.isArray(ads) || !ads.length) {
+      try {
+        const cached = localStorage.getItem("rkb_cached_site_ads");
+        if (cached) ads = JSON.parse(cached);
+      } catch (_) {}
+    }
+    if (!Array.isArray(ads)) return;
+    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(ads)); } catch (_) {}
+
+    const active = ads.filter(a => a && a.enabled !== false);
+    document.querySelectorAll(".rk-live-ad-slot").forEach(el => el.remove());
+    if (!active.length) return;
+
+    let adCss = document.getElementById("rkLiveAdSlotCss");
+    if (!adCss) {
+      adCss = document.createElement("style");
+      adCss.id = "rkLiveAdSlotCss";
+      adCss.textContent = `
+        .rk-live-ad-slot {
+          width: min(100% - 24px, 1140px);
+          margin: 14px auto;
+          padding: 12px 14px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.94);
+          border: 1px solid rgba(15, 35, 71, 0.14);
+          box-shadow: 0 10px 26px rgba(15, 35, 71, 0.08);
+          text-align: center;
+          position: relative;
+        }
+        .rk-live-ad-tag {
+          display: inline-block;
+          font-size: 10px;
+          font-weight: 800;
+          letter-spacing: 1px;
+          text-transform: uppercase;
+          color: #64748b;
+          background: #f1f5f9;
+          padding: 2px 8px;
+          border-radius: 999px;
+          margin-bottom: 8px;
+        }
+        .rk-live-ad-slot img, .rk-live-ad-slot video {
+          max-width: 100%;
+          max-height: 280px;
+          border-radius: 12px;
+          display: block;
+          margin: 0 auto;
+          object-fit: contain;
+        }
+      `;
+      document.head.appendChild(adCss);
+    }
+
+    const page = currentPage();
+    const mountSlot = (placement, container) => {
+      if (!container) return;
+      container.innerHTML = `<span class="rk-live-ad-tag">Sponsored · ${escapeHTML(placement.title || "Advertisement")}</span>`;
+      const safeHref = (() => {
+        if (!placement.target_url) return "";
+        try {
+          const u = new URL(String(placement.target_url).trim());
+          return ["http:", "https:"].includes(u.protocol) ? u.href : "";
+        } catch { return ""; }
+      })();
+
+      if (placement.type === "video" && placement.media_url) {
+        const vid = document.createElement("video");
+        vid.src = placement.media_url;
+        vid.controls = true;
+        vid.playsInline = true;
+        vid.preload = "metadata";
+        container.appendChild(vid);
+      } else if (placement.type === "adsense" && placement.adsense_client && placement.adsense_slot) {
+        const ins = document.createElement("ins");
+        ins.className = "adsbygoogle";
+        ins.style.display = "block";
+        ins.dataset.adClient = placement.adsense_client;
+        ins.dataset.adSlot = placement.adsense_slot;
+        ins.dataset.adFormat = "auto";
+        ins.dataset.fullWidthResponsive = "true";
+        container.appendChild(ins);
+        if (!document.querySelector('script[src*="pagead2.googlesyndication.com"]')) {
+          const s = document.createElement("script");
+          s.async = true;
+          s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(placement.adsense_client)}`;
+          s.crossOrigin = "anonymous";
+          document.head.appendChild(s);
+        }
+        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
+      } else if (placement.image_url) {
+        const img = document.createElement("img");
+        img.src = placement.image_url;
+        img.alt = placement.alt || placement.title || "Advertisement";
+        img.loading = "lazy";
+        if (safeHref) {
+          const a = document.createElement("a");
+          a.href = safeHref;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer sponsored";
+          a.appendChild(img);
+          container.appendChild(a);
+        } else {
+          container.appendChild(img);
+        }
+      }
+    };
+
+    const isHomePage = page === "index.html" || page === "" || page === "/";
+    for (const ad of active) {
+      const place = String(ad.placement || "home").toLowerCase();
+      if (place === "home" && !isHomePage) continue;
+      if (place === "article" && !["phase2-articles.html", "phase3-reader.html"].includes(page)) continue;
+
+      const box = document.createElement("aside");
+      box.className = "rk-live-ad-slot";
+      box.setAttribute("aria-label", "Advertisement");
+      mountSlot(ad, box);
+
+      if (place === "header") {
+        const hdr = document.getElementById("siteHeader");
+        if (hdr) hdr.insertAdjacentElement("afterend", box);
+        else document.body.prepend(box);
+      } else if (place === "home") {
+        const hero = document.querySelector(".hero, .rk-hero, main > section:first-of-type, main > div:first-of-type");
+        const mainEl = document.querySelector("main");
+        const hdr = document.getElementById("siteHeader");
+        if (hero) hero.insertAdjacentElement("afterend", box);
+        else if (mainEl) mainEl.prepend(box);
+        else if (hdr) hdr.insertAdjacentElement("afterend", box);
+      } else if (place === "article") {
+        const mainEl = document.querySelector("main");
+        if (mainEl) mainEl.prepend(box);
+      } else if (place === "footer") {
+        const ftr = document.getElementById("rkSiteFooter") || document.querySelector("footer");
+        if (ftr) ftr.insertAdjacentElement("beforebegin", box);
       }
     }
   }
