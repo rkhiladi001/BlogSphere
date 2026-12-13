@@ -15,9 +15,14 @@ if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
   return;
 }
 
-const db = typeof window.getRKSupabaseClient === 'function'
-  ? window.getRKSupabaseClient()
-  : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+let db = null;
+try {
+  db = typeof window.getRKSupabaseClient === 'function'
+    ? window.getRKSupabaseClient()
+    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
+} catch (dbInitErr) {
+  console.error("[RK BlogSphere Phase 5] Supabase init error:", dbInitErr);
+}
 
 const $ = (id) => document.getElementById(id);
 
@@ -77,7 +82,13 @@ function message(text) {
     return;
   }
   statusBox.hidden = false;
-  statusBox.textContent = String(text ?? "");
+  const msgStr = String(text ?? "");
+  if (/error|failed|denied|missing|longer than expected/i.test(msgStr)) {
+    statusBox.innerHTML = `<span>${escapeHTML(msgStr)}</span> <button type="button" id="p5RetryAccessBtn" style="margin-left:10px;padding:6px 12px;border-radius:8px;border:0;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">↻ Retry</button>`;
+    document.getElementById("p5RetryAccessBtn")?.addEventListener("click", () => initialize(), { once: true });
+  } else {
+    statusBox.textContent = msgStr;
+  }
 }
 
 function hideMessage() {
@@ -123,8 +134,15 @@ async function rpc(name, args = {}) {
 /* AUTH AND SUPER ADMIN CHECK */
 
 async function readSuperAdminSession() {
+  if (!db) {
+    db = typeof window.getRKSupabaseClient === 'function'
+      ? window.getRKSupabaseClient()
+      : (window.supabase?.createClient ? (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)) : null);
+  }
+  if (!db) throw new Error("Supabase client could not be initialized.");
+
   let lastError = null;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 6; attempt += 1) {
     try {
       const result = await db.auth.getSession();
       if (result.error) throw result.error;
@@ -133,13 +151,18 @@ async function readSuperAdminSession() {
       lastError = error;
       console.warn(`Super Admin session check attempt ${attempt + 1} failed:`, error);
     }
-    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250));
+    if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 220));
   }
   if (lastError) throw lastError;
   return null;
 }
 
 async function initialize() {
+  const guardTimer = setTimeout(() => {
+    if (statusBox && !statusBox.hidden && /Checking access|Checking login/i.test(statusBox.textContent || "")) {
+      message("Session check took longer than expected. Click Retry or sign in again.");
+    }
+  }, 5500);
   try {
     message("Checking login and Super Admin permissions...");
 
@@ -169,6 +192,7 @@ async function initialize() {
       return;
     }
 
+    clearTimeout(guardTimer);
     if (appBox) appBox.hidden = false;
     hideMessage();
 
@@ -180,15 +204,18 @@ async function initialize() {
     setupThemePicker();
     setVaultUnlocked(false);
 
-    await loadOverview();
-    await loadUsers();
-    await loadUserActivity();
-    await loadLogs();
-    await loadSettings();
+    await Promise.allSettled([
+      loadOverview(),
+      loadUsers(),
+      loadUserActivity(),
+      loadLogs(),
+      loadSettings()
+    ]);
     const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
+    clearTimeout(guardTimer);
     if (appBox) appBox.hidden = true;
     message("Phase 5 error: " + error.message);
     console.error(error);
