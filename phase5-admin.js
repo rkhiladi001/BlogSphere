@@ -1267,8 +1267,10 @@ async function saveColors(){
   try{
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]]){
       await saveSiteSetting(key,$(id).value);
+      settings[key] = $(id).value;
     }
-    message("Colors saved. Refresh website pages to see the changes.");
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    message("Colors saved and applied to the website.");
   }catch(e){message("Color save error: "+e.message);}
 }
 
@@ -1311,6 +1313,8 @@ function addPublicLink() {
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
+    settings.public_links = publicLinks;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
 }
@@ -2893,6 +2897,8 @@ async function saveHomePoster() {
     message("Saving homepage poster design...");
     await saveSiteSetting("home_poster_design", chosen.value);
     settings.home_poster_design = chosen.value;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    settings.home_poster_design = chosen.value;
     message("Homepage poster design saved! Open index.html to see the poster and flipping logo.");
   } catch (e) {
     message("Poster save failed: " + e.message);
@@ -3018,6 +3024,8 @@ async function saveLoginTheme() {
   try {
     message("Saving login page design...");
     await saveSiteSetting("login_ui_theme", chosen.value);
+    settings.login_ui_theme = chosen.value;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     settings.login_ui_theme = chosen.value;
     message("Login page face design saved! Open login.html to see the updated look.");
   } catch (e) {
@@ -3156,6 +3164,8 @@ async function saveHeaderAppearance() {
     const value = collectHeaderAppearance();
     message("Saving the three header designs and 3D branding effects…");
     await saveSiteSetting("header_appearance", value);
+    settings.header_appearance = value;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     window.RK_HEADER?.applyHeaderAppearance?.(value);
     message("Header design saved. The utility, brand and navigation headers now use the new colours and styles across the website.");
     await loadLogs();
@@ -3174,6 +3184,8 @@ async function resetHeaderAppearance() {
   try {
     message("Restoring the default header design…");
     await saveSiteSetting("header_appearance", defaults);
+    settings.header_appearance = defaults;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     populateHeaderAppearance(defaults);
     window.RK_HEADER?.applyHeaderAppearance?.(defaults);
     message("Default header design restored.");
@@ -3248,6 +3260,8 @@ async function saveSetting(key) {
     message("Saving setting...");
 
     await saveSiteSetting(key,value);
+    settings[key] = value;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
 
     message("Setting saved successfully.");
 

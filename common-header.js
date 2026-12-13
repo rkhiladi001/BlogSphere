@@ -1560,6 +1560,40 @@
           h1, h2, h3, h4, label, strong { color: ${theme[3]} !important; }
         ` : ""}
       `;
+
+    const cHdr = settingValue(settings.header_color).trim();
+    const cFtr = settingValue(settings.footer_color).trim();
+    const cTxt = settingValue(settings.text_color).trim();
+    const cBg  = settingValue(settings.background_color).trim();
+    const cPri = settingValue(settings.primary_color).trim();
+
+    let customColorStyle = document.getElementById("rkCustomColorsOverrideStyle");
+    if (!customColorStyle) {
+      customColorStyle = document.createElement("style");
+      customColorStyle.id = "rkCustomColorsOverrideStyle";
+      document.head.appendChild(customColorStyle);
+    }
+    const colorRules = [];
+    if (cBg) {
+      document.documentElement.style.setProperty("--rk-custom-background_color", cBg);
+      colorRules.push(`body { background: ${cBg} !important; }`);
+    }
+    if (cTxt) {
+      document.documentElement.style.setProperty("--rk-custom-text_color", cTxt);
+      colorRules.push(`body, p, li, label, h1, h2, h3, h4 { color: ${cTxt} !important; }`);
+    }
+    if (cPri) {
+      document.documentElement.style.setProperty("--rk-custom-primary_color", cPri);
+      colorRules.push(`.btn:not(.secondary), button[type="submit"], .rk-primary, .p5-nav.active { background: ${cPri} !important; border-color: ${cPri} !important; }`);
+    }
+    if (cHdr) {
+      colorRules.push(`.rk-site-header, .rk-header, .rk-top-mini-header, .rk-nav-bar, header.rk-header { background: ${cHdr} !important; }`);
+    }
+    if (cFtr) {
+      colorRules.push(`.rk-site-footer, footer.rk-site-footer, footer.rk-footer { background: ${cFtr} !important; }`);
+    }
+    customColorStyle.textContent = colorRules.join("\n");
+
     }
 
     ["header_color", "footer_color", "text_color", "background_color", "primary_color"].forEach(key => {
@@ -2320,7 +2354,10 @@
     renderNavigation(context.role);
     renderAuth(context);
     if (window.RK_MAINTENANCE) {
-      window.RK_MAINTENANCE.apply(settings.maintenance_mode !== undefined ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG, context);
+      window.RK_MAINTENANCE.apply(
+        Object.prototype.hasOwnProperty.call(settings, "maintenance_mode") ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG,
+        context
+      );
     }
     renderFooter(context.role);
     applyDisplayMode(getInitialDisplayMode());
