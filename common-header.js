@@ -361,6 +361,7 @@
       designLink.href = "home-redesign.css";
       document.head.appendChild(designLink);
     }
+    lockUsernameFieldsOnPage();
     return mount;
   }
 
@@ -1993,6 +1994,79 @@
       if (e.target === overlay) closeBtn.click();
     });
     document.body.appendChild(overlay);
+  }
+
+
+  // Global Username/Email Login Helper + Automatic Read-Only Lock on Username Inputs
+  window.RK_AUTH_LOGIN = async function(identifierInput, password) {
+    const db = getClient();
+    if (!db) throw new Error("Supabase client unavailable.");
+    const raw = String(identifierInput || "").trim();
+    if (!raw || !password) throw new Error("Enter your Username or Email and Password.");
+    let loginEmail = raw;
+    if (!raw.includes("@")) {
+      const { data: resolvedEmail, error: rpcErr } = await db.rpc("rkb_resolve_login_email", {
+        p_identifier: raw
+      });
+      if (rpcErr || !resolvedEmail) {
+        throw new Error("Invalid username or account not found.");
+      }
+      loginEmail = resolvedEmail;
+    }
+    const { data, error } = await db.auth.signInWithPassword({ email: loginEmail, password });
+    if (error) throw error;
+    return data;
+  };
+
+  function lockUsernameFieldsOnPage() {
+    const uField = document.getElementById("p4-username");
+    if (uField && !uField.readOnly) {
+      uField.readOnly = true;
+      uField.style.background = "#eef2f7";
+      uField.style.color = "#475569";
+      uField.style.cursor = "not-allowed";
+      uField.title = "Your unique username is auto-assigned from your name and cannot be changed.";
+    }
+    // Also convert login email field on login.html to accept both Email and Username automatically
+    const page = currentPage();
+    if (page === "login.html") {
+      const emailInput = document.querySelector('#loginForm input[type="email"], input[name="email"], #loginEmail');
+      if (emailInput && emailInput.type === "email") {
+        emailInput.type = "text";
+        emailInput.placeholder = "Enter Email or Username";
+        const lbl = emailInput.id ? document.querySelector(`label[for="${emailInput.id}"]`) : null;
+        if (lbl && /email/i.test(lbl.textContent || "") && !/username/i.test(lbl.textContent || "")) {
+          lbl.textContent = "Email or Username";
+        }
+      }
+      const loginForm = emailInput?.closest("form");
+      if (loginForm && !loginForm.dataset.rkUsernameIntercepted) {
+        loginForm.dataset.rkUsernameIntercepted = "true";
+        loginForm.addEventListener("submit", async (ev) => {
+          const val = (emailInput?.value || "").trim();
+          if (val && !val.includes("@")) {
+            ev.preventDefault();
+            ev.stopImmediatePropagation();
+            const passInput = loginForm.querySelector('input[type="password"]');
+            const msgEl = document.querySelector("#loginMessage, #authMessage, .auth-message, [role='status']");
+            try {
+              if (msgEl) msgEl.textContent = "Verifying username...";
+              await window.RK_AUTH_LOGIN(val, passInput?.value || "");
+              const ret = localStorage.getItem("rkb_auth_return_to") || "dashboard.html";
+              localStorage.removeItem("rkb_auth_return_to");
+              location.replace(ret);
+            } catch (err) {
+              if (msgEl) {
+                msgEl.style.color = "#dc2626";
+                msgEl.textContent = err.message || "Username login failed.";
+              } else {
+                alert(err.message || "Username login failed.");
+              }
+            }
+          }
+        }, true);
+      }
+    }
   }
 
   async function initializeHeader() {

@@ -616,7 +616,7 @@ function showUserDetails(userId) {
     <form id="p5UserEditForm" class="p5-user-edit-form" data-edit-user-id="${escapeHTML(user.id)}">
       <h4>Edit Profile Details</h4>
       <label>Full name<input id="p5EditFullName" maxlength="80" value="${escapeHTML(user.full_name || "")}" required></label>
-      <label>Username<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" required pattern="[A-Za-z0-9_]{3,30}" title="3–30 letters, numbers or underscores"></label>
+      <label>Permanent Username (Non-Changeable)<input id="p5EditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" readonly style="background:#eef2f7;color:#475569;cursor:not-allowed;" title="Auto-assigned from full name and cannot be changed"></label>
       <label>Phone<input id="p5EditPhone" maxlength="30" value="${escapeHTML(user.phone || "")}" inputmode="tel"></label>
       <label class="p5-user-edit-bio">Bio<textarea id="p5EditBio" maxlength="500" rows="3">${escapeHTML(user.bio || "")}</textarea></label>
       <div class="p5-user-edit-actions"><button class="btn" type="submit" ${userListProfileFallback ? "disabled" : ""}>Save Profile</button><button class="btn secondary" type="button" data-user-detail-close>Close</button></div>
@@ -638,7 +638,7 @@ async function saveUserProfile(event) {
     bio: $("p5EditBio")?.value.trim() || ""
   };
   if (!patch.full_name) { message("Full name is required."); return; }
-  if (!/^[A-Za-z0-9_]{3,30}$/.test(patch.username)) { message("Username must be 3–30 letters, numbers or underscores."); return; }
+  if (patch.username && !/^[A-Za-z0-9_]{3,30}$/.test(patch.username)) { message("Username must be 3–30 letters, numbers or underscores."); return; }
   try {
     message("Saving user profile…");
     await callUserAdmin("update_profile", patch);
