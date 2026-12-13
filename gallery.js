@@ -1614,7 +1614,11 @@ async function toggleViewerFullscreen() {
     const inferredKind = virtualKind || (fObj && secMap[String(fObj.section || "").toLowerCase()]) || "";
 
     if (ui.folderFilter) {
-      ui.folderFilter.value = (!virtualKind && fObj) ? String(fObj.id) : "";
+      if (inferredKind && !fObj) {
+        ui.folderFilter.value = "";
+      } else {
+        ui.folderFilter.value = fObj ? String(fObj.id) : "";
+      }
     }
     activeKind = inferredKind || "all";
     document.querySelectorAll(".rkg-filter").forEach(btn => {

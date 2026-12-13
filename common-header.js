@@ -363,7 +363,6 @@
       designLink.href = "home-redesign.css";
       document.head.appendChild(designLink);
     }
-    // Do not paint an old cached logo before the authoritative public setting loads.
     lockUsernameFieldsOnPage();
     return mount;
   }
@@ -1225,65 +1224,36 @@
     return value == null ? "" : (typeof value === "string" ? value : String(value));
   }
 
-  // Supabase may return this setting as a text value or as a JSONB string.
-  // Normalize both shapes so the public logo always resolves to a usable URL.
-  function normalizeSiteLogoURL(value) {
-    if (value && typeof value === "object") {
-      value = value.site_logo_url ?? value.value ?? "";
-    }
-    let logoURL = settingValue(value).trim();
-    if (logoURL.startsWith('"') && logoURL.endsWith('"')) {
-      try { logoURL = JSON.parse(logoURL); } catch (_) {}
-    }
-    return /^https:\/\/[^\s]+$/i.test(String(logoURL || "")) ? String(logoURL).trim() : "";
-  }
-
   let siteLogoObserver = null;
   let currentSiteLogoURL = "";
-
-  // All website-owned logo placements should use one shared marker/selector.
-  // The ID/class selectors also cover legacy page-specific logos and sidebar logos.
-  const SITE_LOGO_SELECTOR = [
-    'img[data-rk-site-logo="true"]',
-    'img.rk-site-logo', 'img.rk-header-logo-img', 'img.rk-footer-logo',
-    'img.rkb-logo-image', 'img.rk-home-brand-logo',
-    '.rkb-home-brandline img', '.rk-footer-brand-link img',
-    '.rk-sidebar-brand img', '.rk-sidebar-logo img', '.sidebar-brand img',
-    '.sidebar-logo img', '.mobile-brand img', '.mobile-logo img',
-    '.site-logo img', '.website-logo img', '.brand-logo img',
-    'img[id*="logo" i]', 'img[class*="logo" i]',
-    'img[src*="rk-blogspheere-logo.png"]',
-    'img[src*="rk-blogsphere-header-logo.png"]'
-  ].join(",");
 
   function isSiteLogoImage(img) {
     if (!(img instanceof HTMLImageElement)) return false;
     if (img.dataset.rkSiteLogo === "true") return true;
-    if (img.matches(SITE_LOGO_SELECTOR)) return true;
-    const src = (img.getAttribute("src") || img.getAttribute("data-src") || "")
-      .split("?")[0].toLowerCase();
-    return /(?:^|\/)(?:rk-(?:blogspheere-logo|blogsphere-header-logo))\.png$/.test(src);
+    if (img.matches(
+      ".rk-header-logo-img, .rk-footer-logo, .rkb-logo-image, .rkb-home-brandline img, .rk-home-brand-logo, .brand img, .mobile-brand img, .rk-footer-brand-link img"
+    )) return true;
+    const src = (img.getAttribute("src") || "").split("?")[0].toLowerCase();
+    return /(?:^|\/)rk-(?:blogspheere-logo|blogsphere-header-logo)\.png$/.test(src);
   }
 
-  // This helper was missing in the earlier patch. Its absence threw a
-  // ReferenceError and stopped propagation to the header, footer and side logos.
   function applySiteLogoToImage(img, logoURL) {
-    if (!(img instanceof HTMLImageElement) || !logoURL) return;
+    if (!isSiteLogoImage(img)) return;
     img.dataset.rkSiteLogo = "true";
-    const currentSrc = img.getAttribute("src") || "";
-    if (currentSrc !== logoURL) img.setAttribute("src", logoURL);
-
-    // Prevent responsive/lazy-load attributes from restoring the old logo later.
-    img.removeAttribute("srcset");
-    img.removeAttribute("data-src");
-    img.removeAttribute("data-lazy-src");
-    img.removeAttribute("data-original");
-    if (img.loading === "lazy") img.loading = "eager";
-
-    // A <picture> source can override img.src, so clear it for this marked logo.
-    const picture = img.closest("picture");
-    if (picture) picture.querySelectorAll("source[srcset]").forEach(source => source.removeAttribute("srcset"));
+    if (img.getAttribute("src") !== logoURL) img.src = logoURL;
+    img.onerror = () => {
+      const fallback = DEFAULT_LOGO;
+      if (!img.src.endsWith(fallback)) img.src = fallback;
+    };
   }
+
+  const SITE_LOGO_SELECTOR = [
+    "img.rk-header-logo-img", "img.rk-footer-logo", "img.rkb-logo-image",
+    "img.rk-home-brand-logo", ".rkb-home-brandline img", ".brand img",
+    ".mobile-brand img", ".rk-footer-brand-link img",
+    'img[src*="rk-blogspheere-logo.png"]',
+    'img[src*="rk-blogsphere-header-logo.png"]'
+  ].join(",");
 
   function scanSiteLogoNodes(root, logoURL) {
     if (!root || !logoURL) return;
@@ -1296,13 +1266,12 @@
   }
 
   function applySiteLogoEverywhere(rawURL) {
-    const logoURL = normalizeSiteLogoURL(rawURL);
-    if (!logoURL) return false;
+    const logoURL = settingValue(rawURL).trim();
+    if (!logoURL) return;
     currentSiteLogoURL = logoURL;
     window.RK_SITE_LOGO_URL = logoURL;
-    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
 
-    // Update header, footer, sidebar, mobile and other explicitly marked logos.
+    // Update only known brand-logo nodes instead of scanning every image on every page.
     scanSiteLogoNodes(document, logoURL);
 
     // Keep browser tab icon and share previews in sync with the selected brand logo.
@@ -1319,31 +1288,17 @@
     const twitterImage = document.querySelector('meta[name="twitter:image"]');
     if (twitterImage && twitterImage.content !== logoURL) twitterImage.content = logoURL;
 
-    // Some pages render side/footer branding after the shared header starts.
-    // Watch for inserted logos and for scripts trying to restore an old src/srcset.
+    // Observe inserted logo nodes only; ordinary article images are ignored.
     if (!siteLogoObserver && document.body && "MutationObserver" in window) {
       siteLogoObserver = new MutationObserver(records => {
         for (const record of records) {
-          if (record.type === "attributes") {
-            const target = record.target;
-            if (target instanceof HTMLImageElement && isSiteLogoImage(target)) {
-              applySiteLogoToImage(target, currentSiteLogoURL);
-            }
-            continue;
-          }
           for (const node of record.addedNodes) {
             if (node instanceof Element) scanSiteLogoNodes(node, currentSiteLogoURL);
           }
         }
       });
-      siteLogoObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["src", "srcset", "data-src", "data-lazy-src", "data-original"]
-      });
+      siteLogoObserver.observe(document.body, { childList: true, subtree: true });
     }
-    return true;
   }
 
   function renderPublicLinks(raw) {
@@ -1406,52 +1361,17 @@
   }
 
   async function loadPublicSiteLogo(db) {
-    // Preferred path: a narrowly-scoped SECURITY DEFINER RPC that exposes only
-    // the current logo URL to visitors (not the complete site_settings table).
     try {
       const { data, error } = await db.rpc("get_public_site_logo");
       if (error) throw error;
-      const logoURL = normalizeSiteLogoURL(data);
-      if (logoURL) {
+      const logoURL = settingValue(data).trim();
+      if (logoURL && /^https:\/\/[^\s]+$/i.test(logoURL)) {
         applySiteLogoEverywhere(logoURL);
         return true;
       }
-      // RPC worked and confirms there is no currently saved logo. Clear stale
-      // local cache instead of showing an old logo after refresh.
-      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
-      currentSiteLogoURL = "";
-      window.RK_SITE_LOGO_URL = "";
-      return false;
     } catch (error) {
-      console.warn("RK BlogSphere public logo RPC unavailable; trying the single-setting fallback:", error);
+      console.warn("RK BlogSphere public logo RPC unavailable; trying protected settings for signed-in admins:", error);
     }
-
-    // Compatibility fallback for deployments where anon SELECT on this one
-    // setting is permitted. Never request the full site_settings table here.
-    try {
-      const { data, error } = await db.from("site_settings")
-        .select("value")
-        .eq("key", "site_logo_url")
-        .maybeSingle();
-      if (error) throw error;
-      const logoURL = normalizeSiteLogoURL(data?.value);
-      if (logoURL) {
-        applySiteLogoEverywhere(logoURL);
-        return true;
-      }
-      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
-      currentSiteLogoURL = "";
-      window.RK_SITE_LOGO_URL = "";
-      return false;
-    } catch (error) {
-      console.warn("RK BlogSphere single-setting logo lookup unavailable; using this browser's cached logo:", error);
-    }
-
-    // Use cache only when the remote source is unavailable (for example offline).
-    try {
-      const cachedLogo = normalizeSiteLogoURL(localStorage.getItem("rkb_site_logo_url"));
-      if (cachedLogo) return applySiteLogoEverywhere(cachedLogo);
-    } catch (_) {}
     return false;
   }
 
@@ -1532,7 +1452,7 @@
     // Run independent public RPCs and the small settings query concurrently.
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
-      "site_name", "ui_theme", "login_ui_theme", "header_color", "footer_color",
+      "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
       "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings", "maintenance_mode"
     ];
@@ -1570,8 +1490,9 @@
     if (footerCopyrightName && settingValue(settings.site_name).trim()) {
       footerCopyrightName.textContent = settingValue(settings.site_name).trim();
     }
-    // The logo is loaded once through loadPublicSiteLogo() above. Do not
-    // overwrite that authoritative value with a parallel settings/cache read.
+    const logoURL = settingValue(settings.site_logo_url).trim();
+    // The public logo RPC already applies the same URL. Apply the table value only when it differs.
+    if (logoURL && logoURL !== currentSiteLogoURL) applySiteLogoEverywhere(logoURL);
     if (logo) logo.dataset.rkSiteLogo = "true";
     if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
 
@@ -2399,13 +2320,9 @@
     renderNavigation(context.role);
     renderAuth(context);
     if (window.RK_MAINTENANCE) {
-      window.RK_MAINTENANCE.apply(
-        Object.prototype.hasOwnProperty.call(settings, "maintenance_mode") ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG,
-        context
-      );
+      window.RK_MAINTENANCE.apply(settings.maintenance_mode !== undefined ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG, context);
     }
     renderFooter(context.role);
-    // The logo is applied by applySiteSettings() from the current server setting.
     applyDisplayMode(getInitialDisplayMode());
     await Promise.allSettled([
       applySiteSettings(),
@@ -2453,7 +2370,6 @@
       return;
     }
 
-    window.RK_APPLY_SITE_LOGO = applySiteLogoEverywhere;
     window.RK_HEADER = {
       role: context.role,
       // Expose the exact auth context already verified by the shared header.

@@ -258,7 +258,6 @@ function setupEvents() {
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
   bind("p5UploadLogo", "click", uploadLogo);
-  bind("p5ApplyLogoUrlBtn", "click", applyDirectLogoUrl);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveLoginTheme", "click", saveLoginTheme);
   bind("p5SaveHomePoster", "click", saveHomePoster);
@@ -3062,54 +3061,39 @@ async function uploadLogo(){
     if (!extension) throw new Error("Could not determine logo file extension.");
     uploadedPath = `site-branding/logo-${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${extension}`;
 
-    // Always use the dedicated public logo bucket. Falling back to a private
-    // media bucket can produce a URL that works in the admin preview but fails
-    // for visitors after a page refresh.
-    const activeBucket = "rk-website-assets";
     const { error: uploadError } = await db.storage
-      .from(activeBucket)
+      .from("rk-website-assets")
       .upload(uploadedPath, file, {
         upsert: false,
         contentType: file.type,
         cacheControl: "3600"
       });
     if (uploadError) {
-      throw new Error(
-        uploadError.message +
-        " Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase SQL Editor, then upload the logo again."
-      );
+      if (/bucket.*not found|not found/i.test(uploadError.message || "")) {
+        throw new Error("Storage bucket rk-website-assets is missing. Run RK_BlogSphere_Logo_Setup.sql in Supabase SQL Editor, then retry.");
+      }
+      throw uploadError;
     }
 
-    const baseURL = db.storage.from(activeBucket).getPublicUrl(uploadedPath).data?.publicUrl;
-    if (!baseURL || !/^https:\/\//i.test(baseURL)) {
-      throw new Error("Could not create a public HTTPS logo URL from the rk-website-assets bucket.");
-    }
+    const baseURL = db.storage.from("rk-website-assets").getPublicUrl(uploadedPath).data?.publicUrl;
+    if (!baseURL) throw new Error("Could not create a public logo URL. Check the rk-website-assets bucket.");
     const logoURL = `${baseURL}${baseURL.includes("?") ? "&" : "?"}v=${Date.now()}`;
 
-    // Do not report success unless Supabase confirms that the URL was saved.
-    await saveSiteSetting("site_logo_url", logoURL);
-    const { data: savedLogo, error: verifyError } = await db.rpc("get_public_site_logo");
-    if (verifyError) {
-      throw new Error("Logo was uploaded, but the public saved-logo setting could not be verified. Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase. " + verifyError.message);
-    }
-    const verifiedLogoURL = String(savedLogo || "").trim();
-    if (verifiedLogoURL !== logoURL) {
-      throw new Error("Logo upload completed, but Supabase did not return the same saved logo URL. Check the site_settings table and run the logo persistence SQL setup.");
+    try {
+      await saveSiteSetting("site_logo_url", logoURL);
+    } catch (settingError) {
+      await db.storage.from("rk-website-assets").remove([uploadedPath]).catch(() => {});
+      uploadedPath = "";
+      throw new Error("Logo file uploaded, but saving site_logo_url failed: " + settingError.message);
     }
 
     settings.site_logo_url = logoURL;
-    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
-
-    // Apply to every logo placement before refreshing the shared shell. A refresh
-    // failure must not undo a logo that Supabase has already saved and verified.
-    if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
-    else if (typeof window.RK_APPLY_SITE_LOGO === "function") window.RK_APPLY_SITE_LOGO(logoURL);
-    else document.querySelectorAll('img[class*="logo" i],img[id*="logo" i],img[data-rk-site-logo="true"]').forEach(img => { img.src = logoURL; img.dataset.rkSiteLogo = "true"; });
-    try { if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh(); }
-    catch (refreshError) { console.warn("Logo was saved, but the shared header refresh had a temporary error:", refreshError); }
-
     const preview = $("p5LogoPreview");
-    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+
+    // Immediately update current page; public pages use the same safe RPC after refresh.
+    if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
+    else document.querySelectorAll(".rk-header-logo-img,.rk-footer-logo,.rkb-logo-image,.brand img,.mobile-brand img").forEach(img => { img.src = logoURL; });
 
     if (input) input.value = "";
     message("Logo uploaded and saved. Refresh the site to see the same logo on every page.");
@@ -3222,17 +3206,7 @@ async function loadSettings() {
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
     toggleAdTypeFields();
-    if (settings.site_logo_url) {
-      try { localStorage.setItem("rkb_site_logo_url", settings.site_logo_url); } catch (_) {}
-      const logoPreview = $("p5LogoPreview");
-      if (logoPreview) logoPreview.innerHTML = `<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
-    } else {
-      // A successful database settings read with no logo is authoritative;
-      // do not show the previous device-only cached logo in the admin preview.
-      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
-      const logoPreview = $("p5LogoPreview");
-      if (logoPreview) logoPreview.textContent = "No website logo saved yet.";
-    }
+    if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
   } catch (error) {
     message("Settings error: " + error.message);
@@ -3868,36 +3842,4 @@ async function saveMaintenanceConfig(forcedEnabled = null) {
     if (fb) { fb.style.color = "#dc2626"; fb.textContent = "Could not save maintenance setting: " + err.message; }
     message("Maintenance update failed: " + err.message);
   }
-}
-
-
-async function applyDirectLogoUrl() {
-  const urlInput = $("p5LogoDirectUrl");
-  const raw = String(urlInput?.value || "").trim();
-  if (!raw || !/^https:\/\//i.test(raw)) {
-    message("Enter a valid https:// logo image URL first.");
-    return;
-  }
-  const logoURL = `${raw}${raw.includes("?") ? "&" : "?"}v=${Date.now()}`;
-  try {
-    await saveSiteSetting("site_logo_url", logoURL);
-    const { data: savedLogo, error: verifyError } = await db.rpc("get_public_site_logo");
-    if (verifyError) throw verifyError;
-    if (String(savedLogo || "").trim() !== logoURL) {
-      throw new Error("Supabase did not confirm the saved logo URL. Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase.");
-    }
-  } catch (e) {
-    message("Logo was not saved permanently: " + e.message);
-    return;
-  }
-  settings.site_logo_url = logoURL;
-  try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
-  if (typeof applySiteLogoEverywhere === "function") applySiteLogoEverywhere(logoURL);
-  if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
-  if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-  const preview = $("p5LogoPreview");
-  if (preview) {
-    preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
-  }
-  message("Website logo URL applied across header, footer, and site.");
 }
