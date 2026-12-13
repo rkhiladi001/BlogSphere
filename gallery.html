@@ -12,6 +12,72 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
+
+  <style id="rkUniqueFolderViewerStyle">
+    .rkg-folder-shelf {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .rk-folder-tile {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      width: 100%;
+      text-align: left;
+      padding: 18px 16px;
+      border-radius: 20px;
+      border: 1.5px solid #cbd7ee;
+      background: linear-gradient(145deg, #ffffff 0%, #f1f6ff 100%);
+      color: #0f2347;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(15, 35, 71, 0.07);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+    .rk-folder-tile:hover {
+      transform: translateY(-3px);
+      border-color: #1d4ed8;
+      box-shadow: 0 16px 32px rgba(29, 78, 216, 0.16);
+    }
+    .rk-folder-tile-icon {
+      width: 48px; height: 48px; border-radius: 15px;
+      display: inline-flex; align-items: center; justify-content: center;
+      font-size: 24px; flex-shrink: 0;
+      background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+      color: #fff;
+      box-shadow: 0 8px 18px rgba(29, 78, 216, 0.28);
+    }
+    .rk-folder-tile-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+    .rk-folder-tile-name { font-size: 15.5px; font-weight: 800; color: #0f2347; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rk-folder-tile-sub { font-size: 12px; font-weight: 700; color: #1d4ed8; }
+    .rk-folder-tile-kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #64748b; font-weight: 700; }
+
+    /* Unique RK BlogSphere Studio Viewer */
+    .rkg-cinema-dialog {
+      border-radius: 24px !important;
+      border: 2px solid rgba(99, 102, 241, 0.45) !important;
+      background: linear-gradient(180deg, #09132b 0%, #0f172a 100%) !important;
+      color: #f8fafc !important;
+      box-shadow: 0 28px 70px rgba(2, 6, 23, 0.65) !important;
+    }
+    .rkg-viewer-header {
+      background: linear-gradient(135deg, #172554 0%, #1e3a8a 60%, #3730a3 100%) !important;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+    }
+    .rkg-viewer-tool {
+      background: rgba(255, 255, 255, 0.12) !important;
+      color: #ffffff !important;
+      border: 1px solid rgba(255, 255, 255, 0.24) !important;
+      border-radius: 11px !important;
+      font-weight: 700 !important;
+    }
+    .rkg-viewer-tool:hover {
+      background: #2563eb !important;
+      border-color: #60a5fa !important;
+    }
+  </style>
+
 </head>
 <body>
   <main class="rkg-shell" hidden>
@@ -70,24 +136,39 @@
 
     <section class="rkg-library-panel">
       <div class="rkg-library-heading">
-        <div><span class="rkg-eyebrow">YOUR MEDIA LIBRARY</span><h2>Browse Content</h2><p>Open any item in the built-in viewer. Shared links open in the RK BlogSphere viewer.</p></div>
-        <button id="rkg-refresh" class="rkg-secondary" type="button">Refresh</button>
+        <div>
+          <span class="rkg-eyebrow">RK BLOGSPHERE CONTENT FOLDERS</span>
+          <h2 id="rkg-browse-heading">Content Folders</h2>
+          <p id="rkg-browse-subtitle">Open any folder below to view its content inside the folder. Nothing appears on the open area outside folders.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button id="rkg-back-to-folders" class="rkg-secondary" type="button" hidden>← Back to Folders</button>
+          <button id="rkg-refresh" class="rkg-secondary" type="button">Refresh</button>
+        </div>
       </div>
-      <div class="rkg-filters" role="group" aria-label="Filter content type">
-        <button class="rkg-filter is-active" type="button" data-kind="all" aria-pressed="true">All</button>
-        <button class="rkg-filter" type="button" data-kind="image" aria-pressed="false">Images</button>
-        <button class="rkg-filter" type="button" data-kind="video" aria-pressed="false">Videos</button>
-        <button class="rkg-filter" type="button" data-kind="audio" aria-pressed="false">Audio</button>
-        <button class="rkg-filter" type="button" data-kind="pdf" aria-pressed="false">PDFs</button>
+
+      <!-- Content-Wise Folders Showcase (Default View) -->
+      <div id="rkg-folder-shelf" class="rkg-folder-shelf" aria-label="Content folders"></div>
+
+      <!-- Inside Opened Folder View (Hidden until a folder is opened) -->
+      <div id="rkg-inside-folder-view" hidden>
+        <div class="rkg-filters" role="group" aria-label="Filter content type inside folder">
+          <button class="rkg-filter is-active" type="button" data-kind="all" aria-pressed="true">All</button>
+          <button class="rkg-filter" type="button" data-kind="image" aria-pressed="false">Images</button>
+          <button class="rkg-filter" type="button" data-kind="video" aria-pressed="false">Videos</button>
+          <button class="rkg-filter" type="button" data-kind="audio" aria-pressed="false">Audio</button>
+          <button class="rkg-filter" type="button" data-kind="pdf" aria-pressed="false">PDFs</button>
+        </div>
+        <div class="rkg-library-tools">
+          <label class="rkg-field">Search inside folder<input id="rkg-search" type="search" placeholder="Search title or file name in this folder"></label>
+          <label class="rkg-field" style="display:none;"><select id="rkg-folder-filter"><option value="">All folders</option></select></label>
+          <label class="rkg-field">Sort by<select id="rkg-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="largest">Largest file</option><option value="smallest">Smallest file</option></select></label>
+        </div>
+        <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Select a folder to view content.</p><span id="rkg-count-label"></span></div>
+        <section id="rkg-grid" class="rkg-grid" aria-label="Folder content"></section>
+        <div class="rkg-load-more-wrap"><button id="rkg-load-more" class="rkg-secondary" type="button" hidden>Load More</button></div>
       </div>
-      <div class="rkg-library-tools">
-        <label class="rkg-field">Search<input id="rkg-search" type="search" placeholder="Search title, file name, description or folder"></label>
-        <label class="rkg-field">Folder<select id="rkg-folder-filter"><option value="">All folders</option></select></label>
-        <label class="rkg-field">Sort by<select id="rkg-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="largest">Largest file</option><option value="smallest">Smallest file</option></select></label>
-      </div>
-      <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Loading media library...</p><span id="rkg-count-label"></span></div>
-      <section id="rkg-grid" class="rkg-grid" aria-label="Gallery content"></section>
-      <div class="rkg-load-more-wrap"><button id="rkg-load-more" class="rkg-secondary" type="button" hidden>Load More</button></div>
+      <p id="rkg-message-outside" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;color:#475569;"></p>
     </section>
   </main>
 
@@ -140,7 +221,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261213-real-public-gallery-v2"></script>
-  <script src="common-header.js?v=20261213-header-gallery-link-v2"></script>
+  <script src="gallery.js?v=20261213-folder-only-viewer-v3"></script>
+  <script src="common-header.js?v=20261213-folder-only-viewer-v3"></script>
 </body>
 </html>

@@ -1328,4 +1328,130 @@
   ui.pdfOpen?.addEventListener("click", () => { if (activeViewerUrl) window.open(activeViewerUrl, "_blank", "noopener,noreferrer"); });
   setupDropzone();
   init();
+
+  // Strict Folder-Only Content Mode for RK BlogSphere Gallery
+  let openedFolderId = null;
+
+  function getDefaultContentFolders() {
+    return [
+      { id: "__kind_image", name: "Photos & Images", section: "images", icon: "🖼️", isVirtualKind: "image" },
+      { id: "__kind_video", name: "Video Clips", section: "videos", icon: "🎬", isVirtualKind: "video" },
+      { id: "__kind_audio", name: "Audio & Podcasts", section: "audio", icon: "🎵", isVirtualKind: "audio" },
+      { id: "__kind_pdf", name: "PDF Documents", section: "pdf", icon: "📄", isVirtualKind: "pdf" }
+    ];
+  }
+
+  function renderFolderShelf() {
+    const shelf = document.getElementById("rkg-folder-shelf");
+    const insideView = document.getElementById("rkg-inside-folder-view");
+    const backBtn = document.getElementById("rkg-back-to-folders");
+    const heading = document.getElementById("rkg-browse-heading");
+    const subtitle = document.getElementById("rkg-browse-subtitle");
+    const outsideMsg = document.getElementById("rkg-message-outside");
+    if (!shelf || !insideView) return;
+
+    const customFolders = Array.isArray(folders) ? folders : [];
+    const allShelfFolders = [
+      ...customFolders.map(f => ({
+        id: String(f.id),
+        name: f.name || "Folder",
+        section: f.section || "general",
+        icon: "📁",
+        isVirtualKind: null
+      })),
+      ...getDefaultContentFolders()
+    ];
+
+    if (!openedFolderId) {
+      shelf.hidden = false;
+      insideView.hidden = true;
+      if (backBtn) backBtn.hidden = true;
+      if (heading) heading.textContent = "Content Folders";
+      if (subtitle) subtitle.textContent = "Open any content folder to view its items inside the folder.";
+      if (outsideMsg) outsideMsg.textContent = `Total ${allShelfFolders.length} content folders available. Open a folder to see content.`;
+
+      shelf.innerHTML = allShelfFolders.map(f => {
+        let count = 0;
+        if (f.isVirtualKind) {
+          count = (items || []).filter(it => String(it.kind || it.media_type || "").toLowerCase().includes(f.isVirtualKind)).length;
+        } else {
+          count = (items || []).filter(it => String(it.folder_id || "") === String(f.id)).length;
+        }
+        return `
+          <button type="button" class="rk-folder-tile" data-open-folder="${escapeAttr(f.id)}" data-virtual-kind="${escapeAttr(f.isVirtualKind || "")}" data-folder-label="${escapeAttr(f.name)}">
+            <span class="rk-folder-tile-icon" aria-hidden="true">${f.icon}</span>
+            <span class="rk-folder-tile-meta">
+              <span class="rk-folder-tile-name">${escapeText(f.name)}</span>
+              <span class="rk-folder-tile-sub">${count} item${count === 1 ? "" : "s"}</span>
+              <span class="rk-folder-tile-kind">${escapeText(f.section)}</span>
+            </span>
+          </button>
+        `;
+      }).join("");
+    } else {
+      shelf.hidden = true;
+      insideView.hidden = false;
+      if (backBtn) backBtn.hidden = false;
+      const activeTile = allShelfFolders.find(f => String(f.id) === String(openedFolderId));
+      if (heading) heading.textContent = `📁 ${activeTile?.name || "Folder Content"}`;
+      if (subtitle) subtitle.textContent = "Viewing content inside this folder only.";
+      if (outsideMsg) outsideMsg.textContent = "";
+    }
+  }
+
+  function escapeAttr(v) {
+    return String(v ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+  }
+  function escapeText(v) {
+    return String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+
+  function openGalleryFolder(folderId, virtualKind = "") {
+    openedFolderId = folderId;
+    if (ui.folderFilter) {
+      if (virtualKind) {
+        ui.folderFilter.value = "";
+        activeKind = virtualKind;
+        document.querySelectorAll(".rkg-filter").forEach(btn => {
+          const match = btn.dataset.kind === virtualKind;
+          btn.classList.toggle("is-active", match);
+          btn.setAttribute("aria-pressed", String(match));
+        });
+      } else {
+        ui.folderFilter.value = folderId;
+      }
+    }
+    renderFolderShelf();
+    if (typeof renderGrid === "function") renderGrid();
+  }
+
+  function closeGalleryFolder() {
+    openedFolderId = null;
+    if (ui.folderFilter) ui.folderFilter.value = "";
+    activeKind = "all";
+    document.querySelectorAll(".rkg-filter").forEach(btn => {
+      const isAll = btn.dataset.kind === "all";
+      btn.classList.toggle("is-active", isAll);
+      btn.setAttribute("aria-pressed", String(isAll));
+    });
+    renderFolderShelf();
+  }
+
+  document.addEventListener("click", (ev) => {
+    const tile = ev.target.closest("[data-open-folder]");
+    if (tile) {
+      openGalleryFolder(tile.dataset.openFolder, tile.dataset.virtualKind || "");
+      return;
+    }
+    if (ev.target.closest("#rkg-back-to-folders")) {
+      closeGalleryFolder();
+    }
+  });
+
+  const origRenderFolders = typeof renderFolders === "function" ? renderFolders : null;
+  if (origRenderFolders) {
+    window._rkgOrigRenderFolders = origRenderFolders;
+  }
+  setTimeout(renderFolderShelf, 120);
+
 })();
