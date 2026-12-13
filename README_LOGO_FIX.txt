@@ -1,49 +1,62 @@
-RK BLOGSPHERE — LOGO REFRESH PERSISTENCE FIX
+RK BLOGSPHERE — GLOBAL LOGO SYNC + REFRESH FIX
 ============================================
 
 WHAT WAS FIXED
 --------------
-1. Website logo uploads now use the dedicated public Supabase bucket:
-   rk-website-assets. The uploader no longer falls back to a private media bucket.
-2. The logo URL is saved to site_settings and verified through
-   get_public_site_logo before the admin panel reports success.
-3. Public pages load the saved logo URL through the public RPC, then try a
-   single-setting lookup, and finally use the browser's local cached logo.
-4. A stray backtick in phase5-admin.js was removed. It was a JavaScript syntax
-   error that prevented the complete admin script from loading.
-5. Admin script cache-busting versions were updated in phase5-admin.html.
+1. Restored the missing applySiteLogoToImage() helper. The previous shared
+   header called this missing function, which caused a JavaScript ReferenceError
+   before the logo could reach the header, footer, sidebar or other placements.
+2. Added one logo synchronizer for header, footer, sidebar, mobile and legacy
+   logo image elements. It also clears stale srcset/lazy-load attributes that
+   could restore an older logo after page refresh.
+3. Added a MutationObserver so logos inserted later by page scripts, and scripts
+   that try to restore old logo image URLs, are corrected to the saved logo.
+4. Removed the second competing site_logo_url read from the general public
+   settings query. The public logo RPC is now the single authoritative source,
+   preventing an older query/cache value from overwriting the selected logo.
+5. Browser local cache is now only a fallback when the server cannot be reached.
+   A successful server response with no logo clears the old cache instead of
+   resurrecting an old/default logo.
+6. The admin upload applies the logo immediately after database verification.
+   A transient page refresh error no longer reports an already-saved upload as
+   failed.
+7. Updated the script cache-busting version in phase5-admin.html.
+
+FILES
+-----
+- common-header.js
+- phase5-admin.js
+- phase5-admin.html
+- RK_BlogSphere_Logo_Persist_Refresh_Fix.sql
 
 INSTALLATION
 ------------
-A. SUPABASE (REQUIRED — DO THIS ONCE)
-   1. Open your Supabase project dashboard.
-   2. Open SQL Editor -> New query.
-   3. Open RK_BlogSphere_Logo_Persist_Refresh_Fix.sql from this ZIP.
-   4. Copy the complete SQL contents into the SQL Editor and click Run.
-   5. The final query should show saved_site_logo_url. NULL is normal if you
-      have not uploaded a logo yet.
+A. SUPABASE
+   If you already ran the earlier logo SQL setup, you do not need to run it
+   again. Otherwise run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql once in
+   Supabase Dashboard -> SQL Editor.
 
 B. NETLIFY / GITHUB
-   1. Replace the existing phase5-admin.html, phase5-admin.js and
-      common-header.js with the files from this ZIP, keeping the same paths.
-   2. Commit/push the changed files to the GitHub repository connected to
-      Netlify, or upload the extracted files to the correct site root if that
-      is how your deployment is managed.
-   3. Redeploy the site on Netlify.
-   4. If your other HTML pages use common-header.js with a versioned URL,
-      update that script URL's query version to:
-      common-header.js?v=20261213-logo-persist-refresh-v21
-      This makes browsers request the updated shared header script.
+   1. Replace common-header.js, phase5-admin.js and phase5-admin.html with
+      these files at the same paths in your repository.
+   2. IMPORTANT: Every website HTML page that loads common-header.js must use
+      this exact new version string in its script URL:
+      common-header.js?v=20261213-logo-global-sync-v22
+      If other pages keep an older script URL, they will continue showing the
+      old header/footer/logo behaviour. Search the repository for
+      'common-header.js' and update each versioned reference.
+   3. Commit/push to GitHub and redeploy on Netlify.
+   4. Open the website in a private/incognito tab once to avoid old cached JS.
 
-C. UPLOAD THE LOGO AGAIN
+C. RE-UPLOAD / VERIFY
    1. Sign in as Super Admin.
-   2. Open Website Settings -> Website Logo.
-   3. Upload the logo again and wait for the success message.
-   4. Refresh the public website. The saved logo should remain visible.
+   2. Open Website Settings -> Website Logo and upload the desired logo again.
+   3. Wait for the confirmed success message.
+   4. Refresh the home page, an inner page and the admin page. The same logo
+      should be visible in header, footer and logo image placements in sidebars.
 
-IMPORTANT
----------
-The SQL setup is required for reliable persistence across visitors/devices.
-Browser localStorage alone cannot make a logo visible to other visitors or on
-another device. This ZIP contains the three supplied website files plus the
-required Supabase SQL setup and this installation note.
+IMPORTANT LIMITATION
+-------------------
+The supplied project ZIP contained only phase5-admin.html, phase5-admin.js
+and common-header.js. Other HTML pages were not included, so their script URL
+references cannot be edited here. They must be updated as described above.

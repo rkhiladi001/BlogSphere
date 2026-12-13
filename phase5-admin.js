@@ -3099,13 +3099,17 @@ async function uploadLogo(){
 
     settings.site_logo_url = logoURL;
     try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    const preview = $("p5LogoPreview");
-    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
 
-    // Immediately update current page; public pages use the same safe RPC after refresh.
+    // Apply to every logo placement before refreshing the shared shell. A refresh
+    // failure must not undo a logo that Supabase has already saved and verified.
     if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
-    else document.querySelectorAll(".rk-header-logo-img,.rk-footer-logo,.rkb-logo-image,.brand img,.mobile-brand img").forEach(img => { img.src = logoURL; });
+    else if (typeof window.RK_APPLY_SITE_LOGO === "function") window.RK_APPLY_SITE_LOGO(logoURL);
+    else document.querySelectorAll('img[class*="logo" i],img[id*="logo" i],img[data-rk-site-logo="true"]').forEach(img => { img.src = logoURL; img.dataset.rkSiteLogo = "true"; });
+    try { if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh(); }
+    catch (refreshError) { console.warn("Logo was saved, but the shared header refresh had a temporary error:", refreshError); }
+
+    const preview = $("p5LogoPreview");
+    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
 
     if (input) input.value = "";
     message("Logo uploaded and saved. Refresh the site to see the same logo on every page.");
@@ -3218,15 +3222,16 @@ async function loadSettings() {
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
     toggleAdTypeFields();
-    try {
-      if (!settings.site_logo_url) {
-        const cachedL = localStorage.getItem("rkb_site_logo_url");
-        if (cachedL) settings.site_logo_url = cachedL;
-      }
-    } catch (_) {}
-    if(settings.site_logo_url){
+    if (settings.site_logo_url) {
       try { localStorage.setItem("rkb_site_logo_url", settings.site_logo_url); } catch (_) {}
-      $("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+      const logoPreview = $("p5LogoPreview");
+      if (logoPreview) logoPreview.innerHTML = `<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+    } else {
+      // A successful database settings read with no logo is authoritative;
+      // do not show the previous device-only cached logo in the admin preview.
+      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
+      const logoPreview = $("p5LogoPreview");
+      if (logoPreview) logoPreview.textContent = "No website logo saved yet.";
     }
 
   } catch (error) {
