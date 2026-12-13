@@ -366,9 +366,15 @@ async function loadOverview() {
 /* COMPLETE USER MANAGEMENT — all privileged operations use a protected Edge Function */
 
 async function callUserAdmin(action, payload = {}) {
-  const { data, error } = await db.functions.invoke("rk-user-admin", {
+  let res = await db.functions.invoke("rk-user-admin", {
     body: { action, ...payload }
   });
+  if (res.error && /failed to send a request|not found|404/i.test(String(res.error.message || ""))) {
+    res = await db.functions.invoke("swift-endpoint", {
+      body: { action, ...payload }
+    });
+  }
+  const { data, error } = res;
   if (error) {
     let details = "";
     try {
