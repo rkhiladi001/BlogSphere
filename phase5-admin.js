@@ -184,7 +184,7 @@ async function initialize() {
     await loadUserActivity();
     await loadLogs();
     await loadSettings();
-    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : "");
+    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
@@ -218,6 +218,7 @@ function setupNavigation() {
 
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
+      if (section === "security") { loadAdminMfa(); loadAdminMpin(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -241,6 +242,12 @@ function setupEvents() {
 
   bind("p5RefreshLogs", "click", loadLogs);
   bind("p5CheckSystem", "click", checkSystem);
+  bind("p5MfaEnable", "click", beginAdminMfaEnrollment);
+  bind("p5MfaVerify", "click", verifyAdminMfaEnrollment);
+  bind("p5MfaCancel", "click", cancelAdminMfaEnrollment);
+  bind("p5MpinForm", "submit", saveAdminMpin);
+  bind("p5MpinDisable", "click", disableAdminMpin);
+  bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
@@ -3068,6 +3075,240 @@ db.auth.onAuthStateChange((event, session) => {
   }
 
 });
+
+/* SECURITY & MPIN CONTROL CENTER */
+let p5PendingMfaFactorId = null;
+
+function p5SecMsg(id, text, isError = false) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = text || "";
+  el.style.color = isError ? "#dc2626" : "#15803d";
+}
+
+async function loadAdminMfa() {
+  const statusEl = $("p5MfaStatus");
+  const listEl = $("p5MfaFactors");
+  const enableBtn = $("p5MfaEnable");
+  if (!statusEl || !db?.auth?.mfa) return;
+
+  statusEl.textContent = "Checking two-step verification status...";
+  listEl.innerHTML = "";
+  try {
+    const { data, error } = await db.auth.mfa.listFactors();
+    if (error) throw error;
+    const allTotp = data?.totp || [];
+    const verified = allTotp.filter(f => f.status === "verified");
+    const pending = allTotp.filter(f => f.status !== "verified");
+
+    if (verified.length) {
+      statusEl.textContent = "Two-Step Verification is ENABLED (AAL2 Ready).";
+      if (enableBtn) enableBtn.hidden = true;
+    } else if (pending.length) {
+      statusEl.textContent = "Incomplete authenticator setup found. Remove it before starting again.";
+      if (enableBtn) enableBtn.hidden = true;
+    } else {
+      statusEl.textContent = "Two-Step Verification is currently OFF.";
+      if (enableBtn) enableBtn.hidden = false;
+    }
+
+    pending.forEach(factor => {
+      const row = document.createElement("div");
+      row.className = "p5-system-item";
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;";
+      row.innerHTML = `<span><strong>${escapeHTML(factor.friendly_name || "Authenticator")}</strong> (Not verified)</span>`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn secondary";
+      btn.textContent = "Remove Incomplete Setup";
+      btn.onclick = async () => {
+        btn.disabled = true;
+        try {
+          const { error: delErr } = await db.auth.mfa.unenroll({ factorId: factor.id });
+          if (delErr) throw delErr;
+          p5SecMsg("p5MfaMessage", "Incomplete setup removed.");
+          await loadAdminMfa();
+        } catch (e) {
+          p5SecMsg("p5MfaMessage", e.message || "Failed to remove setup.", true);
+          btn.disabled = false;
+        }
+      };
+      row.appendChild(btn);
+      listEl.appendChild(row);
+    });
+
+    verified.forEach(factor => {
+      const row = document.createElement("div");
+      row.className = "p5-system-item";
+      row.style.cssText = "display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;";
+      row.innerHTML = `<span><strong>${escapeHTML(factor.friendly_name || "Authenticator App")}</strong> · Active</span>`;
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn secondary";
+      btn.textContent = "Remove Authenticator";
+      btn.onclick = async () => {
+        const code = prompt("Enter current 6-digit code from your authenticator app to remove:");
+        if (!code || !/^\d{6}$/.test(code.trim())) {
+          p5SecMsg("p5MfaMessage", "Valid 6-digit code required.", true);
+          return;
+        }
+        btn.disabled = true;
+        try {
+          const ch = await db.auth.mfa.challenge({ factorId: factor.id });
+          if (ch.error) throw ch.error;
+          const vf = await db.auth.mfa.verify({ factorId: factor.id, challengeId: ch.data.id, code: code.trim() });
+          if (vf.error) throw vf.error;
+          const un = await db.auth.mfa.unenroll({ factorId: factor.id });
+          if (un.error) throw un.error;
+          p5SecMsg("p5MfaMessage", "Authenticator removed.");
+          await loadAdminMfa();
+        } catch (e) {
+          p5SecMsg("p5MfaMessage", e.message || "Could not remove authenticator.", true);
+          btn.disabled = false;
+        }
+      };
+      row.appendChild(btn);
+      listEl.appendChild(row);
+    });
+  } catch (err) {
+    statusEl.textContent = "Error loading 2FA: " + (err.message || err);
+  }
+}
+
+async function beginAdminMfaEnrollment() {
+  const btn = $("p5MfaEnable");
+  if (btn) btn.disabled = true;
+  p5SecMsg("p5MfaMessage", "Generating QR code...");
+  try {
+    const { data, error } = await db.auth.mfa.enroll({ factorType: "totp", friendlyName: "RK Super Admin Authenticator" });
+    if (error) throw error;
+    p5PendingMfaFactorId = data.id;
+    $("p5MfaQr").src = data.totp.qr_code;
+    $("p5MfaSecret").textContent = data.totp.secret;
+    $("p5MfaCode").value = "";
+    $("p5MfaSetup").hidden = false;
+    p5SecMsg("p5MfaMessage", "Scan the QR code and enter the 6-digit code.");
+  } catch (err) {
+    p5SecMsg("p5MfaMessage", err.message || "Enrollment failed.", true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function verifyAdminMfaEnrollment() {
+  const code = ($("p5MfaCode")?.value || "").replace(/\s+/g, "");
+  if (!p5PendingMfaFactorId || !/^\d{6}$/.test(code)) {
+    p5SecMsg("p5MfaMessage", "Enter a valid 6-digit code from your app.", true);
+    return;
+  }
+  const btn = $("p5MfaVerify");
+  if (btn) btn.disabled = true;
+  try {
+    const ch = await db.auth.mfa.challenge({ factorId: p5PendingMfaFactorId });
+    if (ch.error) throw ch.error;
+    const vf = await db.auth.mfa.verify({ factorId: p5PendingMfaFactorId, challengeId: ch.data.id, code });
+    if (vf.error) throw vf.error;
+    p5PendingMfaFactorId = null;
+    $("p5MfaSetup").hidden = true;
+    p5SecMsg("p5MfaMessage", "Two-Step Verification enabled successfully!");
+    await loadAdminMfa();
+  } catch (err) {
+    p5SecMsg("p5MfaMessage", "Verification failed: " + (err.message || err), true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function cancelAdminMfaEnrollment() {
+  if (p5PendingMfaFactorId) {
+    await db.auth.mfa.unenroll({ factorId: p5PendingMfaFactorId }).catch(() => {});
+  }
+  p5PendingMfaFactorId = null;
+  $("p5MfaSetup").hidden = true;
+  p5SecMsg("p5MfaMessage", "Setup cancelled.");
+  await loadAdminMfa();
+}
+
+async function loadAdminMpin() {
+  const statusEl = $("p5MpinStatus");
+  const disableBtn = $("p5MpinDisable");
+  const lockBtn = $("p5MpinLockNow");
+  if (!statusEl || !superAdminUserId) return;
+  try {
+    const { data, error } = await db
+      .from("user_mpin_security")
+      .select("is_enabled, updated_at")
+      .eq("user_id", superAdminUserId)
+      .maybeSingle();
+    if (error) throw error;
+    if (data?.is_enabled) {
+      statusEl.textContent = "4-Digit Security MPIN is ENABLED and protecting your session.";
+      if (disableBtn) disableBtn.hidden = false;
+      if (lockBtn) lockBtn.hidden = false;
+    } else {
+      statusEl.textContent = "4-Digit Security MPIN is currently OFF. Set a 4-digit PIN below.";
+      if (disableBtn) disableBtn.hidden = true;
+      if (lockBtn) lockBtn.hidden = true;
+    }
+  } catch (err) {
+    statusEl.textContent = "MPIN status unavailable: " + (err.message || "Run RK_BlogSphere_MPIN_Setup.sql first.");
+  }
+}
+
+async function saveAdminMpin(e) {
+  e.preventDefault();
+  const pin1 = ($("p5MpinNew")?.value || "").trim();
+  const pin2 = ($("p5MpinConfirm")?.value || "").trim();
+  if (!/^\d{4}$/.test(pin1)) {
+    p5SecMsg("p5MpinMessage", "MPIN must be exactly 4 digits.", true);
+    return;
+  }
+  if (pin1 !== pin2) {
+    p5SecMsg("p5MpinMessage", "Both 4-digit MPIN entries must match.", true);
+    return;
+  }
+  if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
+    const ok = await window.RK_MPIN.confirmAction("updating your Super Admin 4-digit MPIN");
+    if (!ok) return;
+  }
+  const btn = $("p5MpinSave");
+  if (btn) btn.disabled = true;
+  try {
+    const { error } = await db.rpc("rkb_set_user_mpin", { p_mpin: pin1 });
+    if (error) throw error;
+    if (window.RK_MPIN && superAdminUserId) window.RK_MPIN.markUnlocked(superAdminUserId);
+    $("p5MpinForm")?.reset();
+    p5SecMsg("p5MpinMessage", "4-Digit MPIN saved and activated!");
+    await loadAdminMpin();
+  } catch (err) {
+    p5SecMsg("p5MpinMessage", "Failed to save MPIN: " + (err.message || err), true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function disableAdminMpin() {
+  if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
+    const ok = await window.RK_MPIN.confirmAction("disabling your 4-digit MPIN");
+    if (!ok) return;
+  }
+  if (!confirm("Disable 4-digit MPIN security lock?")) return;
+  try {
+    const { error } = await db.rpc("rkb_disable_user_mpin");
+    if (error) throw error;
+    p5SecMsg("p5MpinMessage", "4-Digit MPIN disabled.");
+    await loadAdminMpin();
+  } catch (err) {
+    p5SecMsg("p5MpinMessage", "Failed to disable MPIN: " + (err.message || err), true);
+  }
+}
+
+function lockAdminMpinNow() {
+  try {
+    sessionStorage.removeItem("rkb_mpin_unlocked_uid");
+    location.reload();
+  } catch (_) {}
+}
 
 /* START */
 

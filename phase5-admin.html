@@ -87,6 +87,10 @@ Website Settings
 🔐 Private Vault
 </button>
 
+<button data-section="security" class="p5-nav" type="button">
+🛡️ Security &amp; MPIN
+</button>
+
 <button data-section="system" class="p5-nav">
 System Status
 </button>
@@ -624,6 +628,54 @@ Load Saved Settings
   </div>
 </div>
 
+<!-- SECURITY & MPIN -->
+<section id="p5-security" class="p5-section" hidden>
+  <h2>Security &amp; MPIN Control Center</h2>
+  <p class="p5-muted">Manage Super Admin Two-Step Verification (Authenticator App) and your 4-Digit Security MPIN for app lock &amp; sensitive actions.</p>
+
+  <div class="p5-card" style="margin-bottom:18px;">
+    <h3>Two-Step Verification (TOTP Authenticator)</h3>
+    <p id="p5MfaStatus" role="status">Checking two-step verification status...</p>
+    <div id="p5MfaFactors" style="display:flex;flex-direction:column;gap:8px;margin:10px 0;"></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;">
+      <button id="p5MfaEnable" class="btn" type="button">Set Up Authenticator App</button>
+    </div>
+
+    <div id="p5MfaSetup" hidden style="margin-top:16px;padding:16px;border:1px solid #cbd7ee;border-radius:14px;background:#f8faff;">
+      <p><strong>1. Scan QR Code</strong> with Google Authenticator, Microsoft Authenticator, or any TOTP app:</p>
+      <img id="p5MfaQr" alt="Authenticator QR Code" style="max-width:200px;background:#fff;padding:8px;border-radius:10px;border:1px solid #e2e8f0;margin:8px 0;">
+      <p style="font-size:13px;margin:8px 0 4px;">Or enter this setup key manually:</p>
+      <code id="p5MfaSecret" style="display:inline-block;padding:6px 10px;background:#eef4ff;border-radius:8px;font-weight:700;word-break:break-all;"></code>
+      <div style="margin-top:12px;">
+        <label for="p5MfaCode"><strong>2. Enter 6-Digit Authenticator Code</strong></label>
+        <input id="p5MfaCode" type="text" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" placeholder="123456" style="max-width:180px;margin-top:6px;">
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <button id="p5MfaVerify" class="btn" type="button">Verify &amp; Enable 2FA</button>
+        <button id="p5MfaCancel" class="btn secondary" type="button">Cancel Setup</button>
+      </div>
+    </div>
+    <p id="p5MfaMessage" role="status" aria-live="polite" style="margin-top:10px;font-weight:600;"></p>
+  </div>
+
+  <div class="p5-card">
+    <h3>4-Digit Security MPIN (App Lock &amp; Action Guard)</h3>
+    <p id="p5MpinStatus" role="status">Checking 4-digit MPIN status...</p>
+    <form id="p5MpinForm" style="max-width:420px;margin-top:12px;">
+      <label for="p5MpinNew">New 4-Digit MPIN</label>
+      <input id="p5MpinNew" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Enter 4 digits" required>
+      <label for="p5MpinConfirm" style="margin-top:10px;display:block;">Confirm 4-Digit MPIN</label>
+      <input id="p5MpinConfirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4 digits" required>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <button id="p5MpinSave" class="btn" type="submit">Save 4-Digit MPIN</button>
+        <button id="p5MpinLockNow" class="btn secondary" type="button" hidden>Lock Session Now</button>
+        <button id="p5MpinDisable" class="btn secondary" type="button" hidden>Disable MPIN</button>
+      </div>
+    </form>
+    <p id="p5MpinMessage" role="status" aria-live="polite" style="margin-top:10px;font-weight:600;"></p>
+  </div>
+</section>
+
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -663,7 +715,7 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-mpin-v1"></script>
-<script src="phase5-admin.js?v=20261213-swift-endpoint-fix-v2"></script>
+<script src="phase5-admin.js?v=20261213-security-mpin-tab-v3"></script>
 
 <script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
 </body>
