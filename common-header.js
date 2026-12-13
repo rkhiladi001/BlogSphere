@@ -206,11 +206,18 @@
 
     let profile = null;
     try {
-      const result = await db
+      let result = await db
         .from("profiles")
         .select("role,full_name,username,avatar_url,is_active,verification_badge")
         .eq("id", session.user.id)
         .maybeSingle();
+      if (result.error) {
+        result = await db
+          .from("profiles")
+          .select("role,full_name,username,avatar_url,is_active")
+          .eq("id", session.user.id)
+          .maybeSingle();
+      }
       if (!result.error) profile = result.data || null;
     } catch (error) {
       console.warn("RK BlogSphere profile lookup:", error);
@@ -2318,9 +2325,17 @@
     setupHeaderTools();
     setupAuthActions();
 
+    // Render navigation & footer immediately so the 3rd header is never blank during session check
+    renderNavigation("guest");
+    renderFooter("guest");
+    applyDisplayMode(getInitialDisplayMode());
+
     let context = { role: "guest", session: null, profile: null };
     try {
-      context = await getAuthContext();
+      context = await Promise.race([
+        getAuthContext(),
+        new Promise(resolve => setTimeout(() => resolve({ role: "guest", session: null, profile: null }), 4500))
+      ]);
     } catch (error) {
       console.warn("RK BlogSphere header account lookup:", error);
     }

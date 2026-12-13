@@ -171,6 +171,10 @@ async function initialize() {
 
     if (appBox) appBox.hidden = false;
     hideMessage();
+    const p5Heading = document.querySelector(".p5-heading h1");
+    if (p5Heading && !p5Heading.querySelector(".rk-verify-tick")) {
+      p5Heading.insertAdjacentHTML("beforeend", ` <span class="rk-verify-tick rk-tick-gold" title="Permanent Super Admin Golden Verification" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;margin-left:6px;border-radius:50%;background:#f59e0b;box-shadow:0 0 0 3px #fef3c7;vertical-align:middle;"><svg viewBox="0 0 20 20" width="13" height="13" fill="none" stroke="#ffffff" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="4.5 10.5 8.2 14.2 15.5 6.5"/></svg></span>`);
+    }
 
     // Footer year is optional on older copies of phase5-admin.html.
     setText("p5Year", new Date().getFullYear());
@@ -446,9 +450,16 @@ async function loadUsers() {
     } catch (edgeError) {
       // Safe fallback: the profiles RLS policy allows directory reads only for Super Admin.
       // Auth-only metadata is left explicitly unavailable rather than guessed.
-      const { data, error } = await db.from("profiles")
+      let { data, error } = await db.from("profiles")
         .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,verification_badge,created_at,updated_at")
         .order("created_at", { ascending: false });
+      if (error) {
+        const retry = await db.from("profiles")
+          .select("id,email,username,full_name,bio,avatar_url,role,phone,is_active,is_suspended,created_at,updated_at")
+          .order("created_at", { ascending: false });
+        data = retry.data;
+        error = retry.error;
+      }
       if (error) throw new Error(`Secure user service: ${edgeError.message}. Profiles fallback also failed: ${error.message}`);
       userListProfileFallback = true;
       users = (Array.isArray(data) ? data : []).map(profile => ({
