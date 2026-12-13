@@ -462,6 +462,7 @@ async function loadUsers() {
     renderUserStats();
     renderUsers();
     renderAdmins();
+    if ($("p5-ticks") && !$("p5-ticks").hidden && typeof renderTickUsersList === "function") { renderTickUsersList(); }
   } catch (error) {
     users = [];
     renderUserStats();
@@ -3552,32 +3553,70 @@ function renderTickStylePicker() {
   }).join("");
 }
 
+async function fetchAllUsersForTicks() {
+  try {
+    await loadUsers();
+  } catch (e) {
+    console.warn("loadUsers in ticks:", e);
+  }
+  if (!Array.isArray(users) || !users.length) {
+    try {
+      const { data: profRows } = await db
+        .from("profiles")
+        .select("id,email,username,full_name,role,avatar_url,is_active")
+        .limit(200);
+      if (Array.isArray(profRows) && profRows.length) {
+        users = profRows;
+      }
+    } catch (_) {}
+  }
+  if (!Array.isArray(users) || !users.length) {
+    try {
+      const { data: sessData } = await db.auth.getSession();
+      const u = sessData?.session?.user;
+      if (u) {
+        users = [{
+          id: u.id,
+          email: u.email || "",
+          username: u.user_metadata?.username || (u.email || "").split("@")[0] || "user",
+          full_name: u.user_metadata?.full_name || u.email || "Super Admin",
+          role: "super_admin"
+        }];
+      }
+    } catch (_) {}
+  }
+}
+
 async function loadTicksSection() {
+  const host = $("p5TickUsersList");
+  if (host) host.innerHTML = '<p class="p5-muted">Loading users…</p>';
   try {
     const prevEl = $("rkSaGoldTickPreview");
     if (prevEl && window.RK_VERIFIED_TICK?.goldHtml) {
       prevEl.innerHTML = window.RK_VERIFIED_TICK.goldHtml + ' <strong style="color:#b45309;">Super Admin (Always Active)</strong>';
     }
-    const { data } = await db.from("site_settings").select("value").eq("key", "tick_settings").maybeSingle();
-    let parsed = data?.value;
-    if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
-    if (parsed && typeof parsed === "object") {
-      tickSettingsState = {
-        enabled: parsed.enabled !== false,
-        autoTeam: parsed.autoTeam !== false,
-        defaultStyle: parsed.defaultStyle || "blue_scallop",
-        userMap: (parsed.userMap && typeof parsed.userMap === "object") ? parsed.userMap : {}
-      };
-    }
+    try {
+      const { data } = await db.from("site_settings").select("value").eq("key", "tick_settings").maybeSingle();
+      let parsed = data?.value;
+      if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+      if (parsed && typeof parsed === "object") {
+        tickSettingsState = {
+          enabled: parsed.enabled !== false,
+          autoTeam: parsed.autoTeam !== false,
+          defaultStyle: parsed.defaultStyle || "blue_scallop",
+          userMap: (parsed.userMap && typeof parsed.userMap === "object") ? parsed.userMap : {}
+        };
+      }
+    } catch (_) {}
+
     if ($("p5TicksGlobalEnabled")) $("p5TicksGlobalEnabled").checked = tickSettingsState.enabled;
     if ($("p5TicksAutoTeamEnabled")) $("p5TicksAutoTeamEnabled").checked = tickSettingsState.autoTeam;
     if ($("p5TickAssignStyle")) $("p5TickAssignStyle").value = tickSettingsState.defaultStyle || "blue_scallop";
     renderTickStylePicker();
-    if (!Array.isArray(users) || !users.length) {
-      await loadUsers();
-    }
+    await fetchAllUsersForTicks();
     renderTickUsersList();
   } catch (err) {
+    renderTickUsersList();
     const st = $("p5TicksStatusMsg");
     if (st) { st.style.color = "#dc2626"; st.textContent = "Could not load tick settings: " + err.message; }
   }
