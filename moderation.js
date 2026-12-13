@@ -14,6 +14,27 @@
     if (el) el.textContent = msg;
   }
 
+  function closePreviewModal() {
+    const modal = $("modPreviewModal");
+    if (modal) {
+      modal.hidden = true;
+      modal.style.display = "none";
+    }
+  }
+
+  function openPreview(id) {
+    const post = allArticles.find(a => String(a.id) === String(id));
+    if (!post) return;
+    const modal = $("modPreviewModal");
+    $("modPreviewTitle").textContent = post.title || "Untitled Article";
+    $("modPreviewMeta").textContent = `By ${post.author_name || "Author"} · Status: ${post.status} · ${fmtDate(post.created_at)}`;
+    $("modPreviewBody").innerHTML = post.content || "<p>No content available.</p>";
+    if (modal) {
+      modal.hidden = false;
+      modal.style.display = "flex";
+    }
+  }
+
   function getClient() {
     if (db) return db;
     if (typeof window.getRKSupabaseClient === "function") db = window.getRKSupabaseClient();
@@ -110,15 +131,6 @@
     }).join("");
   }
 
-  function openPreview(id) {
-    const post = allArticles.find(a => String(a.id) === String(id));
-    if (!post) return;
-    $("modPreviewTitle").textContent = post.title || "Untitled Article";
-    $("modPreviewMeta").textContent = `By ${post.author_name || "Author"} · Status: ${post.status} · ${fmtDate(post.created_at)}`;
-    $("modPreviewBody").innerHTML = post.content || "<p>No content.</p>";
-    $("modPreviewModal").hidden = false;
-  }
-
   async function moderate(id, nextStatus) {
     if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
       const ok = await window.RK_MPIN.confirmAction(`${nextStatus === "published" ? "publishing" : "rejecting"} this article`);
@@ -140,6 +152,15 @@
   }
 
   async function init() {
+    closePreviewModal();
+    $("modPreviewClose")?.addEventListener("click", closePreviewModal);
+    $("modPreviewModal")?.addEventListener("click", (e) => {
+      if (e.target === $("modPreviewModal")) closePreviewModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closePreviewModal();
+    });
+
     const yr = $("modYear");
     if (yr) yr.textContent = new Date().getFullYear();
 
@@ -152,10 +173,6 @@
     $("modRefreshBtn")?.addEventListener("click", loadQueue);
     $("modSearchInput")?.addEventListener("input", renderList);
     $("modStatusFilter")?.addEventListener("change", renderList);
-    $("modPreviewClose")?.addEventListener("click", () => { $("modPreviewModal").hidden = true; });
-    $("modPreviewModal")?.addEventListener("click", (e) => {
-      if (e.target === $("modPreviewModal")) $("modPreviewModal").hidden = true;
-    });
     $("modList")?.addEventListener("click", (e) => {
       const prev = e.target.closest("[data-preview]");
       if (prev) { openPreview(prev.dataset.preview); return; }
