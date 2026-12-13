@@ -176,17 +176,31 @@ async function initialize() {
 
     superAdminUserId = activeSession.user.id;
 
-    const { data: currentProfile, error: profileError } = await db
-      .from("profiles")
-      .select("role")
-      .eq("id", activeSession.user.id)
-      .maybeSingle();
+    let currentProfile = null;
+    try {
+      const { data: profData, error: profileError } = await db
+        .from("profiles")
+        .select("role")
+        .eq("id", activeSession.user.id)
+        .maybeSingle();
+      if (profileError) {
+        console.warn("[RK BlogSphere Phase 5] profiles query warning:", profileError);
+      } else {
+        currentProfile = profData;
+      }
+    } catch (profCatchErr) {
+      console.warn("[RK BlogSphere Phase 5] profiles lookup caught:", profCatchErr);
+    }
 
-    if (profileError) throw profileError;
-    const normalizedRole = String(currentProfile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+    const rawRole = currentProfile?.role
+      || activeSession.user?.app_metadata?.role
+      || activeSession.user?.user_metadata?.role
+      || "";
+    const normalizedRole = String(rawRole).trim().toLowerCase().replace(/[\s-]+/g, "_");
     const isSuperAdmin = normalizedRole === "super_admin" || normalizedRole === "superadmin";
 
     if (!isSuperAdmin) {
+      clearTimeout(guardTimer);
       if (appBox) appBox.hidden = true;
       message("Access denied. Super Admin permission is required.");
       return;
@@ -199,10 +213,14 @@ async function initialize() {
     // Footer year is optional on older copies of phase5-admin.html.
     setText("p5Year", new Date().getFullYear());
 
-    setupNavigation();
-    setupEvents();
-    setupThemePicker();
-    setVaultUnlocked(false);
+    for (const [fnName, fn] of [
+      ["setupNavigation", setupNavigation],
+      ["setupEvents", setupEvents],
+      ["setupThemePicker", setupThemePicker],
+      ["setVaultUnlocked", () => setVaultUnlocked(false)]
+    ]) {
+      try { fn(); } catch (setupErr) { console.warn(`[RK BlogSphere Phase 5] ${fnName} warning:`, setupErr); }
+    }
 
     await Promise.allSettled([
       loadOverview(),
