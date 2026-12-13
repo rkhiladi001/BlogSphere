@@ -33,7 +33,7 @@
       <div class="db-main-column">
         <section class="db-panel"><div class="db-panel-heading"><div><span class="db-eyebrow">TOOLS FOR YOUR ROLE</span><h2>Workspace features</h2><p>Open a tool to continue your work.</p></div><span class="db-panel-symbol">✦</span></div><div id="dbFeatureGrid" class="db-feature-grid"></div></section>
         <section class="db-panel" id="dbMyArticlesPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">YOUR CONTENT</span><h2>My articles &amp; drafts</h2><p>Track your saved and submitted articles.</p></div><a href="write.html" class="db-inline-link">Write article ↗</a></div><div id="dbMyArticles" class="db-list"><p class="db-empty">Your articles will appear here.</p></div></section>
-        
+        <section class="db-panel" id="dbModerationPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">EDITORIAL WORKFLOW</span><h2>Article moderation</h2><p>Review submitted articles. Actions remain protected by Supabase RLS.</p></div><button id="dbRefreshModeration" class="db-small-button" type="button">↻ Refresh</button></div><div id="dbModerationList" class="db-list"><p class="db-empty">Loading review queue…</p></div></section>
         <section class="db-panel" id="dbCategoriesPanel" hidden><div class="db-panel-heading"><div><span class="db-eyebrow">SITE ORGANIZATION</span><h2>Categories</h2><p>Browse the topics used by the website.</p></div><a href="phase2-articles.html" class="db-inline-link">Browse articles ↗</a></div><form id="dbCategoryForm" class="db-category-form"><label for="dbCategoryName">Add category</label><div class="db-category-entry"><input id="dbCategoryName" type="text" maxlength="80" placeholder="Category name" required><button class="db-small-button" type="submit">＋ Add</button></div></form><div id="dbCategories" class="db-chip-list"><p class="db-empty">Loading categories…</p></div></section>
         <section class="db-panel"><div class="db-panel-heading"><div><span class="db-eyebrow">LATEST EDITION</span><h2>Recently published</h2><p>Fresh articles from the RK BlogSphere community.</p></div><a href="phase2-articles.html" class="db-inline-link">All articles ↗</a></div><div id="dbRecentArticles" class="db-article-grid"><p class="db-empty">Loading published articles…</p></div></section>
       </div>
@@ -41,6 +41,6 @@
     <div class="db-security-note"><span aria-hidden="true">◆</span><p>This dashboard only displays controls for your role. Supabase Row Level Security and database permissions remain the final access control.</p></div>
   </div>
 </main>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
-<script src="dashboard.js?v=20261212-dashboard-v1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="config.js"></script><script src="common-header.js?v=20261213-gold-tick-v14"></script>
+<script src="dashboard.js?v=20261213-admin-role-workspace-v2"></script>
 </body></html>

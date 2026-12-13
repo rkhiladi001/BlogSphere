@@ -24,8 +24,8 @@
     // workspace; writing, moderation and administration tools remain separately gated.
     ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "moderation.html", ["editor", "admin", "super_admin"]],
-    ["Super Admin", "phase5-admin.html", ["super_admin"]],
-    ["Analytics", "phase6-analytics.html", ["super_admin"]],
+    ["Super Admin", "phase5-admin.html", ["admin", "super_admin"]],
+    ["Analytics", "phase6-analytics.html", ["admin", "super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],

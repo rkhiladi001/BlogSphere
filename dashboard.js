@@ -17,6 +17,7 @@
   const isWriter = () => ['contributor','author','editor','admin','super_admin'].includes(state.role);
   const canModerate = () => ['editor','admin','super_admin'].includes(state.role);
   const canManageCategories = () => ['editor','admin','super_admin'].includes(state.role);
+  const isAdminOrSuper = () => ['admin','super_admin'].includes(state.role);
   const isSuperAdmin = () => state.role === 'super_admin';
 
   function getClient() {
@@ -107,18 +108,24 @@
       features.unshift(['✍','Write an Article','Open the writing studio and submit a story.','write.html']);
       features.push(['▣','My Writing','Review your drafts and submissions.','#dbMyArticlesPanel']);
     }
-    if (canManageCategories()) features.push(['▦','Category Overview','See the website article categories.','#dbCategoriesPanel']);
+    if (canModerate()) features.push(['✓','Article Moderation','Approve, publish or reject pending articles.','#dbModerationPanel']);
+    if (canManageCategories()) features.push(['▦','Category Manager','Create and manage website article categories.','#dbCategoriesPanel']);
+    if (isAdminOrSuper()) {
+      features.push(['▤','All Articles & Studio','Write, edit and publish stories in the studio.','write.html']);
+      features.push(['▥','Website Analytics','View site traffic, engagement and activity.','phase6-analytics.html']);
+    }
     if (isSuperAdmin()) {
       features.push(['♙','User Management','Manage user accounts and assigned roles.','phase5-admin.html']);
       features.push(['🔐','Private Website Vault','Open encrypted website credentials and source archives.','phase5-admin.html#p5-vault']);
       features.push(['⚙','Website Settings','Manage website configuration and announcements.','phase5-admin.html#p5-settings']);
-      features.push(['▥','Website Analytics','Open site performance and reporting.','phase6-analytics.html']);
     }
     $('dbFeatureGrid').innerHTML = features.map(item => featureCard(...item)).join('');
     const nav = [['⌂','Overview','#dashboardPage'],['▤','Articles','phase2-articles.html'],['◉','Reader','phase3-reader.html'],['♙','My Account','phase4-account.html']];
     if (isWriter()) nav.splice(1,0,['✍','Write Article','write.html']);
+    if (canModerate()) nav.push(['✓','Moderation','#dbModerationPanel']);
     if (canManageCategories()) nav.push(['▦','Categories','#dbCategoriesPanel']);
-    if (isSuperAdmin()) nav.push(['🔐','Private Vault','phase5-admin.html#p5-vault'],['▥','Analytics','phase6-analytics.html']);
+    if (isAdminOrSuper()) nav.push(['▥','Analytics','phase6-analytics.html']);
+    if (isSuperAdmin()) nav.push(['🔐','Private Vault','phase5-admin.html#p5-vault']);
     $('dbQuickNav').innerHTML = nav.map(([icon,label,href]) => `<a class="db-quick-link" href="${href}"><span class="db-quick-icon">${icon}</span>${escapeHTML(label)}</a>`).join('');
   }
 
@@ -200,7 +207,7 @@
     } catch (error) {
       alert(`Could not ${action} article: ${error.message}`);
     }
-    await Promise.all([loadOverview(state.db),loadRecentArticles(state.db)]);
+    await Promise.all([loadModeration(state.db),loadOverview(state.db),loadRecentArticles(state.db)]);
   }
 
   async function loadCategories(db) {
@@ -251,7 +258,10 @@
     setAccount(state.session,state.profile);
     $('dbRole').textContent = ROLE_LABELS[state.role] || 'Member';
     renderRoleFeatures();
-    await Promise.allSettled([loadOverview(state.db),loadRecentArticles(state.db),loadMyArticles(state.db),loadCategories(state.db)]);
+    if (canModerate() && $('dbModerationPanel')) $('dbModerationPanel').hidden = false;
+    if (canManageCategories() && $('dbCategoriesPanel')) $('dbCategoriesPanel').hidden = false;
+    if (isWriter() && $('dbMyArticlesPanel')) $('dbMyArticlesPanel').hidden = false;
+    await Promise.allSettled([loadOverview(state.db),loadRecentArticles(state.db),loadMyArticles(state.db),loadModeration(state.db),loadCategories(state.db)]);
     setStatus('● Secure session active',true);
   }
 
