@@ -229,6 +229,18 @@ function setupNavigation() {
 /* EVENTS */
 
 function setupEvents() {
+
+  document.querySelectorAll("[data-fc-filter]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const grp = btn.dataset.fcFilter || "all";
+      document.querySelectorAll("[data-fc-filter]").forEach(b => b.classList.toggle("is-active", b === btn));
+      document.querySelectorAll("#p5-settings .p5-flash-card").forEach(card => {
+        if (grp === "all") card.hidden = false;
+        else card.hidden = card.dataset.fcGroup !== grp;
+      });
+    });
+  });
+
   bind("p5RefreshOverview", "click", loadOverview);
 
   bind("p5RefreshArticles", "click", loadArticles);

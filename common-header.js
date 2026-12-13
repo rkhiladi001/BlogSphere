@@ -18,14 +18,14 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
-    ["Gallery", "gallery.html", ["super_admin"]],
+    ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
     ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "moderation.html", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
-    ["Analytics", "phase6-analytics.html", ["admin", "super_admin"]],
+    ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],
@@ -42,7 +42,6 @@
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "moderation.html": ["editor", "admin", "super_admin"],
-    "gallery.html": ["super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase5-users.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"],
@@ -1454,7 +1453,7 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings", "maintenance_mode"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1592,19 +1591,6 @@
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
-    if (settings.tick_settings) {
-      let ts = settings.tick_settings;
-      if (typeof ts === "string") { try { ts = JSON.parse(ts); } catch { ts = null; } }
-      if (ts && typeof ts === "object") {
-        window.RK_TICK_CONFIG = {
-          enabled: ts.enabled !== false,
-          autoTeam: ts.autoTeam !== false,
-          defaultStyle: ts.defaultStyle || "blue_scallop",
-          userMap: (ts.userMap && typeof ts.userMap === "object") ? ts.userMap : {}
-        };
-        renderAuth(activeHeaderContext);
-      }
-    }
   }
 
 
@@ -2085,74 +2071,44 @@
   }
 
 
+  // RK BlogSphere Verified Tick System (Permanent Gold Tick for Super Admin + Verified User Ticks)
+  const SUPER_ADMIN_GOLD_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Verified" aria-label="Permanent Super Admin Verified">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+        <path d="M12 2.2L14.8 4.1L18.1 3.9L19.4 7L22.2 8.9L21.3 12.2L22.2 15.5L19.4 17.4L18.1 20.5L14.8 20.3L12 22.2L9.2 20.3L5.9 20.5L4.6 17.4L1.8 15.5L2.7 12.2L1.8 8.9L4.6 7L5.9 3.9L9.2 4.1L12 2.2Z" fill="url(#rkGoldGrad)" stroke="#b45309" stroke-width="1.2"/>
+        <path d="M8.2 12.3L10.8 14.9L16.1 9.6" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="rkGoldGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="50%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+  `;
 
-  // RK BlogSphere Animated Verified Tick Logo Library
-  const RK_TICK_STYLES = {
-    gold: {
-      id: "gold",
-      label: "Gold Badge (Super Admin)",
-      html: `<span class="rk-tick-badge rk-tick-anim-gold" title="Permanent Super Admin Gold Tick" aria-label="Permanent Super Admin Gold Tick"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="url(#rkTickGoldG)" stroke="#92400e" stroke-width="1.2"/><circle cx="12" cy="12.2" r="6.4" fill="#ffffff" fill-opacity="0.22"/><path d="M8.2 12.3L10.8 14.9L16.1 9.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="rkTickGoldG" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs></svg></span>`
-    },
-    blue_scallop: {
-      id: "blue_scallop",
-      label: "Blue Scallop Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-pulse" title="Blue Scallop Verified" aria-label="Blue Scallop Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#1d9bf0" stroke="#0369a1" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    emerald_scallop: {
-      id: "emerald_scallop",
-      label: "Green Scallop Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-float" title="Green Scallop Verified" aria-label="Green Scallop Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#10b981" stroke="#047857" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    royal_gradient: {
-      id: "royal_gradient",
-      label: "Royal Blue Gradient Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-spin-glow" title="Royal Gradient Verified" aria-label="Royal Gradient Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="url(#rkTickRoyalG)" stroke="#1e40af" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="rkTickRoyalG" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs></svg></span>`
-    },
-    crimson_badge: {
-      id: "crimson_badge",
-      label: "Crimson Pro Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-pulse" title="Crimson Pro Verified" aria-label="Crimson Pro Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#e11d48" stroke="#9f1239" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    violet_star: {
-      id: "violet_star",
-      label: "Violet Creator Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-float" title="Violet Creator Verified" aria-label="Violet Creator Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#7c3aed" stroke="#5b21b6" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    }
-  };
-
-  function getTickLogoHtml(styleKey, role = "", profile = {}) {
-    const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (cleanRole === "super_admin" || cleanRole === "superadmin") {
-      return RK_TICK_STYLES.gold.html;
-    }
-    const key = String(styleKey || "").trim();
-    if (key && RK_TICK_STYLES[key]) return RK_TICK_STYLES[key].html;
-    return RK_TICK_STYLES.blue_scallop.html;
-  }
+  const MEMBER_BLUE_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-verified" title="Verified Member" aria-label="Verified Member">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.2"/>
+        <path d="M8.2 12.2L10.7 14.7L15.9 9.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+  `;
 
   function getVerifiedTickHtml(role, profile = {}) {
     const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    // Super Admin ALWAYS has a permanent gold tick (cannot be disabled)
+    // Super Admin ALWAYS has a permanent gold tick
     if (cleanRole === "super_admin" || cleanRole === "superadmin") {
-      return RK_TICK_STYLES.gold.html;
+      return SUPER_ADMIN_GOLD_TICK_HTML;
     }
-    const cfg = window.RK_TICK_CONFIG || { enabled: true, autoTeam: true, defaultStyle: "blue_scallop", userMap: {} };
-    if (cfg.enabled === false) return "";
-
-    const uid = String(profile?.id || profile?.user_id || "");
-    if (uid && Object.prototype.hasOwnProperty.call(cfg.userMap || {}, uid)) {
-      const val = cfg.userMap[uid];
-      if (!val) return "";
-      const chosenStyle = (typeof val === "string" && RK_TICK_STYLES[val]) ? val : (cfg.defaultStyle || "blue_scallop");
-      return getTickLogoHtml(chosenStyle, cleanRole, profile);
-    }
-
     const isExplicitlyVerified = Boolean(
       profile?.is_verified === true ||
       profile?.verified_tick === true ||
-      (cfg.autoTeam !== false && ["admin", "editor", "author", "contributor"].includes(cleanRole))
+      ["admin", "editor", "author", "contributor"].includes(cleanRole)
     );
-    return isExplicitlyVerified ? getTickLogoHtml(cfg.defaultStyle || "blue_scallop", cleanRole, profile) : "";
+    return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
   }
 
   function injectVerifiedTickStyles() {
@@ -2168,137 +2124,25 @@
         margin-left: 5px;
         flex-shrink: 0;
       }
-      .rk-tick-anim-gold svg {
-        filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.85));
-        animation: rkTickPopPulse 2.2s ease-in-out infinite;
+      .rk-tick-gold svg {
+        filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.72));
+        animation: rkGoldTickPulse 2.8s ease-in-out infinite;
       }
-      .rk-tick-anim-pulse svg {
-        filter: drop-shadow(0 0 6px rgba(29, 155, 240, 0.65));
-        animation: rkTickBeat 2.4s ease-in-out infinite;
+      .rk-tick-verified svg {
+        filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
       }
-      .rk-tick-anim-float svg {
-        filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.65));
-        animation: rkTickFloatTilt 2.8s ease-in-out infinite;
-      }
-      .rk-tick-anim-spin-glow svg {
-        filter: drop-shadow(0 0 7px rgba(37, 99, 235, 0.72));
-        animation: rkTickWobble 3s ease-in-out infinite;
-      }
-      @keyframes rkTickPopPulse {
-        0%, 100% { transform: scale(1) rotate(0deg); }
-        50% { transform: scale(1.14) rotate(4deg); }
-      }
-      @keyframes rkTickBeat {
+      @keyframes rkGoldTickPulse {
         0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.12); }
-      }
-      @keyframes rkTickFloatTilt {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-2px) rotate(-5deg); }
-      }
-      @keyframes rkTickWobble {
-        0%, 100% { transform: scale(1) rotate(0deg); }
-        33% { transform: scale(1.08) rotate(-4deg); }
-        66% { transform: scale(1.08) rotate(4deg); }
+        50% { transform: scale(1.1); }
       }
     `;
     document.head.appendChild(st);
   }
 
   window.RK_VERIFIED_TICK = {
-    styles: RK_TICK_STYLES,
-    goldHtml: RK_TICK_STYLES.gold.html,
-    verifiedHtml: RK_TICK_STYLES.blue_scallop.html,
-    getBadgeHtml: getVerifiedTickHtml,
-    getTickLogoHtml
-  };
-
-
-  // RK BlogSphere Website Maintenance Mode Controller
-  const DEFAULT_MAINTENANCE_CFG = {
-    enabled: false,
-    title: "Website Under Scheduled Maintenance",
-    message: "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
-    estimatedReturn: "",
-    allowSuperAdminBypass: true
-  };
-
-  window.RK_MAINTENANCE_CFG = { ...DEFAULT_MAINTENANCE_CFG };
-
-  function renderMaintenanceOverlay(context = {}) {
-    const cfg = window.RK_MAINTENANCE_CFG || DEFAULT_MAINTENANCE_CFG;
-    const isSA = String(context?.role || "").trim().toLowerCase() === "super_admin";
-    let overlay = document.getElementById("rkMaintenanceOverlay");
-    let saBanner = document.getElementById("rkMaintenanceSaBanner");
-
-    if (!cfg.enabled) {
-      if (overlay) overlay.remove();
-      if (saBanner) saBanner.remove();
-      document.body.classList.remove("rk-maintenance-locked");
-      return;
-    }
-
-    if (isSA && cfg.allowSuperAdminBypass !== false) {
-      if (overlay) overlay.remove();
-      document.body.classList.remove("rk-maintenance-locked");
-      if (!saBanner) {
-        saBanner = document.createElement("div");
-        saBanner.id = "rkMaintenanceSaBanner";
-        saBanner.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:999990;background:linear-gradient(135deg,#92400e,#d97706);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;font-size:12.5px;box-shadow:0 10px 26px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;";
-        saBanner.innerHTML = '<span>🛠 Website Maintenance ON (Super Admin Bypass Active)</span><a href="phase5-admin.html#p5-maintenance" style="color:#fef08a;text-decoration:underline;">Manage</a>';
-        document.body.appendChild(saBanner);
-      }
-      return;
-    }
-
-    if (saBanner) saBanner.remove();
-    document.body.classList.add("rk-maintenance-locked");
-
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "rkMaintenanceOverlay";
-      overlay.setAttribute("role", "dialog");
-      overlay.setAttribute("aria-modal", "true");
-      document.body.appendChild(overlay);
-    }
-
-    const safeTitle = escapeHTML(cfg.title || DEFAULT_MAINTENANCE_CFG.title);
-    const safeMsg = escapeHTML(cfg.message || DEFAULT_MAINTENANCE_CFG.message);
-    const safeEta = cfg.estimatedReturn ? `<p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#93c5fd;">⏱ Expected Return: ${escapeHTML(cfg.estimatedReturn)}</p>` : "";
-
-    overlay.style.cssText = "position:fixed;inset:0;z-index:999995;background:linear-gradient(145deg,#071126 0%,#0f1e3d 55%,#1e1b4b 100%);color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;";
-    overlay.innerHTML = `
-      <div style="max-width:540px;width:100%;background:rgba(15,23,42,0.86);border:1.5px solid rgba(129,140,248,0.35);border-radius:24px;padding:30px 24px;box-shadow:0 28px 70px rgba(0,0,0,0.55);">
-        <div style="font-size:44px;line-height:1;margin-bottom:12px;">🛠️</div>
-        <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;color:#60a5fa;margin-bottom:8px;">RK BLOGSPHERE MAINTENANCE</div>
-        <h1 style="margin:0 0 10px;font-size:26px;color:#ffffff;">${safeTitle}</h1>
-        <p style="margin:0;font-size:15px;line-height:1.65;color:#cbd5e1;">${safeMsg}</p>
-        ${safeEta}
-        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px;">
-          <button type="button" id="rkMaintRefreshBtn" style="padding:10px 18px;border-radius:12px;border:0;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;">↻ Check Again</button>
-          <a href="login.html" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.08);color:#fff;font-weight:800;text-decoration:none;">Admin Sign In</a>
-        </div>
-      </div>
-    `;
-
-    const refBtn = document.getElementById("rkMaintRefreshBtn");
-    if (refBtn && !refBtn.dataset.bound) {
-      refBtn.dataset.bound = "true";
-      refBtn.addEventListener("click", () => location.reload());
-    }
-  }
-
-  window.RK_MAINTENANCE = {
-    apply: (cfg, ctx) => {
-      let parsed = cfg;
-      if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
-      window.RK_MAINTENANCE_CFG = {
-        ...DEFAULT_MAINTENANCE_CFG,
-        ...(parsed && typeof parsed === "object" ? parsed : {}),
-        enabled: Boolean(parsed?.enabled)
-      };
-      renderMaintenanceOverlay(ctx || activeHeaderContext);
-    }
+    goldHtml: SUPER_ADMIN_GOLD_TICK_HTML,
+    verifiedHtml: MEMBER_BLUE_TICK_HTML,
+    getBadgeHtml: getVerifiedTickHtml
   };
 
   async function initializeHeader() {
@@ -2319,9 +2163,6 @@
     activeHeaderContext = context;
     renderNavigation(context.role);
     renderAuth(context);
-    if (window.RK_MAINTENANCE) {
-      window.RK_MAINTENANCE.apply(settings.maintenance_mode !== undefined ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG, context);
-    }
     renderFooter(context.role);
     applyDisplayMode(getInitialDisplayMode());
     await Promise.allSettled([
