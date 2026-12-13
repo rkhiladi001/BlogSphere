@@ -2071,44 +2071,82 @@
   }
 
 
-  // RK BlogSphere Verified Tick System (Permanent Gold Tick for Super Admin + Verified User Ticks)
-  const SUPER_ADMIN_GOLD_TICK_HTML = `
-    <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Verified" aria-label="Permanent Super Admin Verified">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
-        <path d="M12 2.2L14.8 4.1L18.1 3.9L19.4 7L22.2 8.9L21.3 12.2L22.2 15.5L19.4 17.4L18.1 20.5L14.8 20.3L12 22.2L9.2 20.3L5.9 20.5L4.6 17.4L1.8 15.5L2.7 12.2L1.8 8.9L4.6 7L5.9 3.9L9.2 4.1L12 2.2Z" fill="url(#rkGoldGrad)" stroke="#b45309" stroke-width="1.2"/>
-        <path d="M8.2 12.3L10.8 14.9L16.1 9.6" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
-        <defs>
-          <linearGradient id="rkGoldGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#fde047"/>
-            <stop offset="50%" stop-color="#f59e0b"/>
-            <stop offset="100%" stop-color="#d97706"/>
-          </linearGradient>
-        </defs>
-      </svg>
-    </span>
-  `;
 
-  const MEMBER_BLUE_TICK_HTML = `
-    <span class="rk-tick-badge rk-tick-verified" title="Verified Member" aria-label="Verified Member">
-      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
-        <circle cx="12" cy="12" r="9.5" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.2"/>
-        <path d="M8.2 12.2L10.7 14.7L15.9 9.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </span>
-  `;
+  // RK BlogSphere Animated Round Scalloped Tick System (Super Admin Controlled & Manual User Ticks)
+  let rkTickConfig = {
+    enabled: true,
+    superAdminStyle: "gold_spin",
+    defaultUserStyle: "blue_spin",
+    manualUserTicks: {}
+  };
+
+  function buildScallopedTickSvg(variant = "blue_spin", sizePx = 18) {
+    const v = String(variant || "blue_spin").toLowerCase();
+    let fillA = "#2563eb", fillB = "#1d4ed8", strokeC = "#1e40af", checkColor = "#ffffff", innerFill = "#ffffff";
+    let animClass = "rk-tick-spin-cw";
+
+    if (v === "gold_spin" || v === "gold") {
+      fillA = "#fde047"; fillB = "#d97706"; strokeC = "#92400e"; checkColor = "#ffffff"; innerFill = "rgba(255,255,255,0.18)";
+      animClass = "rk-tick-spin-cw";
+    } else if (v === "green_spin" || v === "green") {
+      fillA = "#22c55e"; fillB = "#15803d"; strokeC = "#166534"; checkColor = "#16a34a"; innerFill = "#ffffff";
+      animClass = "rk-tick-spin-ccw";
+    } else if (v === "cyan_spin" || v === "cyan") {
+      fillA = "#38bdf8"; fillB = "#2563eb"; strokeC = "#1d4ed8"; checkColor = "#09172e"; innerFill = "rgba(255,255,255,0.22)";
+      animClass = "rk-tick-spin-cw";
+    } else if (v === "blue_spin" || v === "blue") {
+      fillA = "#3b82f6"; fillB = "#1d4ed8"; strokeC = "#1e3a8a"; checkColor = "#2563eb"; innerFill = "#ffffff";
+      animClass = "rk-tick-spin-ccw";
+    } else if (v === "purple_spin" || v === "purple") {
+      fillA = "#a855f7"; fillB = "#6d28d9"; strokeC = "#4c1d95"; checkColor = "#ffffff"; innerFill = "rgba(255,255,255,0.16)";
+      animClass = "rk-tick-spin-cw";
+    }
+
+    const uid = "rkGrad_" + v.replace(/[^a-z0-9]/g, "") + "_" + Math.random().toString(36).slice(2, 6);
+    const scallopedPath = "M12 1.6 C13.7 1.6 14.9 3.1 16.5 3.5 C18.1 3.9 19.9 3.2 21.1 4.4 C22.3 5.6 21.6 7.4 22.0 9.0 C22.4 10.6 23.9 11.8 23.9 13.5 C23.9 15.2 22.4 16.4 22.0 18.0 C21.6 19.6 22.3 21.4 21.1 22.6 C19.9 23.8 18.1 23.1 16.5 23.5 C14.9 23.9 13.7 25.4 12 25.4 C10.3 25.4 9.1 23.9 7.5 23.5 C5.9 23.1 4.1 23.8 2.9 22.6 C1.7 21.4 2.4 19.6 2.0 18.0 C1.6 16.4 0.1 15.2 0.1 13.5 C0.1 11.8 1.6 10.6 2.0 9.0 C2.4 7.4 1.7 5.6 2.9 4.4 C4.1 3.2 5.9 3.9 7.5 3.5 C9.1 3.1 10.3 1.6 12 1.6 Z";
+    const isSolidDisc = (v === "green_spin" || v === "green" || v === "blue_spin" || v === "blue");
+
+    return `
+      <span class="rk-round-tick-wrap" style="width:${sizePx}px;height:${sizePx}px;" title="${escapeHTML(v.replaceAll("_", " ").toUpperCase())}">
+        <svg class="rk-round-tick-ring ${animClass}" viewBox="-1 -1 26 27" width="${sizePx}" height="${sizePx}" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="${uid}" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="${fillA}"/>
+              <stop offset="100%" stop-color="${fillB}"/>
+            </linearGradient>
+          </defs>
+          <path d="${scallopedPath}" fill="url(#${uid})" stroke="${strokeC}" stroke-width="0.9"/>
+          ${isSolidDisc ? `<circle cx="12" cy="13.5" r="6.4" fill="${innerFill}"/>` : ""}
+        </svg>
+        <svg class="rk-round-tick-mark" viewBox="0 0 24 24" width="${Math.round(sizePx * 0.72)}" height="${Math.round(sizePx * 0.72)}" fill="none" aria-hidden="true">
+          <path d="M7.5 12.4L10.4 15.3L16.6 9.1" stroke="${checkColor}" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    `;
+  }
 
   function getVerifiedTickHtml(role, profile = {}) {
     const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    // Super Admin ALWAYS has a permanent gold tick
     if (cleanRole === "super_admin" || cleanRole === "superadmin") {
-      return SUPER_ADMIN_GOLD_TICK_HTML;
+      const saStyle = rkTickConfig.superAdminStyle || "gold_spin";
+      return buildScallopedTickSvg(saStyle, 18);
     }
-    const isExplicitlyVerified = Boolean(
-      profile?.is_verified === true ||
-      profile?.verified_tick === true ||
-      ["admin", "editor", "author", "contributor"].includes(cleanRole)
-    );
-    return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
+
+    if (rkTickConfig.enabled === false) return "";
+
+    const uid = String(profile?.id || profile?.user_id || "");
+    const manual = uid && rkTickConfig.manualUserTicks ? rkTickConfig.manualUserTicks[uid] : null;
+    if (manual && manual.enabled === true) {
+      return buildScallopedTickSvg(manual.style || rkTickConfig.defaultUserStyle || "blue_spin", 17);
+    }
+    if (manual && manual.enabled === false) {
+      return "";
+    }
+
+    if (profile?.is_verified === true || profile?.verified_tick === true) {
+      return buildScallopedTickSvg(profile?.tick_style || rkTickConfig.defaultUserStyle || "blue_spin", 17);
+    }
+    return "";
   }
 
   function injectVerifiedTickStyles() {
@@ -2116,7 +2154,8 @@
     const st = document.createElement("style");
     st.id = "rkVerifiedTickCss";
     st.textContent = `
-      .rk-tick-badge {
+      .rk-round-tick-wrap {
+        position: relative;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -2124,25 +2163,54 @@
         margin-left: 5px;
         flex-shrink: 0;
       }
-      .rk-tick-gold svg {
-        filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.72));
-        animation: rkGoldTickPulse 2.8s ease-in-out infinite;
+      .rk-round-tick-ring {
+        display: block;
+        width: 100%;
+        height: 100%;
+        filter: drop-shadow(0 2px 6px rgba(15, 23, 42, 0.28));
       }
-      .rk-tick-verified svg {
-        filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
+      .rk-round-tick-mark {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        pointer-events: none;
       }
-      @keyframes rkGoldTickPulse {
-        0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.1); }
+      .rk-tick-spin-cw {
+        animation: rkTickRotateCw 7.5s linear infinite;
+        transform-origin: 50% 50%;
+      }
+      .rk-tick-spin-ccw {
+        animation: rkTickRotateCcw 8.5s linear infinite;
+        transform-origin: 50% 50%;
+      }
+      @keyframes rkTickRotateCw {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+      }
+      @keyframes rkTickRotateCcw {
+        from { transform: rotate(360deg); }
+        to { transform: rotate(0deg); }
       }
     `;
     document.head.appendChild(st);
   }
 
+  function applyTickConfigFromSettings(rawTick) {
+    if (rawTick && typeof rawTick === "object") {
+      rkTickConfig = {
+        enabled: rawTick.enabled !== false,
+        superAdminStyle: rawTick.superAdminStyle || "gold_spin",
+        defaultUserStyle: rawTick.defaultUserStyle || "blue_spin",
+        manualUserTicks: (rawTick.manualUserTicks && typeof rawTick.manualUserTicks === "object") ? rawTick.manualUserTicks : {}
+      };
+    }
+  }
+
   window.RK_VERIFIED_TICK = {
-    goldHtml: SUPER_ADMIN_GOLD_TICK_HTML,
-    verifiedHtml: MEMBER_BLUE_TICK_HTML,
-    getBadgeHtml: getVerifiedTickHtml
+    buildSvg: buildScallopedTickSvg,
+    getBadgeHtml: getVerifiedTickHtml,
+    setConfig: applyTickConfigFromSettings,
+    getConfig: () => rkTickConfig
   };
 
   async function initializeHeader() {

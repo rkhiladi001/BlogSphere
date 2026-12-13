@@ -496,7 +496,7 @@ Refresh Logs
   </div>
 
   <div class="rk-wm-filterbar" role="tablist" aria-label="Flash card categories">
-    <button type="button" class="rk-wm-cat-btn is-active" data-fc-filter="all">All Flash Cards (12)</button>
+    <button type="button" class="rk-wm-cat-btn is-active" data-fc-filter="all">All Flash Cards (14)</button>
     <button type="button" class="rk-wm-cat-btn" data-fc-filter="identity">Brand &amp; Access</button>
     <button type="button" class="rk-wm-cat-btn" data-fc-filter="design">10 Face &amp; Poster Themes</button>
     <button type="button" class="rk-wm-cat-btn" data-fc-filter="header-footer">Header, Ticker &amp; Footer</button>
@@ -788,6 +788,67 @@ Refresh Logs
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
         <div class="rk-fc-feedback" id="rkFcFbFooter" style="margin-top:0;"></div>
+      </div>
+    </article>
+
+    <!-- FC 14: ANIMATED ROUND VERIFIED TICK CONTROL (SUPER ADMIN CHOICE & MANUAL USER TICKS) -->
+    <article class="p5-flash-card is-wide" data-fc-group="identity" style="--fc-accent:#eab308;--fc-tint:#fefce8;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 14 · Animated Verified Ticks</span>
+          <span class="p5-fc-state" id="rkFcStateTick">Rotating Badges</span>
+          <span class="p5-fc-icon">✦</span>
+        </div>
+        <h3>Animated Round Verified Tick Controls</h3>
+        <p class="rk-fc-desc">Apni choice ke anusar round rotated tick style chunein aur kisi bhi user ko manually tick assign ya remove karein.</p>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-bottom:14px;">
+          <label>
+            <input type="checkbox" id="p5TickSystemEnabled" checked style="width:auto;margin-right:6px;">
+            Enable Verified Ticks on Website
+          </label>
+          <label>Super Admin Permanent Tick Style
+            <select id="p5SuperAdminTickStyle">
+              <option value="gold_spin">Golden Sunburst (Rotating)</option>
+              <option value="cyan_spin">Royal Cyan Pulse (Rotating)</option>
+              <option value="purple_spin">Violet Aura (Rotating)</option>
+            </select>
+          </label>
+          <label>Default Manual User Tick Style
+            <select id="p5DefaultUserTickStyle">
+              <option value="blue_spin">Royal Blue Scallop (Rotating)</option>
+              <option value="green_spin">Emerald Verified (Rotating)</option>
+              <option value="gold_spin">Gold Crown Tick (Rotating)</option>
+              <option value="cyan_spin">Sky Cyan Tick (Rotating)</option>
+            </select>
+          </label>
+        </div>
+
+        <div style="padding:14px;border-radius:16px;background:#fff;border:1px solid #e2e8f0;margin-bottom:12px;">
+          <strong style="display:block;margin-bottom:8px;color:#0f2347;">Manually Assign Tick to Any User</strong>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;align-items:end;">
+            <label>Select User
+              <select id="p5ManualTickUserSelect"><option value="">Choose user...</option></select>
+            </label>
+            <label>Tick Design
+              <select id="p5ManualTickStyleSelect">
+                <option value="blue_spin">Blue Scallop (Rotated)</option>
+                <option value="green_spin">Green Tick (Rotated)</option>
+                <option value="gold_spin">Gold Tick (Rotated)</option>
+                <option value="cyan_spin">Cyan Tick (Rotated)</option>
+              </select>
+            </label>
+            <div style="display:flex;gap:8px;">
+              <button class="btn" id="p5GrantManualTickBtn" type="button">✓ Give Tick</button>
+              <button class="btn secondary" id="p5RevokeManualTickBtn" type="button">✕ Remove Tick</button>
+            </div>
+          </div>
+          <div id="p5ManualTickUserList" style="margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;"></div>
+        </div>
+      </div>
+      <div class="p5-link-save-row">
+        <button class="btn" id="p5SaveTickSettings" type="button">Save Tick Settings</button>
+        <div class="rk-fc-feedback" id="rkFcFbTick" style="margin-top:0;"></div>
       </div>
     </article>
 
@@ -1085,8 +1146,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="phase5-admin.js?v=20261213-animated-round-ticks-v16"></script>
 
-<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="common-header.js?v=20261213-animated-round-ticks-v16"></script>
 </body>
 </html>

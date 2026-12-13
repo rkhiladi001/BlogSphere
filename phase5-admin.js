@@ -230,6 +230,103 @@ function setupNavigation() {
 
 function setupEvents() {
 
+  function getTickConfigState() {
+    const raw = settings?.verified_tick_config;
+    return {
+      enabled: raw?.enabled !== false,
+      superAdminStyle: raw?.superAdminStyle || "gold_spin",
+      defaultUserStyle: raw?.defaultUserStyle || "blue_spin",
+      manualUserTicks: (raw?.manualUserTicks && typeof raw.manualUserTicks === "object") ? { ...raw.manualUserTicks } : {}
+    };
+  }
+
+  function populateManualTickControls() {
+    const cfgObj = getTickConfigState();
+    if ($("p5TickSystemEnabled")) $("p5TickSystemEnabled").checked = cfgObj.enabled;
+    if ($("p5SuperAdminTickStyle")) $("p5SuperAdminTickStyle").value = cfgObj.superAdminStyle;
+    if ($("p5DefaultUserTickStyle")) $("p5DefaultUserTickStyle").value = cfgObj.defaultUserStyle;
+    if (window.RK_VERIFIED_TICK?.setConfig) window.RK_VERIFIED_TICK.setConfig(cfgObj);
+
+    const sel = $("p5ManualTickUserSelect");
+    if (sel && Array.isArray(users) && users.length) {
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">Choose user...</option>' + users.map(u => {
+        const label = `${u.full_name || u.username || u.email || u.id} (${userRole(u)})`;
+        return `<option value="${escapeHTML(u.id)}">${escapeHTML(label)}</option>`;
+      }).join("");
+      if (prev) sel.value = prev;
+    }
+
+    const listBox = $("p5ManualTickUserList");
+    if (listBox) {
+      const entries = Object.entries(cfgObj.manualUserTicks).filter(([, v]) => v && v.enabled);
+      if (!entries.length) {
+        listBox.innerHTML = '<span style="font-size:12.5px;color:#64748b;">No manual user ticks assigned yet.</span>';
+      } else {
+        listBox.innerHTML = entries.map(([uid, info]) => {
+          const foundU = (users || []).find(u => String(u.id) === String(uid));
+          const uName = foundU ? (foundU.full_name || foundU.username || foundU.email || uid) : uid;
+          const badge = window.RK_VERIFIED_TICK?.buildSvg ? window.RK_VERIFIED_TICK.buildSvg(info.style || "blue_spin", 16) : "✓";
+          return `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:#eff6ff;border:1px solid #bfdbfe;font-size:12px;font-weight:700;color:#0f2347;">${badge} ${escapeHTML(uName)}</span>`;
+        }).join("");
+      }
+    }
+  }
+
+  async function persistTickConfig(nextCfg, fbText = "Tick settings saved ✓") {
+    await saveSiteSetting("verified_tick_config", nextCfg);
+    settings.verified_tick_config = nextCfg;
+    if (window.RK_VERIFIED_TICK?.setConfig) window.RK_VERIFIED_TICK.setConfig(nextCfg);
+    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
+    populateManualTickControls();
+    renderUsers();
+    if ($("rkFcFbTick")) $("rkFcFbTick").textContent = fbText;
+    message(fbText);
+  }
+
+  $("p5SaveTickSettings")?.addEventListener("click", async () => {
+    try {
+      const cur = getTickConfigState();
+      const next = {
+        ...cur,
+        enabled: Boolean($("p5TickSystemEnabled")?.checked),
+        superAdminStyle: $("p5SuperAdminTickStyle")?.value || "gold_spin",
+        defaultUserStyle: $("p5DefaultUserTickStyle")?.value || "blue_spin"
+      };
+      await persistTickConfig(next, "Website tick styles & settings saved ✓");
+    } catch (e) {
+      message("Tick save failed: " + e.message);
+    }
+  });
+
+  $("p5GrantManualTickBtn")?.addEventListener("click", async () => {
+    const uid = ($("p5ManualTickUserSelect")?.value || "").trim();
+    if (!uid) { message("Please select a user first."); return; }
+    try {
+      const cur = getTickConfigState();
+      const chosenStyle = $("p5ManualTickStyleSelect")?.value || cur.defaultUserStyle || "blue_spin";
+      cur.manualUserTicks[uid] = { enabled: true, style: chosenStyle };
+      await persistTickConfig(cur, "Manual tick granted to user ✓");
+    } catch (e) {
+      message("Could not grant tick: " + e.message);
+    }
+  });
+
+  $("p5RevokeManualTickBtn")?.addEventListener("click", async () => {
+    const uid = ($("p5ManualTickUserSelect")?.value || "").trim();
+    if (!uid) { message("Please select a user first."); return; }
+    try {
+      const cur = getTickConfigState();
+      if (cur.manualUserTicks[uid]) {
+        cur.manualUserTicks[uid] = { ...cur.manualUserTicks[uid], enabled: false };
+      }
+      await persistTickConfig(cur, "Manual tick removed from user ✓");
+    } catch (e) {
+      message("Could not remove tick: " + e.message);
+    }
+  });
+
+
   document.querySelectorAll("[data-fc-filter]").forEach(btn => {
     btn.addEventListener("click", () => {
       const grp = btn.dataset.fcFilter || "all";
@@ -467,6 +564,7 @@ async function loadUsers() {
     renderUserStats();
     renderUsers();
     renderAdmins();
+    populateManualTickControls();
   } catch (error) {
     users = [];
     renderUserStats();
@@ -536,7 +634,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : (role === "super_admin" ? " <span title=\"Permanent Super Admin Verified\">🏅</span>" : "")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : ""}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
@@ -3198,6 +3296,7 @@ async function loadSettings() {
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
     toggleAdTypeFields();
+    populateManualTickControls();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
   } catch (error) {
@@ -3241,6 +3340,9 @@ async function saveSetting(key) {
 
     await saveSiteSetting(key,value);
 
+    const fbMap = { site_name: "rkFcFbName", site_description: "rkFcFbDesc", contact_email: "rkFcFbEmail" };
+    if (fbMap[key] && $(fbMap[key])) $(fbMap[key]).textContent = "Saved & live ✓";
+    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
     message("Setting saved successfully.");
 
     await loadSettings();
