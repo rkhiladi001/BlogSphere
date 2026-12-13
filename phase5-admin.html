@@ -939,6 +939,8 @@ Refresh Logs
         <input id="p5TicksAutoTeamEnabled" type="checkbox" checked style="width:18px;height:18px;">
         <span>Auto-verify Admin, Editor, Author &amp; Contributor roles</span>
       </label>
+      <label style="display:block;font-weight:800;margin-bottom:6px;">Default Animated Tick Logo</label>
+      <div id="p5TickStylePicker" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
       <button id="p5SaveTickSettingsBtn" class="btn" type="button">Save Tick Settings</button>
       <p id="p5TicksStatusMsg" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
     </article>
@@ -949,6 +951,13 @@ Refresh Logs
       <p>Search any member by name, username, or email and toggle their verified tick badge. Super Admin always stays locked with a permanent Gold Tick.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;">
         <input id="p5TickUserSearch" type="search" placeholder="Search user by name, username or email..." style="flex:1;min-width:220px;">
+        <select id="p5TickAssignStyle" aria-label="Select tick logo to assign" style="min-width:190px;padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;font-weight:700;">
+          <option value="blue_scallop">Blue Scallop Tick</option>
+          <option value="emerald_scallop">Green Scallop Tick</option>
+          <option value="royal_gradient">Royal Blue Gradient Tick</option>
+          <option value="crimson_badge">Crimson Pro Tick</option>
+          <option value="violet_star">Violet Creator Tick</option>
+        </select>
       </div>
       <div id="p5TickUsersList" class="p5-ads-list"><p class="p5-muted">Loading users...</p></div>
     </article>
@@ -994,8 +1003,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-ticks-section-v15"></script>
+<script src="phase5-admin.js?v=20261213-animated-ticks-v16"></script>
 
-<script src="common-header.js?v=20261213-ticks-section-v15"></script>
+<script src="common-header.js?v=20261213-animated-ticks-v16"></script>
 </body>
 </html>

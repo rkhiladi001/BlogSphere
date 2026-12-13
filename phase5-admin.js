@@ -287,6 +287,8 @@ function setupEvents() {
   bind("p5SaveTickSettingsBtn", "click", saveTickSettings);
   bind("p5TickUserSearch", "input", renderTickUsersList);
   bind("p5TickUsersList", "click", handleTickUserToggle);
+  bind("p5TickUsersList", "change", handleTickUserToggle);
+  bind("p5TickStylePicker", "click", handleTickUserToggle);
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
@@ -3531,7 +3533,24 @@ initialize();
   
 
 
-let tickSettingsState = { enabled: true, autoTeam: true, userMap: {} };
+let tickSettingsState = { enabled: true, autoTeam: true, defaultStyle: "blue_scallop", userMap: {} };
+
+function renderTickStylePicker() {
+  const picker = $("p5TickStylePicker");
+  const stylesObj = window.RK_VERIFIED_TICK?.styles || {};
+  const entries = Object.values(stylesObj).filter(s => s.id !== "gold");
+  if (!picker || !entries.length) return;
+  const activeStyle = tickSettingsState.defaultStyle || "blue_scallop";
+  picker.innerHTML = entries.map(st => {
+    const selected = st.id === activeStyle;
+    return `
+      <button type="button" class="btn ${selected ? "" : "secondary"}" data-pick-default-tick="${escapeHTML(st.id)}" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;">
+        ${st.html}
+        <span>${escapeHTML(st.label)}</span>
+      </button>
+    `;
+  }).join("");
+}
 
 async function loadTicksSection() {
   try {
@@ -3546,11 +3565,14 @@ async function loadTicksSection() {
       tickSettingsState = {
         enabled: parsed.enabled !== false,
         autoTeam: parsed.autoTeam !== false,
+        defaultStyle: parsed.defaultStyle || "blue_scallop",
         userMap: (parsed.userMap && typeof parsed.userMap === "object") ? parsed.userMap : {}
       };
     }
     if ($("p5TicksGlobalEnabled")) $("p5TicksGlobalEnabled").checked = tickSettingsState.enabled;
     if ($("p5TicksAutoTeamEnabled")) $("p5TicksAutoTeamEnabled").checked = tickSettingsState.autoTeam;
+    if ($("p5TickAssignStyle")) $("p5TickAssignStyle").value = tickSettingsState.defaultStyle || "blue_scallop";
+    renderTickStylePicker();
     if (!Array.isArray(users) || !users.length) {
       await loadUsers();
     }
@@ -3561,47 +3583,63 @@ async function loadTicksSection() {
   }
 }
 
+function getUserTickStyleOrFalse(u) {
+  const r = userRole(u);
+  if (r === "super_admin") return "gold";
+  const uid = String(u.id || "");
+  if (Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)) {
+    const val = tickSettingsState.userMap[uid];
+    if (!val) return false;
+    return (typeof val === "string") ? val : (tickSettingsState.defaultStyle || "blue_scallop");
+  }
+  if (tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r)) {
+    return tickSettingsState.defaultStyle || "blue_scallop";
+  }
+  return false;
+}
+
 function renderTickUsersList() {
   const host = $("p5TickUsersList");
   if (!host) return;
   const q = String($("p5TickUserSearch")?.value || "").trim().toLowerCase();
-  const list = (Array.isArray(users) ? users : []).filter(u => {
+  const allUsers = Array.isArray(users) ? users : [];
+  const list = allUsers.filter(u => {
     if (!q) return true;
     return [u.full_name, u.username, u.email, u.role].some(v => String(v || "").toLowerCase().includes(q));
   });
 
-  const totalCount = (Array.isArray(users) ? users.length : 0);
   let activeCount = 0;
-  (Array.isArray(users) ? users : []).forEach(u => {
-    const r = userRole(u);
-    if (r === "super_admin") { activeCount += 1; return; }
-    const uid = String(u.id || "");
-    if (Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)) {
-      if (tickSettingsState.userMap[uid]) activeCount += 1;
-    } else if (tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r)) {
-      activeCount += 1;
-    }
+  allUsers.forEach(u => {
+    if (getUserTickStyleOrFalse(u)) activeCount += 1;
   });
-  setText("p5TicksTotalCount", totalCount);
+  setText("p5TicksTotalCount", allUsers.length);
   setText("p5TicksActiveCount", activeCount);
 
   if (!list.length) {
-    host.innerHTML = '<p class="p5-muted">No matching users found.</p>';
+    host.innerHTML = '<p class="p5-muted">No users found in database yet.</p>';
     return;
   }
+
+  const stylesObj = window.RK_VERIFIED_TICK?.styles || {};
+  const styleOptions = Object.values(stylesObj).filter(s => s.id !== "gold");
 
   host.innerHTML = list.map(u => {
     const r = userRole(u);
     const uid = String(u.id || "");
     const isSA = r === "super_admin";
-    const hasTick = isSA ? true : (
-      Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)
-        ? Boolean(tickSettingsState.userMap[uid])
-        : Boolean(tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r))
-    );
+    const activeTickStyle = getUserTickStyleOrFalse(u);
+    const hasTick = Boolean(activeTickStyle);
     const badgeHtml = isSA
       ? (window.RK_VERIFIED_TICK?.goldHtml || "🏅")
-      : (hasTick ? (window.RK_VERIFIED_TICK?.verifiedHtml || "✓") : "");
+      : (hasTick && window.RK_VERIFIED_TICK?.getTickLogoHtml
+          ? window.RK_VERIFIED_TICK.getTickLogoHtml(activeTickStyle, r, u)
+          : "");
+
+    const selectHtml = isSA
+      ? '<span style="font-size:12px;font-weight:800;color:#b45309;">Permanent Gold</span>'
+      : `<select data-user-tick-style="${escapeHTML(uid)}" aria-label="Tick logo for ${escapeHTML(u.full_name || u.email || 'user')}" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12px;">
+          ${styleOptions.map(s => `<option value="${escapeHTML(s.id)}" ${s.id === (activeTickStyle || tickSettingsState.defaultStyle || "blue_scallop") ? "selected" : ""}>${escapeHTML(s.label)}</option>`).join("")}
+        </select>`;
 
     return `
       <article class="p5-ad-row">
@@ -3609,10 +3647,11 @@ function renderTickUsersList() {
           <strong>${escapeHTML(u.full_name || u.username || u.email || "User")} ${badgeHtml}</strong>
           <span>${escapeHTML(r.replaceAll("_", " "))} · ${escapeHTML(u.email || "")}</span>
         </div>
-        <span class="p5-ad-status ${hasTick ? "is-enabled" : "is-disabled"}">${isSA ? "Permanent Gold Tick" : (hasTick ? "Verified Tick ON" : "No Tick")}</span>
+        <span class="p5-ad-status ${hasTick ? "is-enabled" : "is-disabled"}">${isSA ? "Permanent Gold Tick" : (hasTick ? `Tick ON (${escapeHTML(activeTickStyle)})` : "No Tick")}</span>
         <div class="p5-ad-row-actions">
+          ${selectHtml}
           ${isSA
-            ? '<button type="button" class="btn secondary" disabled>Locked (Permanent)</button>'
+            ? '<button type="button" class="btn secondary" disabled>Locked</button>'
             : `<button type="button" class="btn secondary" data-toggle-user-tick="${escapeHTML(uid)}">${hasTick ? "Remove Tick" : "Give Tick"}</button>`
           }
         </div>
@@ -3622,6 +3661,25 @@ function renderTickUsersList() {
 }
 
 async function handleTickUserToggle(e) {
+  const pickBtn = e.target.closest("[data-pick-default-tick]");
+  if (pickBtn) {
+    tickSettingsState.defaultStyle = pickBtn.dataset.pickDefaultTick || "blue_scallop";
+    renderTickStylePicker();
+    renderTickUsersList();
+    await saveTickSettings();
+    return;
+  }
+
+  const sel = e.target.closest("[data-user-tick-style]");
+  if (sel) {
+    const uid = String(sel.dataset.userTickStyle || "");
+    if (!uid) return;
+    tickSettingsState.userMap[uid] = sel.value || "blue_scallop";
+    renderTickUsersList();
+    await saveTickSettings();
+    return;
+  }
+
   const btn = e.target.closest("[data-toggle-user-tick]");
   if (!btn) return;
   const uid = String(btn.dataset.toggleUserTick || "");
@@ -3629,11 +3687,14 @@ async function handleTickUserToggle(e) {
   const target = (Array.isArray(users) ? users : []).find(u => String(u.id) === uid);
   if (target && userRole(target) === "super_admin") return;
 
-  const currentHas = Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)
-    ? Boolean(tickSettingsState.userMap[uid])
-    : Boolean(tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(userRole(target || {})));
-
-  tickSettingsState.userMap[uid] = !currentHas;
+  const currentHas = Boolean(getUserTickStyleOrFalse(target || { id: uid }));
+  if (currentHas) {
+    tickSettingsState.userMap[uid] = false;
+  } else {
+    const rowSelect = document.querySelector(`[data-user-tick-style="${CSS.escape(uid)}"]`);
+    const chosen = rowSelect?.value || $("p5TickAssignStyle")?.value || tickSettingsState.defaultStyle || "blue_scallop";
+    tickSettingsState.userMap[uid] = chosen;
+  }
   renderTickUsersList();
   await saveTickSettings();
 }
@@ -3643,16 +3704,20 @@ async function saveTickSettings() {
   try {
     tickSettingsState.enabled = Boolean($("p5TicksGlobalEnabled")?.checked ?? true);
     tickSettingsState.autoTeam = Boolean($("p5TicksAutoTeamEnabled")?.checked ?? true);
-    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving verified tick settings..."; }
+    if ($("p5TickAssignStyle")?.value) {
+      tickSettingsState.defaultStyle = $("p5TickAssignStyle").value;
+    }
+    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving animated tick settings..."; }
     await saveSiteSetting("tick_settings", tickSettingsState);
     window.RK_TICK_CONFIG = {
       enabled: tickSettingsState.enabled,
       autoTeam: tickSettingsState.autoTeam,
+      defaultStyle: tickSettingsState.defaultStyle,
       userMap: { ...tickSettingsState.userMap }
     };
     if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    if (st) { st.style.color = "#15803d"; st.textContent = "Verified tick settings saved! Super Admin permanent gold tick remains active."; }
-    message("Verified tick settings saved.");
+    if (st) { st.style.color = "#15803d"; st.textContent = "Animated tick logos & user assignments saved!"; }
+    message("Animated tick settings saved.");
   } catch (err) {
     if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + err.message; }
     message("Tick save failed: " + err.message);
