@@ -130,11 +130,11 @@
       role = String(result.data?.role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
       if (["superadmin", "super_administrator"].includes(role)) role = "super_admin";
     }
-    const isSuperAdmin = Boolean(user) && role === "super_admin";
-    if (ui.panel) ui.panel.hidden = !isSuperAdmin;
-    if (ui.folderPanel) ui.folderPanel.hidden = !isSuperAdmin;
-    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSuperAdmin;
-    return isSuperAdmin;
+    const isSA = Boolean(user) && role === "super_admin";
+    if (ui.panel) ui.panel.hidden = !isSA;
+    if (ui.folderPanel) ui.folderPanel.hidden = !isSA;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSA;
+    return isSA;
   }
 
   function folderPath(folderId, seen = new Set()) {

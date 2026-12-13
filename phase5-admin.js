@@ -15,14 +15,9 @@ if (!window.supabase || !cfg.SUPABASE_URL || !cfg.SUPABASE_ANON_KEY) {
   return;
 }
 
-let db = null;
-try {
-  db = typeof window.getRKSupabaseClient === 'function'
-    ? window.getRKSupabaseClient()
-    : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
-} catch (dbInitErr) {
-  console.error("[RK BlogSphere Phase 5] Supabase init error:", dbInitErr);
-}
+const db = typeof window.getRKSupabaseClient === 'function'
+  ? window.getRKSupabaseClient()
+  : (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY));
 
 const $ = (id) => document.getElementById(id);
 
@@ -82,13 +77,7 @@ function message(text) {
     return;
   }
   statusBox.hidden = false;
-  const msgStr = String(text ?? "");
-  if (/error|failed|denied|missing|longer than expected/i.test(msgStr)) {
-    statusBox.innerHTML = `<span>${escapeHTML(msgStr)}</span> <button type="button" id="p5RetryAccessBtn" style="margin-left:10px;padding:6px 12px;border-radius:8px;border:0;background:#1d4ed8;color:#fff;font-weight:700;cursor:pointer;">↻ Retry</button>`;
-    document.getElementById("p5RetryAccessBtn")?.addEventListener("click", () => initialize(), { once: true });
-  } else {
-    statusBox.textContent = msgStr;
-  }
+  statusBox.textContent = String(text ?? "");
 }
 
 function hideMessage() {
@@ -134,15 +123,8 @@ async function rpc(name, args = {}) {
 /* AUTH AND SUPER ADMIN CHECK */
 
 async function readSuperAdminSession() {
-  if (!db) {
-    db = typeof window.getRKSupabaseClient === 'function'
-      ? window.getRKSupabaseClient()
-      : (window.supabase?.createClient ? (window.RK_SUPABASE_CLIENT ||= window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)) : null);
-  }
-  if (!db) throw new Error("Supabase client could not be initialized.");
-
   let lastError = null;
-  for (let attempt = 0; attempt < 6; attempt += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     try {
       const result = await db.auth.getSession();
       if (result.error) throw result.error;
@@ -151,18 +133,13 @@ async function readSuperAdminSession() {
       lastError = error;
       console.warn(`Super Admin session check attempt ${attempt + 1} failed:`, error);
     }
-    if (attempt < 5) await new Promise(resolve => setTimeout(resolve, 220));
+    if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 250));
   }
   if (lastError) throw lastError;
   return null;
 }
 
 async function initialize() {
-  const guardTimer = setTimeout(() => {
-    if (statusBox && !statusBox.hidden && /Checking access|Checking login/i.test(statusBox.textContent || "")) {
-      message("Session check took longer than expected. Click Retry or sign in again.");
-    }
-  }, 5500);
   try {
     message("Checking login and Super Admin permissions...");
 
@@ -176,64 +153,42 @@ async function initialize() {
 
     superAdminUserId = activeSession.user.id;
 
-    let currentProfile = null;
-    try {
-      const { data: profData, error: profileError } = await db
-        .from("profiles")
-        .select("role")
-        .eq("id", activeSession.user.id)
-        .maybeSingle();
-      if (profileError) {
-        console.warn("[RK BlogSphere Phase 5] profiles query warning:", profileError);
-      } else {
-        currentProfile = profData;
-      }
-    } catch (profCatchErr) {
-      console.warn("[RK BlogSphere Phase 5] profiles lookup caught:", profCatchErr);
-    }
+    const { data: currentProfile, error: profileError } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", activeSession.user.id)
+      .maybeSingle();
 
-    const rawRole = currentProfile?.role
-      || activeSession.user?.app_metadata?.role
-      || activeSession.user?.user_metadata?.role
-      || "";
-    const normalizedRole = String(rawRole).trim().toLowerCase().replace(/[\s-]+/g, "_");
+    if (profileError) throw profileError;
+    const normalizedRole = String(currentProfile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
     const isSuperAdmin = normalizedRole === "super_admin" || normalizedRole === "superadmin";
 
     if (!isSuperAdmin) {
-      clearTimeout(guardTimer);
       if (appBox) appBox.hidden = true;
       message("Access denied. Super Admin permission is required.");
       return;
     }
 
-    clearTimeout(guardTimer);
     if (appBox) appBox.hidden = false;
     hideMessage();
 
     // Footer year is optional on older copies of phase5-admin.html.
     setText("p5Year", new Date().getFullYear());
 
-    for (const [fnName, fn] of [
-      ["setupNavigation", setupNavigation],
-      ["setupEvents", setupEvents],
-      ["setupThemePicker", setupThemePicker],
-      ["setVaultUnlocked", () => setVaultUnlocked(false)]
-    ]) {
-      try { fn(); } catch (setupErr) { console.warn(`[RK BlogSphere Phase 5] ${fnName} warning:`, setupErr); }
-    }
+    setupNavigation();
+    setupEvents();
+    setupThemePicker();
+    setVaultUnlocked(false);
 
-    await Promise.allSettled([
-      loadOverview(),
-      loadUsers(),
-      loadUserActivity(),
-      loadLogs(),
-      loadSettings()
-    ]);
+    await loadOverview();
+    await loadUsers();
+    await loadUserActivity();
+    await loadLogs();
+    await loadSettings();
     const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
-    clearTimeout(guardTimer);
     if (appBox) appBox.hidden = true;
     message("Phase 5 error: " + error.message);
     console.error(error);
@@ -386,13 +341,7 @@ function setupEvents() {
   bind("p5UserStatusFilter", "change", renderUsers);
   bind("p5RefreshUsers", "click", refreshUserManagement);
   bind("p5ExportUsers", "click", exportUsersCSV);
-  bind("p5UserTable", "click", (e) => {
-    const grantBtn = e.target.closest("[data-tick-grant]");
-    if (grantBtn) { toggleUserVerifiedTick(grantBtn.dataset.tickGrant, true); return; }
-    const remBtn = e.target.closest("[data-tick-remove]");
-    if (remBtn) { toggleUserVerifiedTick(remBtn.dataset.tickRemove, false); return; }
-    handleUserTableAction(e);
-  });
+  bind("p5UserTable", "click", handleUserTableAction);
   bind("p5UserTable", "change", handleUserTableChange);
   bind("p5UsersSelectAll", "change", toggleAllVisibleUsers);
   bind("p5BulkSuspend", "click", () => bulkSetUserStatus("suspended"));
@@ -557,12 +506,7 @@ function renderUsers() {
   const selectAll = $("p5UsersSelectAll");
   if (selectAll) selectAll.checked = false;
   if (!filtered.length) {
-    tbody.innerHTML = '<tr><td colspan="9">No matching user accounts found.</td><td data-label="Verified Tick">${role === "super_admin"
-        ? '<span style="font-size:11.5px;font-weight:800;color:#b45309;background:#fef3c7;padding:5px 9px;border-radius:999px;">🏅 Gold Tick Locked</span>'
-        : (window.__RK_VERIFIED_TICK_SET && window.__RK_VERIFIED_TICK_SET.has(String(user.id))
-          ? `<button class="btn secondary" type="button" data-tick-remove="${escapeHTML(user.id)}" style="background:#fee2e2;color:#991b1b;border-color:#fca5a5;">✕ Remove Tick</button>`
-          : `<button class="btn" type="button" data-tick-grant="${escapeHTML(user.id)}" style="background:#2563eb;color:#fff;">✓ Give Tick</button>`)
-      }</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="9">No matching user accounts found.</td></tr>';
     updateSelectedCount();
     return;
   }
@@ -580,7 +524,7 @@ function renderUsers() {
     const isSelf = String(user.id) === String(superAdminUserId);
     return `<tr data-user-row="${escapeHTML(user.id)}">
       <td data-label="Select"><input class="p5-user-select" type="checkbox" data-user-select="${escapeHTML(user.id)}" aria-label="Select ${escapeHTML(user.full_name || user.email || 'user')}"></td>
-      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${role === "super_admin" ? ' <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Gold Tick">🏅</span>' : (window.__RK_VERIFIED_TICK_SET && window.__RK_VERIFIED_TICK_SET.has(String(user.id)) ? ' <span class="rk-tick-badge rk-tick-verified" title="Verified Tick Active">✔️</span>' : '')}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
+      <td data-label="Member"><div class="p5-user-identity">${avatar}<span><strong>${escapeHTML(user.full_name || user.username || "Unnamed")}${window.RK_VERIFIED_TICK ? window.RK_VERIFIED_TICK.getBadgeHtml(role, user) : (role === "super_admin" ? " <span title=\"Permanent Super Admin Verified\">🏅</span>" : "")}</strong><small>${escapeHTML(user.username || user.id || "")}</small></span></div></td>
       <td data-label="Email">${escapeHTML(user.email || "—")}<small class="p5-user-email-state ${authKnown ? (verified ? "is-verified" : "is-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
       <td data-label="Phone">${escapeHTML(user.phone || "—")}</td>
       <td data-label="Role"><select class="p5-user-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.full_name || user.email || 'member')}" ${isSelf || userListProfileFallback ? "disabled" : ""}>${roleOptions}</select></td>
@@ -1274,34 +1218,6 @@ const uiThemes = [
   { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
   { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
 ];
-
-
-async function toggleUserVerifiedTick(targetUserId, grant) {
-  try {
-    const targetUser = users.find(u => String(u.id) === String(targetUserId));
-    if (targetUser && userRole(targetUser) === "super_admin") {
-      message("Super Admin has a permanent Gold Tick that cannot be removed.");
-      return;
-    }
-    let currentIds = [];
-    const { data: row } = await db.from("site_settings").select("value").eq("key", "verified_tick_ids").maybeSingle();
-    if (row?.value) {
-      currentIds = Array.isArray(row.value) ? row.value.map(String) : JSON.parse(String(row.value) || "[]").map(String);
-    }
-    const idSet = new Set(currentIds);
-    if (grant) idSet.add(String(targetUserId));
-    else idSet.delete(String(targetUserId));
-
-    const nextArr = Array.from(idSet);
-    await saveSiteSetting("verified_tick_ids", nextArr);
-    window.__RK_VERIFIED_TICK_SET = new Set(nextArr);
-    renderUsers();
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    message(grant ? "Verified tick granted to user!" : "Verified tick removed from user.");
-  } catch (err) {
-    message("Tick update failed: " + err.message);
-  }
-}
 
 async function saveSiteSetting(key,value){
   const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
@@ -3269,10 +3185,6 @@ async function loadSettings() {
     renderSiteAdsEditor();
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
-    let vIds = settings.verified_tick_ids;
-    if (typeof vIds === "string") { try { vIds = JSON.parse(vIds || "[]"); } catch { vIds = []; } }
-    window.__RK_VERIFIED_TICK_SET = new Set(Array.isArray(vIds) ? vIds.map(String) : []);
-    renderUsers();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 

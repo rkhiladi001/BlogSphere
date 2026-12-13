@@ -112,9 +112,12 @@
     if (canManageCategories()) features.push(['▦','Category Manager','Create and manage website article categories.','#dbCategoriesPanel']);
     if (isAdminOrSuper()) {
       features.push(['▤','All Articles & Studio','Write, edit and publish stories in the studio.','write.html']);
+      features.push(['▥','Website Analytics','View site traffic, engagement and activity.','phase6-analytics.html']);
     }
     if (isSuperAdmin()) {
-      features.push(['♙','User Management','Manage user accounts and assigned roles.','phase5-admin.html']);
+      features.push(['👑','Super Admin Control Center','Full site management, security, ads, themes & users.','phase5-admin.html']);
+      features.push(['🖼️','Media Gallery (Super Admin)','Browse & manage photos, videos, audio and PDF book folders.','gallery.html']);
+      features.push(['♙','User Management','Manage user accounts and assigned roles.','phase5-admin.html#p5-users']);
       features.push(['🔐','Private Website Vault','Open encrypted website credentials and source archives.','phase5-admin.html#p5-vault']);
       features.push(['⚙','Website Settings','Manage website configuration and announcements.','phase5-admin.html#p5-settings']);
     }
@@ -123,7 +126,8 @@
     if (isWriter()) nav.splice(1,0,['✍','Write Article','write.html']);
     if (canModerate()) nav.push(['✓','Moderation','#dbModerationPanel']);
     if (canManageCategories()) nav.push(['▦','Categories','#dbCategoriesPanel']);
-    if (isSuperAdmin()) nav.push(['🖼️','Gallery','gallery.html'],['▥','Analytics','phase6-analytics.html'],['🔐','Private Vault','phase5-admin.html#p5-vault']);
+    if (isAdminOrSuper()) nav.push(['▥','Analytics','phase6-analytics.html']);
+    if (isSuperAdmin()) nav.push(['👑','Super Admin','phase5-admin.html'],['🖼️','Gallery','gallery.html'],['🔐','Private Vault','phase5-admin.html#p5-vault']);
     $('dbQuickNav').innerHTML = nav.map(([icon,label,href]) => `<a class="db-quick-link" href="${href}"><span class="db-quick-icon">${icon}</span>${escapeHTML(label)}</a>`).join('');
   }
 
