@@ -354,6 +354,248 @@
     renderRunningMessages(DEFAULT_RUNNING_MESSAGES);
     // Load the native header skin last so Origin/iOS page styles never restyle
     // the shared header. This file changes only #siteHeader, not page content.
+    if (!document.getElementById("rkSelfContainedHeaderCss")) {
+      const sc = document.createElement("style");
+      sc.id = "rkSelfContainedHeaderCss";
+      sc.textContent = `
+        #siteHeader.rk-site-header {
+          position: relative !important;
+          z-index: 1200 !important;
+          width: 100% !important;
+          display: block !important;
+          color: #ffffff !important;
+          font-family: inherit !important;
+        }
+        #siteHeader * { box-sizing: border-box; }
+        /* Bar 1: Utility Header */
+        #siteHeader .rk-utility-header {
+          background: var(--rk-part-bg, #071f45) !important;
+          border-bottom: 1px solid rgba(255,255,255,0.14) !important;
+          padding: 6px 14px !important;
+          display: block !important;
+        }
+        #siteHeader .rk-utility-inner {
+          max-width: 1240px !important;
+          margin: 0 auto !important;
+          display: flex !important;
+          justify-content: flex-end !important;
+          align-items: center !important;
+        }
+        #siteHeader .rk-utility-controls {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          gap: 8px !important;
+        }
+        #siteHeader .rk-header-tool,
+        #siteHeader .rk-language-wrap {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 6px !important;
+          padding: 6px 11px !important;
+          border-radius: 10px !important;
+          border: 1px solid rgba(255,255,255,0.22) !important;
+          background: var(--rk-header-button-bg, rgba(255,255,255,0.12)) !important;
+          color: var(--rk-header-button-text, #ffffff) !important;
+          font-size: 12.5px !important;
+          font-weight: 700 !important;
+          cursor: pointer !important;
+          position: relative !important;
+          z-index: 2 !important;
+        }
+        #siteHeader .rk-language-select {
+          background: transparent !important;
+          border: 0 !important;
+          color: #ffffff !important;
+          font-weight: 700 !important;
+          font-size: 12.5px !important;
+          outline: none !important;
+          cursor: pointer !important;
+        }
+        #siteHeader .rk-language-select option {
+          background: #0f2347 !important;
+          color: #ffffff !important;
+        }
+        /* Bar 2: Brand & Account Header */
+        #siteHeader .rk-top-header {
+          background: linear-gradient(135deg, var(--rk-part-bg, #0b2e62) 0%, #15458c 100%) !important;
+          padding: 12px 14px !important;
+          border-bottom: 1px solid rgba(255,255,255,0.14) !important;
+          display: block !important;
+        }
+        #siteHeader .rk-top-inner {
+          max-width: 1240px !important;
+          margin: 0 auto !important;
+          display: flex !important;
+          flex-wrap: wrap !important;
+          justify-content: space-between !important;
+          align-items: center !important;
+          gap: 12px !important;
+        }
+        #siteHeader .rk-brand {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 12px !important;
+          text-decoration: none !important;
+          color: #ffffff !important;
+          position: relative !important;
+          z-index: 2 !important;
+        }
+        #siteHeader .rk-header-logo-img {
+          width: 46px !important;
+          height: 46px !important;
+          border-radius: 12px !important;
+          object-fit: contain !important;
+          display: block !important;
+          background: rgba(255,255,255,0.12) !important;
+          padding: 3px !important;
+          box-shadow: 0 4px 14px rgba(0,0,0,0.25) !important;
+        }
+        #siteHeader .rk-brand-copy {
+          display: flex !important;
+          flex-direction: column !important;
+          line-height: 1.2 !important;
+        }
+        #siteHeader .rk-brand-name {
+          font-size: 20px !important;
+          font-weight: 900 !important;
+          color: #ffffff !important;
+          letter-spacing: 0.2px !important;
+        }
+        #siteHeader .rk-brand-tagline {
+          font-size: 11.5px !important;
+          color: #bfdbfe !important;
+          font-weight: 600 !important;
+        }
+        #siteHeader .rk-account-tools,
+        #siteHeader .rk-auth-area {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 8px !important;
+          position: relative !important;
+          z-index: 2 !important;
+        }
+        #siteHeader .rk-auth-btn {
+          padding: 9px 16px !important;
+          border-radius: 12px !important;
+          border: 1px solid rgba(255,255,255,0.3) !important;
+          background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%) !important;
+          color: #ffffff !important;
+          font-weight: 800 !important;
+          font-size: 13.5px !important;
+          cursor: pointer !important;
+          box-shadow: 0 4px 0 #1e3a8a, 0 8px 18px rgba(0,0,0,0.24) !important;
+        }
+        #siteHeader .rk-signed-in-label {
+          font-size: 11px !important;
+          font-weight: 800 !important;
+          padding: 4px 9px !important;
+          border-radius: 999px !important;
+          background: rgba(255,255,255,0.18) !important;
+          color: #fde047 !important;
+        }
+        #siteHeader .rk-account-name {
+          font-size: 14px !important;
+          font-weight: 800 !important;
+          color: #ffffff !important;
+          display: inline-flex !important;
+          align-items: center !important;
+        }
+        #siteHeader .rk-profile-avatar {
+          width: 36px !important;
+          height: 36px !important;
+          border-radius: 50% !important;
+          object-fit: cover !important;
+          border: 2px solid #ffffff !important;
+          display: inline-flex !important;
+          align-items: center !important;
+          justify-content: center !important;
+          background: #1d4ed8 !important;
+          color: #fff !important;
+          font-weight: 800 !important;
+        }
+        /* Bar 3: Enlarged 3D Navigation Header */
+        #siteHeader .rk-nav-header {
+          background: linear-gradient(180deg, var(--rk-part-bg, #154684) 0%, #0e3263 100%) !important;
+          min-height: 62px !important;
+          padding: 10px 14px !important;
+          border-bottom: 1px solid rgba(255,255,255,0.16) !important;
+          box-shadow: 0 8px 22px rgba(7, 20, 48, 0.22) !important;
+          display: block !important;
+        }
+        #siteHeader .rk-nav-inner {
+          max-width: 1240px !important;
+          margin: 0 auto !important;
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          gap: 10px !important;
+        }
+        #siteHeader .rk-navigation {
+          display: flex !important;
+          flex-wrap: wrap !important;
+          align-items: center !important;
+          gap: 9px !important;
+          width: 100% !important;
+        }
+        #siteHeader .rk-nav-link,
+        #siteHeader .rk-menu-toggle {
+          display: inline-flex !important;
+          align-items: center !important;
+          gap: 6px !important;
+          padding: 10px 16px !important;
+          border-radius: 12px !important;
+          background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.07) 100%) !important;
+          border: 1px solid rgba(255,255,255,0.24) !important;
+          color: #ffffff !important;
+          text-decoration: none !important;
+          font-size: 14px !important;
+          font-weight: 800 !important;
+          box-shadow: 0 3px 0 rgba(5, 16, 40, 0.45) !important;
+          transition: transform 0.14s ease, background 0.14s ease !important;
+          position: relative !important;
+          z-index: 2 !important;
+        }
+        #siteHeader .rk-nav-link:hover,
+        #siteHeader .rk-nav-link.is-active {
+          background: linear-gradient(180deg, #3b82f6 0%, #1d4ed8 100%) !important;
+          border-color: #93c5fd !important;
+          transform: translateY(-1px) !important;
+        }
+        #siteHeader .rk-menu-toggle { display: none !important; }
+        /* Bar 4: Running Ticker */
+        #siteHeader .rk-running-message-bar {
+          display: flex !important;
+          align-items: center !important;
+          background: #0a1f44 !important;
+          color: #ffffff !important;
+          border-bottom: 1px solid rgba(255,255,255,0.12) !important;
+          overflow: hidden !important;
+          min-height: 36px !important;
+        }
+        #siteHeader .rk-running-message-label {
+          background: #f59e0b !important;
+          color: #111827 !important;
+          font-weight: 900 !important;
+          font-size: 11.5px !important;
+          padding: 8px 12px !important;
+          text-transform: uppercase !important;
+          flex-shrink: 0 !important;
+          z-index: 2 !important;
+        }
+        #siteHeader .rk-running-message-viewport {
+          overflow: hidden !important;
+          flex: 1 !important;
+          padding: 6px 12px !important;
+        }
+        #siteHeader .rk-running-message-track {
+          display: inline-flex !important;
+          gap: 32px !important;
+          white-space: nowrap !important;
+        }
+      `;
+      document.head.appendChild(sc);
+    }
     if (!document.getElementById("rkNativeHeaderStyles")) {
       const headerStyles = document.createElement("link");
       headerStyles.id = "rkNativeHeaderStyles";
@@ -361,13 +603,7 @@
       headerStyles.href = "rk-header-native.css?v=20261212-header-3d-design-v2";
       document.head.appendChild(headerStyles);
     }
-    if (!document.getElementById("rkHomeRedesignStyles")) {
-      const designLink = document.createElement("link");
-      designLink.id = "rkHomeRedesignStyles";
-      designLink.rel = "stylesheet";
-      designLink.href = "home-redesign.css";
-      document.head.appendChild(designLink);
-    }
+
     return mount;
   }
 
