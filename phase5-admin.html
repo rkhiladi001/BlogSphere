@@ -372,153 +372,263 @@ Refresh Logs
 <!-- SETTINGS -->
 
 <section id="p5-settings" class="p5-section" hidden>
+  <style>
+    .p5-settings-hero {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
+      padding: 22px 24px; border-radius: 22px; margin-bottom: 22px;
+      background: linear-gradient(135deg, #0d2149 0%, #1d4ed8 58%, #4f46e5 100%);
+      color: #fff; box-shadow: 0 16px 36px rgba(13, 33, 73, 0.18);
+    }
+    .p5-settings-hero h2 { margin: 0 0 4px; color: #fff; font-size: clamp(22px, 3.2vw, 30px); }
+    .p5-settings-hero p { margin: 0; color: #dbeafe; font-size: 13.5px; max-width: 640px; }
 
-<h2>Website Settings</h2>
+    .p5-flash-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 18px;
+      align-items: start;
+    }
+    .p5-flash-card {
+      position: relative;
+      background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+      border: 1px solid #dbe6f8;
+      border-top: 4px solid var(--fc-accent, #1d4ed8);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 12px 30px rgba(15, 35, 71, 0.07);
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+    .p5-flash-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 18px 38px rgba(15, 35, 71, 0.12);
+    }
+    .p5-flash-card.is-wide { grid-column: 1 / -1; }
+    .p5-fc-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px; padding-bottom: 10px; border-bottom: 1px dashed #dce6f7;
+    }
+    .p5-fc-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase;
+      padding: 4px 10px; border-radius: 999px;
+      background: var(--fc-tint, #eef4ff); color: var(--fc-accent, #1d4ed8);
+    }
+    .p5-fc-icon {
+      width: 36px; height: 36px; border-radius: 12px;
+      display: inline-flex; align-items: center; justify-content: center;
+      background: var(--fc-tint, #eef4ff); color: var(--fc-accent, #1d4ed8);
+      font-size: 18px; font-weight: 800; flex-shrink: 0;
+    }
+    .p5-flash-card h3 { margin: 0 0 6px; font-size: 18px; color: #0f2347; }
+    .p5-flash-card > p { margin: 0 0 12px; font-size: 13px; color: #526584; line-height: 1.55; }
 
-<div class="p5-setting">
+    .p5-face-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+      gap: 12px;
+      margin: 14px 0;
+    }
+    .p5-face-card {
+      display: flex; flex-direction: column; gap: 8px; cursor: pointer;
+      padding: 12px; border-radius: 16px; border: 2px solid #dbe6f8;
+      background: #fff; transition: all 0.18s ease; position: relative;
+    }
+    .p5-face-card:has(input:checked) {
+      border-color: #1d4ed8;
+      box-shadow: 0 10px 24px rgba(29, 78, 216, 0.18);
+      transform: translateY(-2px);
+    }
+    .p5-face-card input[type="radio"] {
+      position: absolute; top: 10px; right: 10px; width: 17px; height: 17px; accent-color: #1d4ed8;
+    }
+    .p5-face-preview {
+      height: 66px; border-radius: 11px; padding: 8px;
+      display: flex; flex-direction: column; justify-content: space-between;
+      border: 1px solid rgba(128,128,128,0.22); overflow: hidden;
+    }
+    .p5-face-bar { height: 10px; width: 65%; border-radius: 999px; }
+    .p5-face-box {
+      height: 32px; border-radius: 8px; padding: 5px 7px;
+      display: flex; align-items: center; justify-content: space-between;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.08);
+    }
+    .p5-face-pill { height: 10px; width: 34px; border-radius: 999px; }
+    .p5-face-title { font-weight: 800; font-size: 13.5px; color: #0f2347; }
+    .p5-face-desc { font-size: 11.5px; color: #64748b; line-height: 1.35; }
+  </style>
 
-<label for="p5SiteName">
-Website Name
-</label>
-
-<input
-id="p5SiteName"
-maxlength="100"
-placeholder="RK BlogSphere">
-
-<button
-class="btn"
-data-setting="site_name">
-Save Website Name
-</button>
-
-</div>
-
-<div class="p5-setting">
-
-<label for="p5SiteDescription">
-Website Description
-</label>
-
-<textarea
-id="p5SiteDescription"
-maxlength="1000"
-placeholder="Website description"></textarea>
-
-<button
-class="btn"
-data-setting="site_description">
-Save Description
-</button>
-
-</div>
-
-<div class="p5-setting">
-
-<label for="p5ContactEmail">
-Contact Email
-</label>
-
-<input
-id="p5ContactEmail"
-type="email"
-maxlength="254"
-placeholder="Contact email">
-
-<button
-class="btn"
-data-setting="contact_email">
-Save Contact Email
-</button>
-
-</div>
-
-
-<section class="p5-setting p5-registration-setting" aria-labelledby="p5RegistrationTitle">
-  <h3 id="p5RegistrationTitle">Public Registration Control</h3>
-  <p>Turn new public account registrations ON or OFF. Existing users can still sign in when registration is OFF. Supabase also enforces this setting on new auth user creation after the included SQL migration is installed.</p>
-  <label class="p5-registration-toggle"><input id="p5RegistrationEnabled" type="checkbox" checked> <span><strong>Allow new registrations</strong><small>ON: visitors can create accounts. OFF: new public signups are blocked.</small></span></label>
-  <button class="btn" id="p5SaveRegistrationStatus" type="button">Save Registration Setting</button>
-  <p id="p5RegistrationStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
-</section>
-
-<div class="p5-setting"><h3>Website Logo Upload</h3><p>Upload PNG, JPG, SVG or WebP (max 2 MB). One saved logo updates the header, footer, login page and other site logo locations. Uses Supabase Storage bucket <code>rk-website-assets</code>.</p><input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml"><button class="btn" id="p5UploadLogo" type="button">Upload Logo</button><div id="p5LogoPreview"></div></div>
-<div class="p5-setting"><h3>Website Colors</h3><label>Header color <input type="color" id="p5HeaderColor" value="#111827"></label><label>Footer color <input type="color" id="p5FooterColor" value="#111827"></label><label>Text color <input type="color" id="p5TextColor" value="#172033"></label><label>Page background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label><label>Primary color <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label><button class="btn" id="p5SaveColors" type="button">Save Website Colors</button></div>
-
-<section class="p5-setting p5-header-design-studio" aria-labelledby="p5HeaderDesignTitle">
-  <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN CONTROL</span><h3 id="p5HeaderDesignTitle">3D Header Design Studio</h3><p>Customize all three shared header bars, 3D button colours, logo/name outline animations and brand backplates. Changes are saved for the whole website.</p></div><span class="p5-section-icon">✦</span></div>
-  <div class="p5-header-design-grid">
-    <fieldset><legend>1. Mini Utility Header</legend><label>Background colour<input type="color" id="p5UtilityHeaderColor" value="#071f45"></label><label>Header style<select id="p5UtilityHeaderStyle"><option value="solid">Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-    <fieldset><legend>2. Website Brand Header</legend><label>Background colour<input type="color" id="p5BrandHeaderColor" value="#0b2e62"></label><label>Header style<select id="p5BrandHeaderStyle"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-    <fieldset><legend>3. Navigation Header</legend><label>Background colour<input type="color" id="p5NavHeaderColor" value="#123d73"></label><label>Header style<select id="p5NavHeaderStyle"><option value="solid" selected>Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-    <fieldset><legend>3D Header Buttons</legend><label>Normal background<input type="color" id="p5HeaderButtonColor" value="#164276"></label><label>Tap / pressed background<input type="color" id="p5HeaderButtonPressedColor" value="#0b2d58"></label><label>Button text<input type="color" id="p5HeaderButtonTextColor" value="#ffffff"></label></fieldset>
-    <fieldset><legend>Website Logo Effects</legend><label>Outline animation<select id="p5LogoAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="float">Floating glow</option></select></label><label>Outline colour<input type="color" id="p5LogoOutlineColor" value="#75d5ff"></label><label>Logo background colour<input type="color" id="p5LogoBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5LogoBackgroundTransparent" checked> Remove logo background</label></fieldset>
-    <fieldset><legend>Website Name Effects</legend><label>Outline animation<select id="p5NameAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="shimmer">Shimmer</option></select></label><label>Outline colour<input type="color" id="p5NameOutlineColor" value="#ffd166"></label><label>Name background colour<input type="color" id="p5NameBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5NameBackgroundTransparent" checked> Remove name background</label></fieldset>
-    <fieldset><legend>QR Flash Card Style</legend><label>QR card design<select id="p5QrCardStyle"><option value="royal">Royal blue</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="midnight">Midnight</option></select></label><p class="p5-header-design-help">Share and Download will use the same branded card, including the current website logo, name and link.</p></fieldset>
+  <div class="p5-settings-hero">
+    <div>
+      <h2>Website Management Studio</h2>
+      <p>Configure site identity, access rules, 3D header, monetization ads, and 10 complete page &amp; login face designs from modular flash cards.</p>
+    </div>
+    <button id="p5LoadSettings" class="btn" style="background:#fff;color:#0f2347;font-weight:800;" type="button">↻ Reload All Cards</button>
   </div>
-  <div class="p5-header-design-actions"><button class="btn" id="p5SaveHeaderAppearance" type="button">Save Header Design</button><button class="btn secondary" id="p5ResetHeaderAppearance" type="button">Reset Header Design</button><small>Changes are stored in the existing site_settings table. No new SQL table is required.</small></div>
-</section>
 
-<section class="p5-link-manager p5-setting" aria-labelledby="p5UsefulLinksTitle">
-  <div class="p5-vault-heading"><div><span class="p5-eyebrow">SHARED RESOURCES</span><h3 id="p5UsefulLinksTitle">Useful Website Links</h3><p>These links appear in the public website footer for all visitors.</p></div><span class="p5-section-icon">↗</span></div>
-  <div class="p5-link-entry-grid">
-    <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
-    <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-    <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
-  </div>
-  <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
-  <div class="p5-link-save-row"><small>Review the titles and URLs before publishing.</small><button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button></div>
-</section>
-<section class="p5-link-manager p5-setting" aria-labelledby="p5TickerTitle">
-  <div class="p5-vault-heading"><div><span class="p5-eyebrow">PUBLIC HEADER STRIP</span><h3 id="p5TickerTitle">Running Announcement Bar</h3><p>Messages and optional links scroll below the website header on every page, whether visitors are signed in or signed out.</p></div><span class="p5-section-icon">〰</span></div>
-  <div class="p5-ticker-entry-grid">
-    <label>Message / Announcement<input id="p5TickerText" maxlength="160" placeholder="Example: New articles are published every week"></label>
-    <label>Optional Link URL<input id="p5TickerUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-    <button class="btn" id="p5AddTickerItem" type="button">＋ Add Message</button>
-  </div>
-  <div id="p5TickerItemsList" class="p5-ticker-items-list"><p class="p5-muted">No announcements added yet.</p></div>
-  <div class="p5-link-save-row"><small>Saved messages run continuously below the shared header on public pages. Refresh a page to see the latest updates.</small><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
-</section>
-<section class="p5-link-manager p5-setting" aria-labelledby="p5AdsTitle">
-  <div class="p5-vault-heading"><div><span class="p5-eyebrow">MONETIZATION</span><h3 id="p5AdsTitle">Advertisement Manager</h3><p>Upload image or video advertisements, or configure Google AdSense. Choose where each ad appears and enable or pause it at any time.</p></div><span class="p5-section-icon">▣</span></div>
-  <div class="p5-ads-editor-grid">
-    <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner promotion"></label>
-    <label>Ad Type<select id="p5AdType"><option value="image">Image / Banner Ad</option><option value="video">Video Advertisement</option><option value="adsense">Google AdSense</option></select></label>
-    <label>Placement<select id="p5AdPlacement"><option value="header">Below running message / header</option><option value="home">Homepage after hero</option><option value="article">Articles page</option><option value="footer">Above website footer</option></select></label>
-    <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish this ad</label>
-  </div>
-  <div id="p5ImageAdFields" class="p5-ads-detail-grid">
-    <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="Paste image URL or upload an image"></label>
-    <label>Upload image file<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
-    <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF or AVIF · Max 10 MB</small></div>
-    <label>Image description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
-  </div>
-  <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
-    <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="Paste video URL or upload a video"></label>
-    <label>Upload video file<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
-    <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM or MOV · Max 50 MB</small></div>
-    <label>Video description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video advertisement"></label>
-  </div>
-  <div id="p5AdTargetFields" class="p5-ads-detail-grid">
-    <label>Click-through URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
-  </div>
-  <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
-    <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456" inputmode="text"></label>
-    <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
-  </div>
-  <p class="p5-ads-safety-note">Upload images or videos directly to the dedicated rk-ad-media storage bucket, or paste an HTTPS media URL. Custom HTML/JavaScript ad code is not accepted. AdSense units require an approved Google publisher account and valid ad slot. Uploaded videos use playback controls and do not autoplay with sound.</p>
-  <button class="btn" id="p5AddAd" type="button">＋ Add Advertisement</button>
-  <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
-  <div class="p5-link-save-row"><small>Up to 20 ad entries. Changes are published after saving.</small><button class="btn" id="p5SaveAds" type="button">Save Advertisements</button></div>
-</section>
-<div class="p5-setting"><h3>Website UI Design</h3><p>Choose one of 10 design themes. The theme is saved as a website setting.</p><div id="p5ThemeGrid" class="p5-theme-grid"></div><button class="btn" id="p5SaveTheme" type="button">Save UI Design</button></div>
+  <div class="p5-flash-grid">
 
-<button
-id="p5LoadSettings"
-class="btn secondary">
-Load Saved Settings
-</button>
+    <article class="p5-flash-card" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Identity · 01</span><span class="p5-fc-icon">🏷️</span></div>
+      <h3>Website Name</h3>
+      <p>Displayed in the shared header, footer copyright, browser tab, and QR share flashcard.</p>
+      <label for="p5SiteName">Brand Title</label>
+      <input id="p5SiteName" maxlength="100" placeholder="RK BlogSphere">
+      <button class="btn" data-setting="site_name" style="margin-top:10px;">Save Website Name</button>
+    </article>
 
+    <article class="p5-flash-card" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">SEO &amp; Tagline · 02</span><span class="p5-fc-icon">📝</span></div>
+      <h3>Website Description</h3>
+      <p>Used as the public meta description and brand summary across search &amp; footer blocks.</p>
+      <label for="p5SiteDescription">Public Summary</label>
+      <textarea id="p5SiteDescription" maxlength="1000" rows="3" placeholder="Website description"></textarea>
+      <button class="btn" data-setting="site_description" style="margin-top:10px;">Save Description</button>
+    </article>
+
+    <article class="p5-flash-card" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Support · 03</span><span class="p5-fc-icon">✉️</span></div>
+      <h3>Official Contact Email</h3>
+      <p>Displayed on contact sections and used for editorial &amp; reader inquiries.</p>
+      <label for="p5ContactEmail">Support Email Address</label>
+      <input id="p5ContactEmail" type="email" maxlength="254" placeholder="Contact email">
+      <button class="btn" data-setting="contact_email" style="margin-top:10px;">Save Contact Email</button>
+    </article>
+
+    <article class="p5-flash-card p5-registration-setting" style="--fc-accent:#16a34a;--fc-tint:#f0fdf4;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Access Gate · 04</span><span class="p5-fc-icon">🛡️</span></div>
+      <h3 id="p5RegistrationTitle">Public Registration Control</h3>
+      <p>Turn new public signups ON or OFF. Existing accounts can always sign in normally.</p>
+      <label class="p5-registration-toggle">
+        <input id="p5RegistrationEnabled" type="checkbox" checked>
+        <span><strong>Allow new registrations</strong><small>ON: public signups open. OFF: signups locked.</small></span>
+      </label>
+      <button class="btn" id="p5SaveRegistrationStatus" type="button" style="margin-top:10px;">Save Registration Setting</button>
+      <p id="p5RegistrationStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
+    </article>
+
+    <article class="p5-flash-card" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Brand Media · 05</span><span class="p5-fc-icon">🖼️</span></div>
+      <h3>Website Logo Studio</h3>
+      <p>Upload PNG, JPG, SVG or WebP (max 2 MB) to update header, footer, login page &amp; QR cards.</p>
+      <input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+      <button class="btn" id="p5UploadLogo" type="button" style="margin-top:10px;">Upload &amp; Apply Logo</button>
+      <div id="p5LogoPreview" style="margin-top:10px;"></div>
+    </article>
+
+    <article class="p5-flash-card" style="--fc-accent:#db2777;--fc-tint:#fdf2f8;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Fine Palette · 06</span><span class="p5-fc-icon">🎨</span></div>
+      <h3>Custom Brand Colors</h3>
+      <p>Override individual header, footer, background, text, and primary accent colors.</p>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+        <label>Header <input type="color" id="p5HeaderColor" value="#111827"></label>
+        <label>Footer <input type="color" id="p5FooterColor" value="#111827"></label>
+        <label>Text <input type="color" id="p5TextColor" value="#172033"></label>
+        <label>Background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label>
+        <label>Primary <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label>
+      </div>
+      <button class="btn" id="p5SaveColors" type="button" style="margin-top:12px;">Save Custom Colors</button>
+    </article>
+
+    <article class="p5-flash-card is-wide" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Global Appearance · 07</span><span class="p5-fc-icon">✨</span></div>
+      <h3>Website Pages Face Design (10 Complete Styles)</h3>
+      <p>Select one of 10 complete visual face styles for all website pages (Home, Articles, Reader, Dashboard, Moderation, Account &amp; Admin). Changes apply across the entire site.</p>
+      <div id="p5ThemeGrid" class="p5-face-grid"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
+        <button class="btn" id="p5SaveTheme" type="button">Apply &amp; Save Website Page Design</button>
+        <small style="color:#64748b;">Instant live preview + saved globally in <code>site_settings</code>.</small>
+      </div>
+    </article>
+
+    <article class="p5-flash-card is-wide" style="--fc-accent:#ea580c;--fc-tint:#fff7ed;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Authentication Face · 08</span><span class="p5-fc-icon">🔐</span></div>
+      <h3>Login &amp; Sign-Up Page Face Design (10 Complete Styles)</h3>
+      <p>Choose an independent visual face style specifically for the Login, Registration &amp; 2FA Verification page (<code>login.html</code>), or match it with your main website theme.</p>
+      <div id="p5LoginThemeGrid" class="p5-face-grid"></div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
+        <button class="btn" id="p5SaveLoginTheme" type="button">Apply &amp; Save Login Page Design</button>
+        <a class="btn secondary" href="login.html" target="_blank" rel="noopener">Preview Login Page ↗</a>
+      </div>
+    </article>
+
+    <article class="p5-flash-card is-wide p5-header-design-studio" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">3D Header Engine · 09</span><span class="p5-fc-icon">✦</span></div>
+      <h3 id="p5HeaderDesignTitle">3D Header &amp; QR Flashcard Studio</h3>
+      <p>Customize all three shared header bars, 3D button colours, logo/name outline animations and QR share card theme.</p>
+      <div class="p5-header-design-grid">
+        <fieldset><legend>1. Mini Utility Header</legend><label>Background colour<input type="color" id="p5UtilityHeaderColor" value="#071f45"></label><label>Header style<select id="p5UtilityHeaderStyle"><option value="solid">Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+        <fieldset><legend>2. Website Brand Header</legend><label>Background colour<input type="color" id="p5BrandHeaderColor" value="#0b2e62"></label><label>Header style<select id="p5BrandHeaderStyle"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+        <fieldset><legend>3. Navigation Header</legend><label>Background colour<input type="color" id="p5NavHeaderColor" value="#123d73"></label><label>Header style<select id="p5NavHeaderStyle"><option value="solid" selected>Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+        <fieldset><legend>3D Header Buttons</legend><label>Normal background<input type="color" id="p5HeaderButtonColor" value="#164276"></label><label>Tap / pressed background<input type="color" id="p5HeaderButtonPressedColor" value="#0b2d58"></label><label>Button text<input type="color" id="p5HeaderButtonTextColor" value="#ffffff"></label></fieldset>
+        <fieldset><legend>Website Logo Effects</legend><label>Outline animation<select id="p5LogoAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="float">Floating glow</option></select></label><label>Outline colour<input type="color" id="p5LogoOutlineColor" value="#75d5ff"></label><label>Logo background colour<input type="color" id="p5LogoBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5LogoBackgroundTransparent" checked> Remove logo background</label></fieldset>
+        <fieldset><legend>Website Name Effects</legend><label>Outline animation<select id="p5NameAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="shimmer">Shimmer</option></select></label><label>Outline colour<input type="color" id="p5NameOutlineColor" value="#ffd166"></label><label>Name background colour<input type="color" id="p5NameBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5NameBackgroundTransparent" checked> Remove name background</label></fieldset>
+        <fieldset><legend>QR Flash Card Style</legend><label>QR card design<select id="p5QrCardStyle"><option value="royal">Royal blue</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="midnight">Midnight</option></select></label><p class="p5-header-design-help">Share and Download use the same branded card with logo, name and link.</p></fieldset>
+      </div>
+      <div class="p5-header-design-actions"><button class="btn" id="p5SaveHeaderAppearance" type="button">Save Header Design</button><button class="btn secondary" id="p5ResetHeaderAppearance" type="button">Reset Header Design</button></div>
+    </article>
+
+    <article class="p5-flash-card p5-link-manager" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Footer Links · 10</span><span class="p5-fc-icon">↗</span></div>
+      <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
+      <p>External resource buttons displayed in the public website footer.</p>
+      <div class="p5-link-entry-grid">
+        <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
+        <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+        <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
+      </div>
+      <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
+      <div class="p5-link-save-row"><button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button></div>
+    </article>
+
+    <article class="p5-flash-card p5-link-manager" style="--fc-accent:#d97706;--fc-tint:#fffbeb;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Live Ticker · 11</span><span class="p5-fc-icon">📢</span></div>
+      <h3 id="p5TickerTitle">Running Announcement Bar</h3>
+      <p>Scrolling updates bar displayed below the header on all pages.</p>
+      <div class="p5-ticker-entry-grid">
+        <label>Message<input id="p5TickerText" maxlength="160" placeholder="Example: New articles published every week"></label>
+        <label>Optional Link URL<input id="p5TickerUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+        <button class="btn" id="p5AddTickerItem" type="button">＋ Add Message</button>
+      </div>
+      <div id="p5TickerItemsList" class="p5-ticker-items-list"><p class="p5-muted">No announcements added yet.</p></div>
+      <div class="p5-link-save-row"><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
+    </article>
+
+    <article class="p5-flash-card is-wide p5-link-manager" style="--fc-accent:#9333ea;--fc-tint:#faf5ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Monetization · 12</span><span class="p5-fc-icon">▣</span></div>
+      <h3 id="p5AdsTitle">Advertisement Manager</h3>
+      <p>Upload image/video ads or configure Google AdSense across header, homepage, article, and footer slots.</p>
+      <div class="p5-ads-editor-grid">
+        <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner promotion"></label>
+        <label>Ad Type<select id="p5AdType"><option value="image">Image / Banner Ad</option><option value="video">Video Advertisement</option><option value="adsense">Google AdSense</option></select></label>
+        <label>Placement<select id="p5AdPlacement"><option value="header">Below running message / header</option><option value="home">Homepage after hero</option><option value="article">Articles page</option><option value="footer">Above website footer</option></select></label>
+        <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish this ad</label>
+      </div>
+      <div id="p5ImageAdFields" class="p5-ads-detail-grid">
+        <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="Paste image URL or upload an image"></label>
+        <label>Upload image file<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF or AVIF · Max 10 MB</small></div>
+        <label>Image description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
+      </div>
+      <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
+        <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="Paste video URL or upload a video"></label>
+        <label>Upload video file<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM or MOV · Max 50 MB</small></div>
+        <label>Video description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video advertisement"></label>
+      </div>
+      <div id="p5AdTargetFields" class="p5-ads-detail-grid">
+        <label>Click-through URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
+      </div>
+      <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
+        <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456" inputmode="text"></label>
+        <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
+      </div>
+      <p class="p5-ads-safety-note">Upload images or videos directly to the dedicated rk-ad-media storage bucket, or paste an HTTPS media URL. Custom HTML/JavaScript ad code is not accepted.</p>
+      <button class="btn" id="p5AddAd" type="button">＋ Add Advertisement</button>
+      <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
+      <div class="p5-link-save-row"><small>Up to 20 ad entries.</small><button class="btn" id="p5SaveAds" type="button">Save Advertisements</button></div>
+    </article>
+
+  </div>
 </section>
 
 <!-- PRIVATE VAULT: Super Admin only; encrypted credentials and source archives -->
@@ -715,8 +825,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-mpin-v1"></script>
-<script src="phase5-admin.js?v=20261213-security-mpin-tab-v3"></script>
+<script src="phase5-admin.js?v=20261213-flashcards-themes-v4"></script>
 
-<script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
+<script src="common-header.js?v=20261213-face-themes-v4"></script>
 </body>
 </html>

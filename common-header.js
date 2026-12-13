@@ -1429,7 +1429,7 @@
     // Run independent public RPCs and the small settings query concurrently.
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
-      "site_name", "site_logo_url", "ui_theme", "header_color", "footer_color",
+      "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance"
     ];
     const results = await Promise.allSettled([
@@ -1486,14 +1486,57 @@
       neon: ["#11121c", "#a855f7", "#222337", "#f8fafc"]
     };
 
-    const theme = themeMap[settingValue(settings.ui_theme)];
+    const isAuthPage = ["login.html", "reset-password.html"].includes(currentPage());
+    const activeThemeId = isAuthPage
+      ? (settingValue(settings.login_ui_theme) || settingValue(settings.ui_theme))
+      : settingValue(settings.ui_theme);
+
+    const theme = themeMap[activeThemeId];
     if (theme) {
-      document.documentElement.dataset.rkTheme = settingValue(settings.ui_theme);
+      document.documentElement.dataset.rkTheme = activeThemeId;
       document.documentElement.style.setProperty("--rk-custom-background_color", theme[0]);
       document.documentElement.style.setProperty("--rk-custom-primary_color", theme[1]);
+      document.documentElement.style.setProperty("--rk-custom-surface_color", theme[2]);
       document.documentElement.style.setProperty("--rk-custom-text_color", theme[3]);
       document.body.style.backgroundColor = theme[0];
       document.body.style.color = theme[3];
+
+      let faceStyle = document.getElementById("rkDynamicFaceThemeStyle");
+      if (!faceStyle) {
+        faceStyle = document.createElement("style");
+        faceStyle.id = "rkDynamicFaceThemeStyle";
+        document.head.appendChild(faceStyle);
+      }
+      const isDarkFace = ["dark", "neon"].includes(activeThemeId);
+      const cardBorder = activeThemeId === "neon"
+        ? "1px solid rgba(168,85,247,0.48)"
+        : (isDarkFace ? "1px solid rgba(148,163,184,0.24)" : "1px solid rgba(15,35,71,0.10)");
+      const cardShadow = activeThemeId === "neon"
+        ? "0 18px 42px rgba(168,85,247,0.22)"
+        : "0 14px 34px rgba(15,35,71,0.08)";
+
+      faceStyle.textContent = `
+        body { background: ${theme[0]} !important; color: ${theme[3]} !important; }
+        .card, .p2-card, .p3-container, .p4-card, .p5-card, .p5-flash-card, .p5-stat, .mod-card, .mod-stat-card,
+        .auth-card, .login-card, .rk-auth-card, main form, section.card {
+          background: ${theme[2]} !important;
+          color: ${theme[3]} !important;
+          border: ${cardBorder} !important;
+          box-shadow: ${cardShadow} !important;
+        }
+        .btn:not(.secondary), button[type="submit"] {
+          background: ${theme[1]} !important;
+          border-color: ${theme[1]} !important;
+        }
+        ${isDarkFace ? `
+          input, select, textarea {
+            background: rgba(15,23,42,0.78) !important;
+            color: #f8fafc !important;
+            border-color: rgba(148,163,184,0.35) !important;
+          }
+          h1, h2, h3, h4, label, strong { color: ${theme[3]} !important; }
+        ` : ""}
+      `;
     }
 
     ["header_color", "footer_color", "text_color", "background_color", "primary_color"].forEach(key => {
