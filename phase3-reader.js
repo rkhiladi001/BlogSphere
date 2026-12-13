@@ -26,15 +26,8 @@
   $("p3-year").textContent =
     new Date().getFullYear();
 
-  const postId = new URLSearchParams(
-    location.search
-  ).get("id");
-
-  if (!postId) {
-    $("p3-status").textContent =
-      "Article ID is missing.";
-    return;
-  }
+  const params = new URLSearchParams(location.search);
+  let postId = params.get("id") || params.get("article");
 
   function safeContent(html) {
     const doc = new DOMParser().parseFromString(
@@ -152,20 +145,28 @@
   }
 
   async function loadPost() {
-    const result = await db
+    let query = db
       .from("posts")
       .select("*")
-      .eq("id", postId)
-      .eq("status", "published")
-      .maybeSingle();
+      .eq("status", "published");
+
+    if (postId) {
+      query = query.eq("id", postId);
+    } else {
+      query = query.order("created_at", { ascending: false }).limit(1);
+    }
+
+    const result = await query.maybeSingle();
 
     if (result.error || !result.data) {
-      $("p3-status").textContent =
-        "Article not found or unavailable.";
+      $("p3-status").textContent = postId
+        ? "Article not found or unavailable."
+        : "No published articles are available yet.";
       return false;
     }
 
     post = result.data;
+    postId = post.id;
 
     return true;
   }
