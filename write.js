@@ -54,15 +54,84 @@
     } catch (_) {}
   }
 
+  function isVideoUrl(url) {
+    return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || ""));
+  }
+
   function updateCoverPreview() {
     const url = ($("rkCoverUrl")?.value || "").trim();
     const box = $("rkCoverPreviewBox");
     if (!box) return;
     if (url && /^https?:\/\//i.test(url)) {
-      box.innerHTML = `<img src="${url.replace(/"/g, "&quot;")}" alt="Cover preview">`;
+      const safe = url.replace(/"/g, "&quot;");
+      if (isVideoUrl(url)) {
+        box.innerHTML = `<video src="${safe}" controls playsinline preload="metadata"></video>`;
+      } else {
+        box.innerHTML = `<img src="${safe}" alt="Cover preview">`;
+      }
     } else {
-      box.innerHTML = `<span style="font-size:12.5px;color:#64748b;">No cover image selected yet</span>`;
+      box.innerHTML = `<span style="font-size:12.5px;color:#64748b;">No cover media selected yet</span>`;
     }
+  }
+
+  async function uploadStudioMediaFile(file, folderTag = "article") {
+    const isVid = String(file.type || "").startsWith("video/");
+    const maxBytes = isVid ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
+    if (file.size <= 0 || file.size > maxBytes) {
+      throw new Error(`${isVid ? "Video" : "Image"} must be smaller than ${isVid ? "50 MB" : "10 MB"}.`);
+    }
+    const ext = (file.name.split(".").pop() || (isVid ? "mp4" : "jpg")).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `${currentUser.id}/${folderTag}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+
+    // Primary bucket: blog-images; fallback bucket: rk-ad-media
+    let bucket = "blog-images";
+    let up = await db.storage.from(bucket).upload(path, file, {
+      contentType: file.type || undefined,
+      upsert: false
+    });
+    if (up.error) {
+      bucket = "rk-ad-media";
+      const altPath = `articles/${path}`;
+      const up2 = await db.storage.from(bucket).upload(altPath, file, {
+        contentType: file.type || undefined,
+        upsert: false
+      });
+      if (up2.error) throw up.error;
+      const pub2 = db.storage.from(bucket).getPublicUrl(altPath).data?.publicUrl;
+      if (!pub2) throw new Error("Could not generate public media URL.");
+      return { url: pub2, isVideo: isVid };
+    }
+    const pub = db.storage.from(bucket).getPublicUrl(path).data?.publicUrl;
+    if (!pub) throw new Error("Could not generate public media URL.");
+    return { url: pub, isVideo: isVid };
+  }
+
+  function insertHtmlAtCursor(html) {
+    const editor = $("rkRichEditor");
+    if (!editor) return;
+    editor.focus();
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const temp = document.createElement("div");
+      temp.innerHTML = html;
+      const frag = document.createDocumentFragment();
+      let lastNode = null;
+      while (temp.firstChild) {
+        lastNode = frag.appendChild(temp.firstChild);
+      }
+      range.insertNode(frag);
+      if (lastNode) {
+        range.setStartAfter(lastNode);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } else {
+      editor.insertAdjacentHTML("beforeend", html);
+    }
+    updateMetricsAndAutosave();
   }
 
   function setupToolbar() {
@@ -90,12 +159,53 @@
       updateMetricsAndAutosave();
     });
 
+    $("rkUploadInlineImgBtn")?.addEventListener("click", () => {
+      $("rkInlineImgFile")?.click();
+    });
+    $("rkInlineImgFile")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showAlert("Uploading photo into article...");
+        const { url } = await uploadStudioMediaFile(file, "inline-img");
+        const safe = url.replace(/"/g, "&quot;");
+        insertHtmlAtCursor(`<p><img src="${safe}" alt="Article photo" loading="lazy"></p><p><br></p>`);
+        showAlert("Photo uploaded and inserted into your article!");
+      } catch (err) {
+        showAlert("Photo upload failed: " + err.message, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    $("rkUploadInlineVidBtn")?.addEventListener("click", () => {
+      $("rkInlineVidFile")?.click();
+    });
+    $("rkInlineVidFile")?.addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        showAlert("Uploading video into article (please wait)...");
+        const { url } = await uploadStudioMediaFile(file, "inline-vid");
+        const safe = url.replace(/"/g, "&quot;");
+        insertHtmlAtCursor(`<p><video src="${safe}" controls playsinline preload="metadata"></video></p><p><br></p>`);
+        showAlert("Video uploaded and embedded into your article!");
+      } catch (err) {
+        showAlert("Video upload failed: " + err.message, true);
+      } finally {
+        e.target.value = "";
+      }
+    });
+
     $("rkInsertInlineImgBtn")?.addEventListener("click", () => {
-      const url = prompt("Enter image URL (https://...):");
+      const url = prompt("Enter Image or Video URL (https://...):");
       if (!url || !/^https?:\/\//i.test(url.trim())) return;
-      $("rkRichEditor")?.focus();
-      document.execCommand("insertImage", false, url.trim());
-      updateMetricsAndAutosave();
+      const clean = url.trim().replace(/"/g, "&quot;");
+      if (isVideoUrl(clean)) {
+        insertHtmlAtCursor(`<p><video src="${clean}" controls playsinline preload="metadata"></video></p><p><br></p>`);
+      } else {
+        insertHtmlAtCursor(`<p><img src="${clean}" alt="Article media" loading="lazy"></p><p><br></p>`);
+      }
     });
   }
 
@@ -183,23 +293,16 @@
 
   async function uploadCoverImage() {
     const file = $("rkCoverFile")?.files?.[0];
-    if (!file) { showAlert("Choose a cover image file first.", true); return; }
-    if (file.size > 5 * 1024 * 1024) { showAlert("Cover image must be under 5 MB.", true); return; }
+    if (!file) { showAlert("Choose a cover photo or video file first.", true); return; }
     try {
-      showAlert("Uploading cover image...");
-      const ext = (file.name.split(".").pop() || "jpg").toLowerCase();
-      const path = `${currentUser.id}/cover-${Date.now()}.${ext}`;
-      const { error: upErr } = await db.storage.from("blog-images").upload(path, file, {
-        contentType: file.type, upsert: false
-      });
-      if (upErr) throw upErr;
-      const url = db.storage.from("blog-images").getPublicUrl(path).data?.publicUrl;
-      if (!url) throw new Error("Public URL could not be generated.");
+      const isVid = String(file.type || "").startsWith("video/");
+      showAlert(`Uploading cover ${isVid ? "video" : "photo"}...`);
+      const { url } = await uploadStudioMediaFile(file, "cover");
       $("rkCoverUrl").value = url;
       $("rkCoverFile").value = "";
       updateCoverPreview();
       updateMetricsAndAutosave();
-      showAlert("Cover image uploaded and attached!");
+      showAlert(`Cover ${isVid ? "video" : "photo"} uploaded and attached!`);
     } catch (e) {
       showAlert("Cover upload failed: " + e.message, true);
     }
@@ -267,12 +370,22 @@
     $("rkPreviewTitle").textContent = title;
     $("rkPreviewMeta").textContent = `${words} words · ~${Math.max(1, Math.ceil(words / 200))} min read`;
     $("rkPreviewBody").innerHTML = body;
+    const wrap = $("rkPreviewCoverWrap");
     const img = $("rkPreviewCover");
+    const vid = $("rkPreviewCoverVideo");
     if (cover && /^https?:\/\//i.test(cover)) {
-      img.src = cover;
-      img.hidden = false;
+      if (wrap) wrap.hidden = false;
+      if (isVideoUrl(cover)) {
+        if (img) img.hidden = true;
+        if (vid) { vid.src = cover; vid.hidden = false; }
+      } else {
+        if (vid) { vid.pause?.(); vid.hidden = true; }
+        if (img) { img.src = cover; img.hidden = false; }
+      }
     } else {
-      img.hidden = true;
+      if (wrap) wrap.hidden = true;
+      if (img) img.hidden = true;
+      if (vid) { vid.pause?.(); vid.hidden = true; }
     }
     $("rkPreviewModal").hidden = false;
   }

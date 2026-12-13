@@ -148,10 +148,11 @@
       overflow-x: auto;
       font-family: monospace;
     }
-    .rk-rich-editor img {
+    .rk-rich-editor img, .rk-rich-editor video {
       max-width: 100%;
-      border-radius: 12px;
-      margin: 10px 0;
+      border-radius: 14px;
+      margin: 12px 0;
+      display: block;
     }
 
     .rk-studio-actions {
@@ -184,11 +185,13 @@
       text-align: center;
       padding: 10px;
     }
-    .rk-cover-preview img {
+    .rk-cover-preview img, .rk-cover-preview video {
       max-width: 100%;
-      max-height: 180px;
+      max-height: 190px;
       border-radius: 10px;
       object-fit: cover;
+      display: block;
+      margin: 0 auto;
     }
     .rk-draft-item {
       padding: 12px;
@@ -293,9 +296,13 @@
             <button type="button" class="rk-tb-btn" data-block="BLOCKQUOTE" title="Quote Block">❝ Quote</button>
             <button type="button" class="rk-tb-btn" data-block="PRE" title="Code Block">&lt;/&gt; Code</button>
             <button type="button" class="rk-tb-btn" id="rkInsertLinkBtn" title="Insert Link">🔗 Link</button>
-            <button type="button" class="rk-tb-btn" id="rkInsertInlineImgBtn" title="Insert Image URL">🖼️ Image</button>
+            <button type="button" class="rk-tb-btn" id="rkUploadInlineImgBtn" title="Upload Photo into Article">📷 Upload Photo</button>
+            <button type="button" class="rk-tb-btn" id="rkUploadInlineVidBtn" title="Upload Video into Article">🎬 Upload Video</button>
+            <button type="button" class="rk-tb-btn" id="rkInsertInlineImgBtn" title="Insert Media via URL">🌐 Media URL</button>
             <button type="button" class="rk-tb-btn" data-cmd="removeFormat" title="Clear Formatting">✕ Clear</button>
           </div>
+          <input type="file" id="rkInlineImgFile" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" hidden>
+          <input type="file" id="rkInlineVidFile" accept="video/mp4,video/webm,video/quicktime" hidden>
           <div id="rkRichEditor" class="rk-rich-editor" contenteditable="true" data-placeholder="Start writing your article here... Use the toolbar above for headings, lists, quotes, code blocks, links, and images."></div>
 
           <div class="rk-studio-actions">
@@ -310,14 +317,14 @@
       <!-- RIGHT: COVER MEDIA, SEO TAGS & MY ARTICLES -->
       <div>
         <section class="rk-studio-card">
-          <h3>🖼️ Cover Image &amp; Media</h3>
-          <label class="rk-studio-label" for="rkCoverUrl">Cover Image URL (HTTPS)</label>
-          <input id="rkCoverUrl" class="rk-studio-input" type="url" placeholder="https://example.com/banner.jpg">
-          <label class="rk-studio-label" for="rkCoverFile">Or Upload Cover Photo (Max 5 MB)</label>
-          <input id="rkCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/avif">
-          <button type="button" id="rkUploadCoverBtn" class="rk-btn-secondary" style="margin-top:8px;width:100%;">⬆ Upload Cover Image</button>
+          <h3>🖼️ Cover Photo / Video</h3>
+          <label class="rk-studio-label" for="rkCoverUrl">Cover Image or Video URL (HTTPS)</label>
+          <input id="rkCoverUrl" class="rk-studio-input" type="url" placeholder="https://example.com/banner.jpg or .mp4">
+          <label class="rk-studio-label" for="rkCoverFile">Upload Cover Photo (Max 10 MB) or Video (Max 50 MB)</label>
+          <input id="rkCoverFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime">
+          <button type="button" id="rkUploadCoverBtn" class="rk-btn-secondary" style="margin-top:8px;width:100%;">⬆ Upload Cover Photo / Video</button>
           <div class="rk-cover-preview" id="rkCoverPreviewBox">
-            <span style="font-size:12.5px;color:#64748b;">No cover image selected yet</span>
+            <span style="font-size:12.5px;color:#64748b;">No cover media selected yet</span>
           </div>
         </section>
 
@@ -350,7 +357,10 @@
         <span style="font-weight:800;color:#1d4ed8;font-size:13px;">LIVE READER PREVIEW</span>
         <button type="button" id="rkClosePreviewBtn" class="rk-btn-secondary" style="background:#f1f5f9 !important;color:#0f2347 !important;border:1px solid #cbd5e1 !important;">✕ Close Preview</button>
       </div>
-      <img id="rkPreviewCover" alt="Cover preview" style="width:100%;max-height:300px;object-fit:cover;border-radius:16px;margin-bottom:16px;" hidden>
+      <div id="rkPreviewCoverWrap" hidden style="margin-bottom:16px;">
+        <img id="rkPreviewCover" alt="Cover preview" style="width:100%;max-height:320px;object-fit:cover;border-radius:16px;" hidden>
+        <video id="rkPreviewCoverVideo" controls playsinline style="width:100%;max-height:320px;border-radius:16px;" hidden></video>
+      </div>
       <h1 id="rkPreviewTitle" style="margin:0 0 8px;font-size:28px;color:#0f2347;"></h1>
       <p id="rkPreviewMeta" style="font-size:13px;color:#64748b;margin:0 0 18px;"></p>
       <div id="rkPreviewBody" style="font-size:16px;line-height:1.75;color:#172033;"></div>
@@ -363,6 +373,6 @@
   <script src="config.js"></script>
   <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
   <script src="common-header.js?v=20261213-popup-ads-studio-v10"></script>
-  <script src="write.js?v=20261213-studio-modal-fix-v11"></script>
+  <script src="write.js?v=20261213-media-upload-v12"></script>
 </body>
 </html>
