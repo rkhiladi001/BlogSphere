@@ -1,4 +1,6 @@
 
+function populateManualTickControls() { /* no-op stub for compatibility */ }
+
 /* =====================================================
    RK BlogSphere Phase 5
    Super Admin Dashboard
