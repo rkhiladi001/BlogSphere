@@ -7,8 +7,8 @@
   <meta name="theme-color" content="#0d2149">
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="common-header.css?v=20261213-rk-gallery-v4">
-  <link rel="stylesheet" href="gallery.css?v=20261213-rk-gallery-v4">
+  <link rel="stylesheet" href="common-header.css?v=20261213-rk-gallery-v5">
+  <link rel="stylesheet" href="gallery.css?v=20261213-rk-gallery-v5">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
@@ -30,7 +30,6 @@
     .rk-gal-studio-hero h1 { margin: 4px 0 6px; color: #fff; font-size: clamp(24px, 3.4vw, 34px); }
     .rk-gal-studio-hero p { margin: 0; color: #dbeafe; font-size: 14px; }
 
-    /* Content-Wise Folder Shelf */
     .rk-content-folders-grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -106,122 +105,52 @@
       flex-direction: column;
       gap: 10px;
     }
-    .rk-bs-seek-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
+    .rk-bs-seek-row { display: flex; align-items: center; gap: 10px; }
     .rk-bs-time {
-      font-size: 12px;
-      font-weight: 800;
-      color: #cbd5e1;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
+      font-size: 12px; font-weight: 800; color: #cbd5e1;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
     }
-    .rk-bs-seek {
-      flex: 1;
-      accent-color: #3b82f6;
-      height: 6px;
-      cursor: pointer;
-    }
-    .rk-bs-btn-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-    .rk-bs-btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-    }
+    .rk-bs-seek { flex: 1; accent-color: #3b82f6; height: 6px; cursor: pointer; }
+    .rk-bs-btn-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+    .rk-bs-btn-group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
     .rk-bs-btn {
-      padding: 7px 11px;
-      border-radius: 10px;
+      padding: 7px 11px; border-radius: 10px;
       border: 1px solid rgba(148, 163, 184, 0.28);
-      background: rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
-      font-size: 12.5px;
-      font-weight: 800;
-      cursor: pointer;
-      transition: all 0.15s ease;
+      background: rgba(255, 255, 255, 0.08); color: #f8fafc;
+      font-size: 12.5px; font-weight: 800; cursor: pointer;
     }
-    .rk-bs-btn:hover, .rk-bs-btn.is-active {
-      background: #2563eb;
-      border-color: #60a5fa;
-      color: #fff;
-    }
-    .rk-bs-vol {
-      width: 78px;
-      accent-color: #60a5fa;
-      cursor: pointer;
-    }
+    .rk-bs-btn:hover, .rk-bs-btn.is-active { background: #2563eb; border-color: #60a5fa; color: #fff; }
+    .rk-bs-vol { width: 78px; accent-color: #60a5fa; cursor: pointer; }
 
-    /* Book-Style Swipeable PDF Reader inside RK BlogSphere */
+    /* Book-Style Swipeable PDF Reader */
     .rk-pdf-book-shell {
-      width: 100%;
-      max-width: 780px;
-      margin: 0 auto;
-      background: #0f172a;
-      border: 1.5px solid rgba(129, 140, 248, 0.45);
-      border-radius: 22px;
-      padding: 16px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
-      color: #f8fafc;
+      width: 100%; max-width: 780px; margin: 0 auto;
+      background: #0f172a; border: 1.5px solid rgba(129, 140, 248, 0.45);
+      border-radius: 22px; padding: 16px; color: #f8fafc;
     }
     .rk-pdf-book-topbar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 12px;
-      padding-bottom: 10px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 12px; padding-bottom: 10px;
       border-bottom: 1px solid rgba(148, 163, 184, 0.2);
     }
     .rk-pdf-swipe-stage {
-      position: relative;
-      min-height: 360px;
-      max-height: 64vh;
-      overflow: auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: #1e293b;
-      border-radius: 16px;
-      padding: 14px;
-      touch-action: pan-y;
-      user-select: none;
+      position: relative; min-height: 360px; max-height: 64vh; overflow: auto;
+      display: flex; align-items: center; justify-content: center;
+      background: #1e293b; border-radius: 16px; padding: 14px;
+      touch-action: pan-y; user-select: none;
     }
     .rk-pdf-book-page {
-      max-width: 100%;
-      height: auto;
-      border-radius: 8px;
-      box-shadow: -8px 12px 28px rgba(0, 0, 0, 0.48), 2px 0 8px rgba(255,255,255,0.12);
-      background: #fff;
+      max-width: 100%; height: auto; border-radius: 8px; background: #fff;
+      box-shadow: -8px 12px 28px rgba(0, 0, 0, 0.48);
       transition: transform 0.26s ease, opacity 0.22s ease;
     }
-    .rk-pdf-book-page.is-flip-next {
-      transform: perspective(1200px) rotateY(-14deg) translateX(-18px);
-      opacity: 0.72;
-    }
-    .rk-pdf-book-page.is-flip-prev {
-      transform: perspective(1200px) rotateY(14deg) translateX(18px);
-      opacity: 0.72;
-    }
-    .rk-pdf-swipe-hint {
-      text-align: center;
-      font-size: 12px;
-      color: #93c5fd;
-      margin-top: 10px;
-      font-weight: 700;
-    }
+    .rk-pdf-book-page.is-flip-next { transform: perspective(1200px) rotateY(-14deg) translateX(-18px); opacity: 0.72; }
+    .rk-pdf-book-page.is-flip-prev { transform: perspective(1200px) rotateY(14deg) translateX(18px); opacity: 0.72; }
+    .rk-pdf-swipe-hint { text-align: center; font-size: 12px; color: #93c5fd; margin-top: 10px; font-weight: 700; }
   </style>
 </head>
 <body>
-  <main class="rkg-shell" hidden>
+  <main class="rkg-shell">
     <section class="rk-gal-studio-hero" aria-labelledby="rkg-title">
       <div>
         <span class="rkg-eyebrow" style="color:#93c5fd;">RK BLOGSPHERE MEDIA LIBRARY</span>
@@ -290,7 +219,7 @@
         </div>
       </div>
 
-      <!-- Content-Wise Folders Only -->
+      <!-- Content-Wise Folders Shelf -->
       <div id="rkg-folder-shelf" class="rk-content-folders-grid" aria-label="Content folders"></div>
 
       <!-- Inside Opened Folder View -->
@@ -367,7 +296,7 @@
     </div>
   </div>
 
-  <script src="gallery.js?v=20261213-rk-book-pdf-custom-player-v4"></script>
-  <script src="common-header.js?v=20261213-rk-book-pdf-custom-player-v4"></script>
+  <script src="gallery.js?v=20261213-rk-gallery-fixed-v6"></script>
+  <script src="common-header.js?v=20261213-rk-gallery-fixed-v6"></script>
 </body>
 </html>
