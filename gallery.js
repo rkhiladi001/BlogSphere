@@ -380,7 +380,15 @@
         try {
           const url = await cached.promise;
           item._resolvedStorageBucket = bucket;
-          return url;
+          if (activeContentFolder) {
+      if (["image", "video", "audio", "pdf"].includes(activeContentFolder)) {
+        list = list.filter(it => mediaKindOf(it) === activeContentFolder);
+      } else if (activeContentFolder.startsWith("custom:")) {
+        const fid = activeContentFolder.slice(7);
+        list = list.filter(it => String(it.folder_id || "") === fid);
+      }
+    }
+    return url;
         } catch (error) {
           errors.push(`${bucket}: ${error.message || "URL failed"}`);
           signedUrlCache.delete(cacheKey);
@@ -755,20 +763,9 @@
         ui.viewerStage.append(element);
         element.src = url;
       } else if (mediaKind === "video") {
-        element = document.createElement("video");
-        element.controls = true;
-        element.playsInline = true;
-        element.preload = "metadata";
-        element.setAttribute("controlsList", "nodownload");
-        element.addEventListener("error", () => {
-          if (requestId === viewerRequestId) {
-            ui.viewerStage.append(emptyState("Video could not be played", "This video may use an unsupported codec or the original file may be missing. MP4 (H.264) and WebM are recommended."));
-            setMessage("Video playback failed. Check its format or Storage file.");
-          }
-        }, { once: true });
-        ui.viewerStage.append(element);
-        element.src = url;
-        element.load();
+        const built = buildRKCustomVideoPlayer(url, item.title || item.file_name || "Video");
+        element = built.videoEl;
+        ui.viewerStage.append(built.shell);
       } else if (mediaKind === "audio") {
         const wrapper = document.createElement("div");
         wrapper.className = "rkg-audio-viewer-card";
@@ -786,14 +783,10 @@
         element.src = url;
         element.load();
       } else if (mediaKind === "pdf") {
-        element = document.createElement("iframe");
-        element.title = item.title || "PDF viewer";
-        element.loading = "eager";
-        element.setAttribute("allow", "fullscreen");
-        element.addEventListener("error", () => {
-          if (requestId === viewerRequestId) ui.viewerStage.replaceChildren(emptyState("PDF preview unavailable", "Use the Open PDF in new tab button to view this document in your browser."));
-        }, { once: true });
-        ui.viewerStage.append(element);
+        const bookEl = await buildRKSwipeableBookPdfViewer(url, item.title || item.file_name || "PDF Book");
+        element = bookEl;
+        ui.viewerStage.append(bookEl);
+      }
         element.src = `${url}#toolbar=1&navpanes=1&view=FitH`;
       } else {
         throw new Error(`Unsupported Gallery file type: ${item.mime_type || mediaKind || "unknown"}`);
@@ -1158,6 +1151,13 @@
     try {
       for (let index = 0; index < valid.length; index += 1) {
         const { file, mime, kind } = valid[index];
+        let targetFolderId = folderId && folderId !== "__auto_type" ? folderId : null;
+        if (!targetFolderId && Array.isArray(folders) && folders.length) {
+          const sectionMap = { image: "images", video: "videos", audio: "audio", pdf: "pdfs" };
+          const wantedSec = sectionMap[kind] || "general";
+          const matched = folders.find(f => String(f.section || "").toLowerCase() === wantedSec);
+          if (matched) targetFolderId = matched.id;
+        }
         const ext = extOf(file.name).replace(/[^a-z0-9]/g, "") || "bin";
         const unique = window.crypto?.randomUUID?.() || Math.random().toString(16).slice(2);
         const path = `${user.id}/${Date.now()}-${unique}.${ext}`;
@@ -1171,7 +1171,7 @@
           const insert = await db.from("gallery_items").insert({
             title: baseTitle.slice(0, 120), description: "", file_name: fileNameSafe(file.name),
             storage_bucket: BUCKET, storage_path: path, mime_type: mime, file_size: file.size,
-            media_kind: kind, folder_id: folderId, uploaded_by: user.id
+            media_kind: kind, folder_id: targetFolderId, uploaded_by: user.id
           });
           if (insert.error) {
             await db.storage.from(BUCKET).remove([path]);
@@ -1455,3 +1455,394 @@
   setTimeout(renderFolderShelf, 120);
 
 })();
+
+  // RK BlogSphere Custom Video Player + Swipeable Book PDF Reader + Content-Wise Folders
+  let activeContentFolder = null;
+
+  function buildRKCustomVideoPlayer(url, title) {
+    const shell = document.createElement("div");
+    shell.className = "rk-bs-video-shell";
+
+    const stage = document.createElement("div");
+    stage.className = "rk-bs-video-stage";
+
+    const vid = document.createElement("video");
+    vid.src = url;
+    vid.playsInline = true;
+    vid.preload = "metadata";
+    vid.controls = false;
+    vid.setAttribute("aria-label", title || "RK BlogSphere Video");
+
+    stage.appendChild(vid);
+    shell.appendChild(stage);
+
+    const fmtTime = (sec) => {
+      if (!Number.isFinite(sec) || sec < 0) return "0:00";
+      const m = Math.floor(sec / 60);
+      const s = Math.floor(sec % 60);
+      return `${m}:${s < 10 ? "0" : ""}${s}`;
+    };
+
+    const controls = document.createElement("div");
+    controls.className = "rk-bs-controls";
+
+    const seekRow = document.createElement("div");
+    seekRow.className = "rk-bs-seek-row";
+    const curTimeEl = document.createElement("span");
+    curTimeEl.className = "rk-bs-time";
+    curTimeEl.textContent = "0:00";
+
+    const seekBar = document.createElement("input");
+    seekBar.type = "range";
+    seekBar.min = "0";
+    seekBar.max = "100";
+    seekBar.step = "0.1";
+    seekBar.value = "0";
+    seekBar.className = "rk-bs-seek";
+    seekBar.setAttribute("aria-label", "Seek video timeline");
+
+    const durTimeEl = document.createElement("span");
+    durTimeEl.className = "rk-bs-time";
+    durTimeEl.textContent = "0:00";
+
+    seekRow.append(curTimeEl, seekBar, durTimeEl);
+    controls.appendChild(seekRow);
+
+    const bar = document.createElement("div");
+    bar.className = "rk-bs-btn-bar";
+
+    const leftGrp = document.createElement("div");
+    leftGrp.className = "rk-bs-btn-group";
+
+    const playBtn = document.createElement("button");
+    playBtn.type = "button";
+    playBtn.className = "rk-bs-btn";
+    playBtn.textContent = "▶ Play";
+
+    const back5Btn = document.createElement("button");
+    back5Btn.type = "button";
+    back5Btn.className = "rk-bs-btn";
+    back5Btn.textContent = "⏪ -5s";
+
+    const fwd5Btn = document.createElement("button");
+    fwd5Btn.type = "button";
+    fwd5Btn.className = "rk-bs-btn";
+    fwd5Btn.textContent = "+5s ⏩";
+
+    const muteBtn = document.createElement("button");
+    muteBtn.type = "button";
+    muteBtn.className = "rk-bs-btn";
+    muteBtn.textContent = "🔊";
+
+    const volSlider = document.createElement("input");
+    volSlider.type = "range";
+    volSlider.min = "0";
+    volSlider.max = "1";
+    volSlider.step = "0.05";
+    volSlider.value = "1";
+    volSlider.className = "rk-bs-vol";
+    volSlider.setAttribute("aria-label", "Volume");
+
+    leftGrp.append(playBtn, back5Btn, fwd5Btn, muteBtn, volSlider);
+
+    const rightGrp = document.createElement("div");
+    rightGrp.className = "rk-bs-btn-group";
+
+    const loopBtn = document.createElement("button");
+    loopBtn.type = "button";
+    loopBtn.className = "rk-bs-btn";
+    loopBtn.textContent = "🔁 Loop";
+
+    const pipBtn = document.createElement("button");
+    pipBtn.type = "button";
+    pipBtn.className = "rk-bs-btn";
+    pipBtn.textContent = "⧉ PiP";
+
+    const fsBtn = document.createElement("button");
+    fsBtn.type = "button";
+    fsBtn.className = "rk-bs-btn";
+    fsBtn.textContent = "⛶ Full";
+
+    rightGrp.append(loopBtn, pipBtn, fsBtn);
+    bar.append(leftGrp, rightGrp);
+    controls.appendChild(bar);
+    shell.appendChild(controls);
+
+    const togglePlay = () => {
+      if (vid.paused) vid.play().catch(() => {});
+      else vid.pause();
+    };
+    playBtn.onclick = togglePlay;
+    stage.onclick = (e) => { if (e.target === vid) togglePlay(); };
+    vid.onplay = () => { playBtn.textContent = "⏸ Pause"; playBtn.classList.add("is-active"); };
+    vid.onpause = () => { playBtn.textContent = "▶ Play"; playBtn.classList.remove("is-active"); };
+
+    back5Btn.onclick = () => { vid.currentTime = Math.max(0, (vid.currentTime || 0) - 5); };
+    fwd5Btn.onclick = () => { vid.currentTime = Math.min(vid.duration || vid.currentTime + 5, (vid.currentTime || 0) + 5); };
+
+    vid.onloadedmetadata = () => {
+      durTimeEl.textContent = fmtTime(vid.duration);
+      seekBar.max = String(vid.duration || 100);
+    };
+    vid.ontimeupdate = () => {
+      curTimeEl.textContent = fmtTime(vid.currentTime);
+      if (Number.isFinite(vid.duration) && vid.duration > 0) {
+        seekBar.max = String(vid.duration);
+        seekBar.value = String(vid.currentTime);
+      }
+    };
+    seekBar.oninput = () => {
+      vid.currentTime = Number(seekBar.value);
+    };
+
+    muteBtn.onclick = () => {
+      vid.muted = !vid.muted;
+      muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+    };
+    volSlider.oninput = () => {
+      vid.volume = Number(volSlider.value);
+      vid.muted = vid.volume === 0;
+      muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+    };
+
+    loopBtn.onclick = () => {
+      vid.loop = !vid.loop;
+      loopBtn.classList.toggle("is-active", vid.loop);
+    };
+    pipBtn.onclick = async () => {
+      try {
+        if (document.pictureInPictureElement) await document.exitPictureInPicture();
+        else if (vid.requestPictureInPicture) await vid.requestPictureInPicture();
+      } catch (_) {}
+    };
+    fsBtn.onclick = () => {
+      if (shell.requestFullscreen) shell.requestFullscreen().catch(() => {});
+      else if (vid.webkitEnterFullscreen) vid.webkitEnterFullscreen();
+    };
+
+    vid.load();
+    return { shell, videoEl: vid };
+  }
+
+  async function buildRKSwipeableBookPdfViewer(url, title) {
+    const shell = document.createElement("div");
+    shell.className = "rk-pdf-book-shell";
+
+    const topbar = document.createElement("div");
+    topbar.className = "rk-pdf-book-topbar";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "rk-bs-btn";
+    prevBtn.textContent = "◀ Previous Page";
+
+    const pageInfo = document.createElement("span");
+    pageInfo.style.cssText = "font-size:13px;font-weight:800;color:#e0e7ff;";
+    pageInfo.textContent = "Loading book pages...";
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "rk-bs-btn";
+    nextBtn.textContent = "Next Page ▶";
+
+    topbar.append(prevBtn, pageInfo, nextBtn);
+    shell.appendChild(topbar);
+
+    const swipeStage = document.createElement("div");
+    swipeStage.className = "rk-pdf-swipe-stage";
+
+    const canvas = document.createElement("canvas");
+    canvas.className = "rk-pdf-book-page";
+    swipeStage.appendChild(canvas);
+    shell.appendChild(swipeStage);
+
+    const hint = document.createElement("div");
+    hint.className = "rk-pdf-swipe-hint";
+    hint.textContent = "📖 Swipe Left / Right (or tap buttons) to turn book pages inside RK BlogSphere";
+    shell.appendChild(hint);
+
+    const headerInd = document.getElementById("rkg-pdf-page-indicator");
+    const hdrPrev = document.getElementById("rkg-pdf-prev-page");
+    const hdrNext = document.getElementById("rkg-pdf-next-page");
+
+    let pdfDoc = null;
+    let curPage = 1;
+    let totalPages = 1;
+    let rendering = false;
+    let pendingPage = null;
+
+    const renderPage = async (num, dir = 0) => {
+      if (!pdfDoc) return;
+      if (rendering) { pendingPage = num; return; }
+      rendering = true;
+      if (dir > 0) {
+        canvas.classList.add("is-flip-next");
+        await new Promise(r => setTimeout(r, 110));
+      } else if (dir < 0) {
+        canvas.classList.add("is-flip-prev");
+        await new Promise(r => setTimeout(r, 110));
+      }
+      try {
+        const page = await pdfDoc.getPage(num);
+        const containerW = Math.max(280, Math.min(720, swipeStage.clientWidth - 28));
+        const unscaled = page.getViewport({ scale: 1 });
+        const scale = containerW / unscaled.width;
+        const viewport = page.getViewport({ scale });
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        const ctx = canvas.getContext("2d");
+        await page.render({ canvasContext: ctx, viewport }).promise;
+        curPage = num;
+        const label = `Page ${curPage} of ${totalPages}`;
+        pageInfo.textContent = label;
+        if (headerInd) headerInd.textContent = label;
+        prevBtn.disabled = curPage <= 1;
+        nextBtn.disabled = curPage >= totalPages;
+        if (hdrPrev) hdrPrev.disabled = curPage <= 1;
+        if (hdrNext) hdrNext.disabled = curPage >= totalPages;
+      } catch (_) {
+        pageInfo.textContent = "Could not render PDF page.";
+      } finally {
+        canvas.classList.remove("is-flip-next", "is-flip-prev");
+        rendering = false;
+        if (pendingPage !== null && pendingPage !== curPage) {
+          const nextP = pendingPage;
+          pendingPage = null;
+          renderPage(nextP, 0);
+        }
+      }
+    };
+
+    const goNextPage = () => { if (curPage < totalPages) renderPage(curPage + 1, 1); };
+    const goPrevPage = () => { if (curPage > 1) renderPage(curPage - 1, -1); };
+
+    prevBtn.onclick = goPrevPage;
+    nextBtn.onclick = goNextPage;
+    if (hdrPrev) hdrPrev.onclick = goPrevPage;
+    if (hdrNext) hdrNext.onclick = goNextPage;
+
+    let touchStartX = 0;
+    let touchStartY = 0;
+    swipeStage.addEventListener("touchstart", (e) => {
+      if (!e.touches?.length) return;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    swipeStage.addEventListener("touchend", (e) => {
+      if (!e.changedTouches?.length) return;
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const dy = e.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+        if (dx < 0) goNextPage();
+        else goPrevPage();
+      }
+    }, { passive: true });
+
+    try {
+      if (window.pdfjsLib) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        const loadingTask = window.pdfjsLib.getDocument(url);
+        pdfDoc = await loadingTask.promise;
+        totalPages = pdfDoc.numPages || 1;
+        await renderPage(1, 0);
+      } else {
+        pageInfo.textContent = "PDF Book Engine unavailable";
+      }
+    } catch (_) {
+      pageInfo.textContent = "Unable to load PDF pages in book viewer.";
+    }
+
+    return shell;
+  }
+
+  function renderContentWiseFoldersShelf() {
+    const shelf = document.getElementById("rkg-folder-shelf");
+    const insideView = document.getElementById("rkg-inside-folder-view");
+    const backBtn = document.getElementById("rkg-back-to-folders");
+    const heading = document.getElementById("rkg-browse-heading");
+    const subtitle = document.getElementById("rkg-browse-subtitle");
+    const outsideMsg = document.getElementById("rkg-message-outside");
+    if (!shelf || !insideView) return;
+
+    const coreFolders = [
+      { key: "image", title: "Photos Folder", desc: "All photos automatically grouped & opened here", icon: "🖼️", grad: "linear-gradient(135deg,#2563eb,#06b6d4)" },
+      { key: "video", title: "Videos Folder", desc: "All videos automatically grouped & opened here", icon: "🎬", grad: "linear-gradient(135deg,#7c3aed,#db2777)" },
+      { key: "audio", title: "Audio Folder", desc: "All audio & voice clips grouped & opened here", icon: "🎵", grad: "linear-gradient(135deg,#0d9488,#16a34a)" },
+      { key: "pdf", title: "PDFs Folder", desc: "All PDF books & documents opened as swipeable books", icon: "📚", grad: "linear-gradient(135deg,#ea580c,#dc2626)" }
+    ];
+
+    const customList = Array.isArray(folders) ? folders : [];
+
+    if (!activeContentFolder) {
+      shelf.hidden = false;
+      insideView.hidden = true;
+      if (backBtn) backBtn.hidden = true;
+      if (heading) heading.textContent = "Content Folders";
+      if (subtitle) subtitle.textContent = "Open Photos, Videos, Audio, or PDFs folder to see related content inside that folder.";
+      if (outsideMsg) outsideMsg.textContent = "Content is organized inside folders. Click any folder above to open it.";
+
+      const coreHtml = coreFolders.map(cf => {
+        const count = (items || []).filter(it => mediaKindOf(it) === cf.key).length;
+        return `
+          <button type="button" class="rk-cdir-card" style="--rk-dir-grad:${cf.grad}" data-open-cdir="${cf.key}">
+            <span class="rk-cdir-badge" aria-hidden="true">${cf.icon}</span>
+            <span class="rk-cdir-info">
+              <span class="rk-cdir-title">${cf.title}</span>
+              <span class="rk-cdir-count">${count} item${count === 1 ? "" : "s"}</span>
+              <span class="rk-cdir-desc">${cf.desc}</span>
+            </span>
+          </button>
+        `;
+      }).join("");
+
+      const customHtml = customList.map(f => {
+        const count = (items || []).filter(it => String(it.folder_id || "") === String(f.id)).length;
+        const safeName = String(f.name || "Folder").replace(/</g, "&lt;");
+        return `
+          <button type="button" class="rk-cdir-card" style="--rk-dir-grad:linear-gradient(135deg,#0f172a,#334155)" data-open-cdir="custom:${String(f.id)}">
+            <span class="rk-cdir-badge" aria-hidden="true">📁</span>
+            <span class="rk-cdir-info">
+              <span class="rk-cdir-title">${safeName}</span>
+              <span class="rk-cdir-count">${count} item${count === 1 ? "" : "s"}</span>
+              <span class="rk-cdir-desc">Custom folder</span>
+            </span>
+          </button>
+        `;
+      }).join("");
+
+      shelf.innerHTML = coreHtml + customHtml;
+    } else {
+      shelf.hidden = true;
+      insideView.hidden = false;
+      if (backBtn) backBtn.hidden = false;
+      if (outsideMsg) outsideMsg.textContent = "";
+
+      const coreMatch = coreFolders.find(c => c.key === activeContentFolder);
+      if (coreMatch) {
+        if (heading) heading.textContent = `${coreMatch.icon} ${coreMatch.title}`;
+        if (subtitle) subtitle.textContent = coreMatch.desc;
+      } else if (activeContentFolder.startsWith("custom:")) {
+        const fid = activeContentFolder.slice(7);
+        const fObj = customList.find(f => String(f.id) === fid);
+        if (heading) heading.textContent = `📁 ${fObj?.name || "Folder"}`;
+        if (subtitle) subtitle.textContent = "Viewing items inside this folder.";
+      }
+    }
+  }
+
+  document.addEventListener("click", (e) => {
+    const dirBtn = e.target.closest("[data-open-cdir]");
+    if (dirBtn) {
+      activeContentFolder = dirBtn.dataset.openCdir;
+      renderContentWiseFoldersShelf();
+      if (typeof renderGrid === "function") renderGrid();
+      return;
+    }
+    if (e.target.closest("#rkg-back-to-folders")) {
+      activeContentFolder = null;
+      renderContentWiseFoldersShelf();
+      if (typeof renderGrid === "function") renderGrid();
+    }
+  });
+  setTimeout(renderContentWiseFoldersShelf, 150);

@@ -2,108 +2,251 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Browse, organize, view and share images, videos, audio and PDF files in the RK BlogSphere media gallery.">
-  <meta name="theme-color" content="#172554">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="RK BlogSphere Media Gallery — Browse organized folders for photos, videos, audio and book-style swipeable PDF documents.">
+  <meta name="theme-color" content="#0d2149">
   <title>Media Gallery | RK BlogSphere</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
-  <link rel="stylesheet" href="gallery.css?v=20261212-gallery-cinema-viewer-v1">
+  <link rel="stylesheet" href="common-header.css?v=20261213-rk-gallery-v4">
+  <link rel="stylesheet" href="gallery.css?v=20261213-rk-gallery-v4">
+  <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
-
-  <style id="rkUniqueFolderViewerStyle">
-    .rkg-folder-shelf {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style id="rkBlogSphereGalleryStudioCss">
+    .rk-gal-studio-hero {
+      background: linear-gradient(135deg, #091b3f 0%, #1d4ed8 55%, #4f46e5 100%);
+      color: #fff;
+      border-radius: 24px;
+      padding: 24px 26px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
       gap: 16px;
+      box-shadow: 0 18px 42px rgba(9, 27, 63, 0.22);
+      margin-bottom: 20px;
+    }
+    .rk-gal-studio-hero h1 { margin: 4px 0 6px; color: #fff; font-size: clamp(24px, 3.4vw, 34px); }
+    .rk-gal-studio-hero p { margin: 0; color: #dbeafe; font-size: 14px; }
+
+    /* Content-Wise Folder Shelf */
+    .rk-content-folders-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 18px;
       margin-top: 16px;
     }
-    .rk-folder-tile {
+    .rk-cdir-card {
+      position: relative;
       display: flex;
       align-items: center;
-      gap: 14px;
+      gap: 15px;
       width: 100%;
       text-align: left;
-      padding: 18px 16px;
-      border-radius: 20px;
-      border: 1.5px solid #cbd7ee;
-      background: linear-gradient(145deg, #ffffff 0%, #f1f6ff 100%);
+      padding: 20px 18px;
+      border-radius: 22px;
+      border: 1.5px solid #c9daf8;
+      background: linear-gradient(160deg, #ffffff 0%, #f2f7ff 100%);
       color: #0f2347;
       cursor: pointer;
-      box-shadow: 0 10px 24px rgba(15, 35, 71, 0.07);
-      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+      box-shadow: 0 12px 28px rgba(15, 35, 71, 0.08);
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
     }
-    .rk-folder-tile:hover {
-      transform: translateY(-3px);
+    .rk-cdir-card:hover {
+      transform: translateY(-4px);
       border-color: #1d4ed8;
-      box-shadow: 0 16px 32px rgba(29, 78, 216, 0.16);
+      box-shadow: 0 18px 36px rgba(29, 78, 216, 0.18);
     }
-    .rk-folder-tile-icon {
-      width: 48px; height: 48px; border-radius: 15px;
+    .rk-cdir-badge {
+      width: 54px; height: 54px; border-radius: 17px;
       display: inline-flex; align-items: center; justify-content: center;
-      font-size: 24px; flex-shrink: 0;
-      background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+      font-size: 26px; flex-shrink: 0;
+      background: var(--rk-dir-grad, linear-gradient(135deg, #1d4ed8, #4f46e5));
       color: #fff;
-      box-shadow: 0 8px 18px rgba(29, 78, 216, 0.28);
+      box-shadow: 0 10px 20px rgba(29, 78, 216, 0.25);
     }
-    .rk-folder-tile-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-    .rk-folder-tile-name { font-size: 15.5px; font-weight: 800; color: #0f2347; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .rk-folder-tile-sub { font-size: 12px; font-weight: 700; color: #1d4ed8; }
-    .rk-folder-tile-kind { font-size: 11px; text-transform: uppercase; letter-spacing: 0.7px; color: #64748b; font-weight: 700; }
+    .rk-cdir-info { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .rk-cdir-title { font-size: 16.5px; font-weight: 800; color: #0f2347; }
+    .rk-cdir-count { font-size: 12.5px; font-weight: 800; color: #1d4ed8; }
+    .rk-cdir-desc { font-size: 12px; color: #64748b; }
 
-    /* Unique RK BlogSphere Studio Viewer */
-    .rkg-cinema-dialog {
-      border-radius: 24px !important;
-      border: 2px solid rgba(99, 102, 241, 0.45) !important;
-      background: linear-gradient(180deg, #09132b 0%, #0f172a 100%) !important;
-      color: #f8fafc !important;
-      box-shadow: 0 28px 70px rgba(2, 6, 23, 0.65) !important;
+    /* RK BlogSphere Custom Video Player */
+    .rk-bs-video-shell {
+      width: 100%;
+      max-width: 860px;
+      margin: 0 auto;
+      background: #070e1f;
+      border: 1.5px solid rgba(99, 102, 241, 0.45);
+      border-radius: 20px;
+      overflow: hidden;
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.55);
     }
-    .rkg-viewer-header {
-      background: linear-gradient(135deg, #172554 0%, #1e3a8a 60%, #3730a3 100%) !important;
-      border-bottom: 1px solid rgba(148, 163, 184, 0.22) !important;
+    .rk-bs-video-stage {
+      position: relative;
+      background: #020617;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 240px;
+      max-height: 62vh;
+      cursor: pointer;
     }
-    .rkg-viewer-tool {
-      background: rgba(255, 255, 255, 0.12) !important;
-      color: #ffffff !important;
-      border: 1px solid rgba(255, 255, 255, 0.24) !important;
-      border-radius: 11px !important;
-      font-weight: 700 !important;
+    .rk-bs-video-stage video {
+      width: 100%;
+      max-height: 62vh;
+      display: block;
+      object-fit: contain;
     }
-    .rkg-viewer-tool:hover {
-      background: #2563eb !important;
-      border-color: #60a5fa !important;
+    .rk-bs-controls {
+      background: linear-gradient(180deg, #0d1936 0%, #081024 100%);
+      padding: 12px 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rk-bs-seek-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .rk-bs-time {
+      font-size: 12px;
+      font-weight: 800;
+      color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+    .rk-bs-seek {
+      flex: 1;
+      accent-color: #3b82f6;
+      height: 6px;
+      cursor: pointer;
+    }
+    .rk-bs-btn-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .rk-bs-btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .rk-bs-btn {
+      padding: 7px 11px;
+      border-radius: 10px;
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .rk-bs-btn:hover, .rk-bs-btn.is-active {
+      background: #2563eb;
+      border-color: #60a5fa;
+      color: #fff;
+    }
+    .rk-bs-vol {
+      width: 78px;
+      accent-color: #60a5fa;
+      cursor: pointer;
+    }
+
+    /* Book-Style Swipeable PDF Reader inside RK BlogSphere */
+    .rk-pdf-book-shell {
+      width: 100%;
+      max-width: 780px;
+      margin: 0 auto;
+      background: #0f172a;
+      border: 1.5px solid rgba(129, 140, 248, 0.45);
+      border-radius: 22px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      color: #f8fafc;
+    }
+    .rk-pdf-book-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+    }
+    .rk-pdf-swipe-stage {
+      position: relative;
+      min-height: 360px;
+      max-height: 64vh;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1e293b;
+      border-radius: 16px;
+      padding: 14px;
+      touch-action: pan-y;
+      user-select: none;
+    }
+    .rk-pdf-book-page {
+      max-width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: -8px 12px 28px rgba(0, 0, 0, 0.48), 2px 0 8px rgba(255,255,255,0.12);
+      background: #fff;
+      transition: transform 0.26s ease, opacity 0.22s ease;
+    }
+    .rk-pdf-book-page.is-flip-next {
+      transform: perspective(1200px) rotateY(-14deg) translateX(-18px);
+      opacity: 0.72;
+    }
+    .rk-pdf-book-page.is-flip-prev {
+      transform: perspective(1200px) rotateY(14deg) translateX(18px);
+      opacity: 0.72;
+    }
+    .rk-pdf-swipe-hint {
+      text-align: center;
+      font-size: 12px;
+      color: #93c5fd;
+      margin-top: 10px;
+      font-weight: 700;
     }
   </style>
-
 </head>
 <body>
   <main class="rkg-shell" hidden>
-    <section class="rkg-hero" aria-labelledby="rkg-title">
+    <section class="rk-gal-studio-hero" aria-labelledby="rkg-title">
       <div>
-        <span class="rkg-eyebrow">RK BLOGSPHERE MEDIA LIBRARY</span>
+        <span class="rkg-eyebrow" style="color:#93c5fd;">RK BLOGSPHERE MEDIA LIBRARY</span>
         <h1 id="rkg-title">Gallery</h1>
-        <p>Images, videos, audio and PDF documents — organized into folders and viewed inside RK BlogSphere.</p>
+        <p>Photos, Videos, Audio &amp; Book-Style Swipeable PDFs — organized into dedicated content folders.</p>
       </div>
       <div class="rkg-hero-stat"><strong id="rkg-total-count">0</strong><span>Items</span></div>
     </section>
 
     <section id="rkg-upload-panel" class="rkg-panel rkg-upload-panel" hidden>
       <div class="rkg-panel-heading">
-        <div><span class="rkg-eyebrow">CONTRIBUTOR TOOLS</span><h2>Add Gallery Content</h2><p>Upload images, video clips, audio files or PDF documents.</p></div>
+        <div><span class="rkg-eyebrow">MEDIA STUDIO</span><h2>Add Gallery Content</h2><p>Photos auto-route to Photo folder, videos to Video folder, audio to Audio folder, and PDFs to PDF folder.</p></div>
       </div>
       <div class="rkg-upload-grid">
         <div id="rkg-dropzone" class="rkg-dropzone rkg-field rkg-field-wide">
           <label class="rkg-field">Select files
             <input id="rkg-files" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,video/mp4,video/webm,video/quicktime,audio/mpeg,audio/mp4,audio/wav,audio/ogg,audio/webm,audio/aac,application/pdf,.mp3,.m4a,.wav,.ogg,.aac,.mp4,.webm,.mov,.pdf,.jpg,.jpeg,.png,.webp,.gif,.avif" multiple>
-            <small>Up to 50 MB per file · Maximum 30 files per batch · JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, MOV, MP3, M4A, WAV, OGG, AAC and PDF.</small>
+            <small>Up to 50 MB per file · Maximum 30 files per batch · Images, Videos, Audio &amp; PDFs.</small>
           </label>
           <p class="rkg-drop-hint">Or drag and drop files here</p>
         </div>
-        <label class="rkg-field">Folder
-          <select id="rkg-upload-folder"><option value="">Unsorted / No folder</option></select>
+        <label class="rkg-field">Destination Folder
+          <select id="rkg-upload-folder">
+            <option value="__auto_type">Auto by Content Type (Photo / Video / Audio / PDF)</option>
+          </select>
         </label>
         <label class="rkg-field">Content title (optional)
           <input id="rkg-upload-title" type="text" maxlength="120" placeholder="Use file name when empty">
@@ -117,10 +260,10 @@
     </section>
 
     <section id="rkg-folder-panel" class="rkg-panel rkg-folder-panel" hidden>
-      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">LIBRARY ORGANIZATION</span><h2>Content Folders</h2><p>Create separate sections for images, videos, audio and PDFs.</p></div></div>
+      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">LIBRARY ORGANIZATION</span><h2>Create Custom Sub-Folder</h2><p>Create extra folders inside Photos, Videos, Audio, or PDFs.</p></div></div>
       <div class="rkg-folder-create">
-        <label class="rkg-field">Folder name<input id="rkg-folder-name" maxlength="60" type="text" placeholder="e.g. Tutorials, Events, Documents"></label>
-        <label class="rkg-field">Section<select id="rkg-folder-section"><option value="images">Images</option><option value="videos">Videos</option><option value="audio">Audio</option><option value="pdfs">PDFs</option><option value="general">General</option></select></label>
+        <label class="rkg-field">Folder name<input id="rkg-folder-name" maxlength="60" type="text" placeholder="e.g. Travel Photos, Lectures, Notes PDF"></label>
+        <label class="rkg-field">Content type<select id="rkg-folder-section"><option value="images">Photos</option><option value="videos">Videos</option><option value="audio">Audio</option><option value="pdfs">PDFs</option><option value="general">General</option></select></label>
         <label class="rkg-field">Parent folder (optional)<select id="rkg-folder-parent"><option value="">Top-level folder</option></select></label>
         <button id="rkg-create-folder" class="rkg-secondary" type="button">Create Folder</button>
       </div>
@@ -128,7 +271,7 @@
     </section>
 
     <section id="rkg-advanced-panel" class="rkg-panel" hidden>
-      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">PHASE 4 · ADVANCED MANAGEMENT</span><h2>Media Analytics & Recycle Bin</h2><p>Review storage usage, media activity and restore recently deleted items.</p></div></div>
+      <div class="rkg-panel-heading"><div><span class="rkg-eyebrow">STORAGE &amp; RECOVERY</span><h2>Media Analytics &amp; Recycle Bin</h2><p>Review storage usage and restore recently deleted files.</p></div></div>
       <div id="rkg-analytics-cards" class="rkg-upload-grid" aria-live="polite"><p>Loading analytics…</p></div>
       <div class="rkg-upload-actions"><button id="rkg-analytics-refresh" class="rkg-secondary" type="button">Refresh Analytics</button><button id="rkg-trash-toggle" class="rkg-secondary" type="button">Open Recycle Bin</button></div>
       <div id="rkg-trash-list" class="rkg-folder-list" hidden aria-live="polite"></div>
@@ -139,7 +282,7 @@
         <div>
           <span class="rkg-eyebrow">RK BLOGSPHERE CONTENT FOLDERS</span>
           <h2 id="rkg-browse-heading">Content Folders</h2>
-          <p id="rkg-browse-subtitle">Open any folder below to view its content inside the folder. Nothing appears on the open area outside folders.</p>
+          <p id="rkg-browse-subtitle">Open Photo, Video, Audio, or PDF folder to see related content inside that folder.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button id="rkg-back-to-folders" class="rkg-secondary" type="button" hidden>← Back to Folders</button>
@@ -147,12 +290,12 @@
         </div>
       </div>
 
-      <!-- Content-Wise Folders Showcase (Default View) -->
-      <div id="rkg-folder-shelf" class="rkg-folder-shelf" aria-label="Content folders"></div>
+      <!-- Content-Wise Folders Only -->
+      <div id="rkg-folder-shelf" class="rk-content-folders-grid" aria-label="Content folders"></div>
 
-      <!-- Inside Opened Folder View (Hidden until a folder is opened) -->
+      <!-- Inside Opened Folder View -->
       <div id="rkg-inside-folder-view" hidden>
-        <div class="rkg-filters" role="group" aria-label="Filter content type inside folder">
+        <div class="rkg-filters" role="group" aria-label="Filter inside folder" style="display:none;">
           <button class="rkg-filter is-active" type="button" data-kind="all" aria-pressed="true">All</button>
           <button class="rkg-filter" type="button" data-kind="image" aria-pressed="false">Images</button>
           <button class="rkg-filter" type="button" data-kind="video" aria-pressed="false">Videos</button>
@@ -160,68 +303,71 @@
           <button class="rkg-filter" type="button" data-kind="pdf" aria-pressed="false">PDFs</button>
         </div>
         <div class="rkg-library-tools">
-          <label class="rkg-field">Search inside folder<input id="rkg-search" type="search" placeholder="Search title or file name in this folder"></label>
+          <label class="rkg-field">Search in folder<input id="rkg-search" type="search" placeholder="Search title or file name in this folder"></label>
           <label class="rkg-field" style="display:none;"><select id="rkg-folder-filter"><option value="">All folders</option></select></label>
           <label class="rkg-field">Sort by<select id="rkg-sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option><option value="largest">Largest file</option><option value="smallest">Smallest file</option></select></label>
         </div>
-        <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Select a folder to view content.</p><span id="rkg-count-label"></span></div>
+        <div class="rkg-toolbar"><p id="rkg-message" role="status" aria-live="polite">Loading folder content...</p><span id="rkg-count-label"></span></div>
         <section id="rkg-grid" class="rkg-grid" aria-label="Folder content"></section>
         <div class="rkg-load-more-wrap"><button id="rkg-load-more" class="rkg-secondary" type="button" hidden>Load More</button></div>
       </div>
-      <p id="rkg-message-outside" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;color:#475569;"></p>
+      <p id="rkg-message-outside" role="status" aria-live="polite" style="margin-top:12px;font-weight:700;color:#475569;"></p>
     </section>
   </main>
 
   <div id="rkg-viewer" class="rkg-viewer" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-viewer-title">
     <div class="rkg-viewer-dialog rkg-cinema-dialog">
-      <header class="rkg-viewer-header"><div><span class="rkg-eyebrow">RK BLOGSPHERE VIEWER</span><h2 id="rkg-viewer-title">Media Viewer</h2><p id="rkg-viewer-description"></p></div><button id="rkg-viewer-close" class="rkg-viewer-close" type="button" aria-label="Close viewer">×</button></header>
-      <nav id="rkg-viewer-toolbar" class="rkg-viewer-toolbar" aria-label="Viewer controls">
-        <div class="rkg-viewer-tool-group" data-control="navigation"><button id="rkg-viewer-prev" type="button" class="rkg-viewer-tool">← Previous</button><button id="rkg-viewer-next" type="button" class="rkg-viewer-tool">Next →</button></div>
-        <div class="rkg-viewer-tool-group" data-control="image" hidden><button id="rkg-image-zoom-out" type="button" class="rkg-viewer-tool" aria-label="Zoom out">−</button><button id="rkg-image-zoom-in" type="button" class="rkg-viewer-tool" aria-label="Zoom in">+</button><button id="rkg-image-rotate" type="button" class="rkg-viewer-tool">Rotate</button><button id="rkg-image-reset" type="button" class="rkg-viewer-tool">Fit Screen</button><button id="rkg-image-slideshow" type="button" class="rkg-viewer-tool">Slideshow</button></div>
-        
-        <div class="rkg-viewer-tool-group" data-control="pdf" hidden><button id="rkg-pdf-open" type="button" class="rkg-viewer-tool">Open PDF in new tab</button></div>
-        <div class="rkg-viewer-tool-group"><button id="rkg-viewer-fullscreen" type="button" class="rkg-viewer-tool">Fullscreen</button></div>
-      </nav>
-      <div class="rkg-viewer-workspace"><aside id="rkg-viewer-strip" class="rkg-viewer-strip" aria-label="Up next"></aside><div id="rkg-viewer-stage" class="rkg-viewer-stage"></div></div>
-      <section id="rkg-viewer-details" class="rkg-viewer-details" aria-live="polite"></section>
-      <section class="rkg-engagement" aria-label="Content engagement">
-        <div class="rkg-engagement-toolbar">
-          <div id="rkg-engagement-stats" class="rkg-engagement-stats">Loading engagement…</div>
-          <button id="rkg-engagement-like" class="rkg-like-button" type="button" aria-pressed="false">♡ Like</button>
+      <header class="rkg-viewer-header">
+        <div>
+          <span class="rkg-eyebrow">RK BLOGSPHERE STUDIO VIEWER</span>
+          <h2 id="rkg-viewer-title">Media Viewer</h2>
+          <p id="rkg-viewer-description"></p>
         </div>
-        <div id="rkg-engagement-comments" class="rkg-comment-list" aria-live="polite"></div>
-        <form id="rkg-engagement-form" class="rkg-comment-form">
-          <label class="rkg-field" for="rkg-engagement-input">Add a comment</label>
-          <textarea id="rkg-engagement-input" maxlength="1000" rows="2" placeholder="Write a comment (sent for review)…"></textarea>
-          <button class="rkg-primary" type="submit">Post Comment</button>
-        </form>
-      </section>
-      <footer class="rkg-viewer-footer"><div class="rkg-viewer-transport"><button id="rkg-viewer-repeat" class="rkg-viewer-tool" type="button">Repeat</button><button id="rkg-viewer-shuffle" class="rkg-viewer-tool" type="button">Shuffle</button><label class="rkg-viewer-speed" data-control="playback">Speed <select id="rkg-viewer-speed"><option value="0.5">0.5×</option><option value="0.75">0.75×</option><option value="1" selected>1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span id="rkg-viewer-meta"></span></div><div class="rkg-viewer-footer-actions"><button id="rkg-viewer-prev-bottom" class="rkg-secondary" type="button">‹ Previous</button><button id="rkg-viewer-share" class="rkg-secondary" type="button">Share</button><button id="rkg-viewer-qr" class="rkg-secondary" type="button" data-rk-open-qr aria-label="Share website QR card" title="Share website QR card">▦</button><button id="rkg-viewer-download" class="rkg-primary" type="button">Download</button><button id="rkg-viewer-next-bottom" class="rkg-secondary" type="button">Next ›</button></div></footer>
+        <button id="rkg-viewer-close" class="rkg-viewer-close" type="button" aria-label="Close viewer">×</button>
+      </header>
+      <nav id="rkg-viewer-toolbar" class="rkg-viewer-toolbar" aria-label="Viewer controls">
+        <div class="rkg-viewer-tool-group" data-control="navigation">
+          <button id="rkg-viewer-prev" type="button" class="rkg-viewer-tool">← Previous</button>
+          <button id="rkg-viewer-next" type="button" class="rkg-viewer-tool">Next →</button>
+        </div>
+        <div class="rkg-viewer-tool-group" data-control="image" hidden>
+          <button id="rkg-image-zoom-out" type="button" class="rkg-viewer-tool" aria-label="Zoom out">－</button>
+          <button id="rkg-image-zoom-reset" type="button" class="rkg-viewer-tool">100%</button>
+          <button id="rkg-image-zoom-in" type="button" class="rkg-viewer-tool" aria-label="Zoom in">＋</button>
+          <button id="rkg-image-rotate" type="button" class="rkg-viewer-tool" aria-label="Rotate image">↻ Rotate</button>
+        </div>
+        <div class="rkg-viewer-tool-group" data-control="playback" hidden>
+          <label class="rkg-viewer-speed-label">Speed
+            <select id="rkg-viewer-speed" class="rkg-viewer-select" aria-label="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+          </label>
+        </div>
+        <div class="rkg-viewer-tool-group" data-control="pdf" hidden>
+          <button id="rkg-pdf-prev-page" type="button" class="rkg-viewer-tool">◀ Prev Page</button>
+          <span id="rkg-pdf-page-indicator" style="font-size:12.5px;font-weight:800;padding:0 8px;color:#e0e7ff;">Page 1 / 1</span>
+          <button id="rkg-pdf-next-page" type="button" class="rkg-viewer-tool">Next Page ▶</button>
+          <button id="rkg-pdf-open" type="button" class="rkg-viewer-tool" hidden>Open PDF</button>
+        </div>
+        <div class="rkg-viewer-tool-group" data-control="actions">
+          <button id="rkg-viewer-copy-link" type="button" class="rkg-viewer-tool">Copy Link</button>
+          <button id="rkg-viewer-download" type="button" class="rkg-viewer-tool">Download</button>
+          <button id="rkg-viewer-fullscreen" type="button" class="rkg-viewer-tool" aria-label="Toggle fullscreen">⛶ Fullscreen</button>
+        </div>
+      </nav>
+      <div class="rkg-viewer-body">
+        <div id="rkg-viewer-stage" class="rkg-viewer-stage"></div>
+        <p id="rkg-viewer-meta" class="rkg-viewer-meta"></p>
+      </div>
+      <div id="rkg-viewer-strip" class="rkg-viewer-strip" aria-label="Folder items strip"></div>
     </div>
   </div>
 
-  <div id="rkg-access-modal" class="rkg-access-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rkg-access-title">
-    <div class="rkg-access-dialog">
-      <header><div><span class="rkg-eyebrow">CONTENT PRIVACY</span><h2 id="rkg-access-title">Manage Access</h2><p id="rkg-access-name"></p></div><button id="rkg-access-close" class="rkg-viewer-close" type="button" aria-label="Close access settings">×</button></header>
-      <label class="rkg-field">Who can view?
-        <select id="rkg-access-visibility">
-          <option value="private">Private — owner and authorized staff only</option>
-          <option value="shared">Shared link — anyone with the link</option>
-          <option value="public">Public — visible in the signed-in Gallery</option>
-        </select>
-      </label>
-      <label class="rkg-field">Share link expiry (optional)
-        <input id="rkg-access-expiry" type="datetime-local">
-        <small>Leave empty for no expiry. Expiry applies to shared links and public access.</small>
-      </label>
-      <label class="rkg-check"><input id="rkg-access-download" type="checkbox" checked> Allow visitors with access to download this file</label>
-      <label class="rkg-check"><input id="rkg-access-comments" type="checkbox" checked> Allow comments (comments are reviewed before publication)</label>
-      <div class="rkg-access-actions"><button id="rkg-access-save" class="rkg-primary" type="button">Save Access Settings</button><button id="rkg-access-copy" class="rkg-secondary" type="button">Save & Copy Share Link</button></div>
-      <p id="rkg-access-message" role="status" aria-live="polite"></p>
-    </div>
-  </div>
-
-  <script src="gallery.js?v=20261213-folder-only-viewer-v3"></script>
-  <script src="common-header.js?v=20261213-folder-only-viewer-v3"></script>
+  <script src="gallery.js?v=20261213-rk-book-pdf-custom-player-v4"></script>
+  <script src="common-header.js?v=20261213-rk-book-pdf-custom-player-v4"></script>
 </body>
 </html>
