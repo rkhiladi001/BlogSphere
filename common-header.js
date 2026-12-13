@@ -1572,7 +1572,7 @@
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
-    renderLiveSiteAds(settings.site_ads || []);
+    renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
   }
 
 
@@ -1752,14 +1752,17 @@
       hero.style.borderRadius = "26px";
       hero.style.transition = "background 0.4s ease";
 
-      // Replace existing logo/emblem inside the homepage hero poster (never duplicate)
+      // Use the exact same Website Header Logo for the Homepage Hero Flip Logo
+      const headerLogoEl = document.getElementById("rkHeaderLogo");
+      const activeHeaderLogoSrc = currentSiteLogoURL || headerLogoEl?.getAttribute("src") || DEFAULT_LOGO;
       const existingVisual = hero.querySelector(
         ".hero-visual, .hero-art, .hero-badge, .hero-right, .hero-logo, .rk-hero-logo, .hero-emblem, .hero-media, svg, img"
       );
       if (existingVisual) {
         if (existingVisual.tagName === "IMG") {
-          existingVisual.src = "rk-hero-flip-logo.png";
-          existingVisual.alt = "RK BlogSphere Create Share Inspire";
+          existingVisual.src = activeHeaderLogoSrc;
+          existingVisual.alt = currentSiteName || "RK BlogSphere";
+          existingVisual.dataset.rkSiteLogo = "true";
           existingVisual.classList.add("rk-hero-flip-logo");
           existingVisual.style.display = "";
           if (existingVisual.parentElement) {
@@ -1767,7 +1770,7 @@
           }
         } else {
           existingVisual.classList.add("rk-hero-flip-logo-wrap");
-          existingVisual.innerHTML = `<img class="rk-hero-flip-logo" src="rk-hero-flip-logo.png" alt="RK BlogSphere Create Share Inspire">`;
+          existingVisual.innerHTML = `<img class="rk-hero-flip-logo" data-rk-site-logo="true" src="${escapeHTML(activeHeaderLogoSrc)}" alt="${escapeHTML(currentSiteName || "RK BlogSphere")}">`;
         }
       }
     }
@@ -1775,156 +1778,205 @@
 
 
   async function renderLiveSiteAds(rawAds) {
-    let ads = rawAds;
-    if (typeof ads === "string") { try { ads = JSON.parse(ads || "[]"); } catch { ads = []; } }
-    if (!Array.isArray(ads) || !ads.length) {
+    // Clean up any existing inline or popup ads first
+    document.querySelectorAll(".rk-live-ad-slot, #rkPopupAdOverlay").forEach(el => el.remove());
+
+    // Rule 1: Never show advertisements when user is logged into an account
+    if (activeHeaderContext?.session?.user || (activeHeaderContext?.role && activeHeaderContext.role !== "guest")) {
+      return;
+    }
+    const db = getClient();
+    if (db?.auth?.getSession) {
       try {
-        const db = getClient();
-        if (db) {
-          const { data, error } = await db.rpc("get_public_site_ads");
-          if (!error && data) {
-            ads = typeof data === "string" ? JSON.parse(data || "[]") : data;
-          }
+        const { data: sData } = await db.auth.getSession();
+        if (sData?.session?.user) return;
+      } catch (_) {}
+    }
+
+    // Fetch authoritative ads list (DB / RPC). If empty, clear stale cache immediately!
+    let ads = null;
+    if (Array.isArray(rawAds)) {
+      ads = rawAds;
+    } else if (typeof rawAds === "string" && rawAds.trim()) {
+      try { ads = JSON.parse(rawAds); } catch { ads = []; }
+    }
+
+    if (ads === null && db) {
+      try {
+        const { data, error } = await db.rpc("get_public_site_ads");
+        if (!error && data !== null && data !== undefined) {
+          ads = typeof data === "string" ? JSON.parse(data || "[]") : data;
         }
       } catch (_) {}
     }
-    if (!Array.isArray(ads) || !ads.length) {
-      try {
-        const cached = localStorage.getItem("rkb_cached_site_ads");
-        if (cached) ads = JSON.parse(cached);
-      } catch (_) {}
-    }
-    if (!Array.isArray(ads)) return;
+
+    if (!Array.isArray(ads)) ads = [];
     try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(ads)); } catch (_) {}
 
     const active = ads.filter(a => a && a.enabled !== false);
-    document.querySelectorAll(".rk-live-ad-slot").forEach(el => el.remove());
     if (!active.length) return;
+
+    const page = currentPage();
+    const isHomePage = page === "index.html" || page === "" || page === "/";
+    const eligible = active.filter(ad => {
+      const place = String(ad.placement || "home").toLowerCase();
+      if (place === "home" && !isHomePage) return false;
+      if (place === "article" && !["phase2-articles.html", "phase3-reader.html"].includes(page)) return false;
+      return true;
+    });
+    if (!eligible.length) return;
+
+    // Pick the first eligible active ad and show as a sleek Pop-Up Ad Modal (once per session unless re-opened)
+    const ad = eligible[0];
+    if (sessionStorage.getItem("rkb_popup_ad_closed_" + ad.id) === "1") return;
 
     let adCss = document.getElementById("rkLiveAdSlotCss");
     if (!adCss) {
       adCss = document.createElement("style");
       adCss.id = "rkLiveAdSlotCss";
       adCss.textContent = `
-        .rk-live-ad-slot {
-          width: min(100% - 24px, 1140px);
-          margin: 14px auto;
-          padding: 12px 14px;
-          border-radius: 16px;
-          background: rgba(255, 255, 255, 0.94);
-          border: 1px solid rgba(15, 35, 71, 0.14);
-          box-shadow: 0 10px 26px rgba(15, 35, 71, 0.08);
-          text-align: center;
+        @keyframes rkAdPopIn {
+          from { opacity: 0; transform: scale(0.92) translateY(14px); }
+          to   { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        #rkPopupAdOverlay {
+          position: fixed; inset: 0; z-index: 99990;
+          background: rgba(7, 18, 42, 0.72);
+          backdrop-filter: blur(6px);
+          display: flex; align-items: center; justify-content: center;
+          padding: 16px;
+        }
+        .rk-popup-ad-card {
           position: relative;
+          width: min(100%, 480px);
+          background: #ffffff;
+          color: #0f2347;
+          border-radius: 22px;
+          padding: 18px 18px 16px;
+          box-shadow: 0 26px 60px rgba(0, 0, 0, 0.38);
+          border: 1px solid rgba(255, 255, 255, 0.35);
+          text-align: center;
+          animation: rkAdPopIn 0.28s ease-out;
+        }
+        .rk-popup-ad-top {
+          display: flex; align-items: center; justify-content: space-between;
+          margin-bottom: 10px;
         }
         .rk-live-ad-tag {
-          display: inline-block;
-          font-size: 10px;
-          font-weight: 800;
-          letter-spacing: 1px;
-          text-transform: uppercase;
-          color: #64748b;
-          background: #f1f5f9;
-          padding: 2px 8px;
-          border-radius: 999px;
-          margin-bottom: 8px;
+          font-size: 10.5px; font-weight: 800; letter-spacing: 0.9px;
+          text-transform: uppercase; color: #1d4ed8;
+          background: #eff6ff; padding: 4px 10px; border-radius: 999px;
         }
-        .rk-live-ad-slot img, .rk-live-ad-slot video {
-          max-width: 100%;
-          max-height: 280px;
-          border-radius: 12px;
-          display: block;
-          margin: 0 auto;
-          object-fit: contain;
+        .rk-popup-ad-close {
+          width: 32px; height: 32px; border-radius: 50%; border: 0;
+          background: #f1f5f9; color: #0f2347; font-size: 19px; font-weight: 800;
+          cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+        }
+        .rk-popup-ad-close:hover { background: #e2e8f0; }
+        .rk-popup-ad-media img, .rk-popup-ad-media video {
+          width: 100%; max-height: 310px; border-radius: 14px;
+          object-fit: cover; display: block; margin: 0 auto;
+        }
+        .rk-popup-ad-cta {
+          display: inline-block; margin-top: 12px; padding: 9px 20px;
+          border-radius: 999px; background: linear-gradient(135deg, #1d4ed8, #4f46e5);
+          color: #fff; font-size: 13px; font-weight: 800; text-decoration: none;
         }
       `;
       document.head.appendChild(adCss);
     }
 
-    const page = currentPage();
-    const mountSlot = (placement, container) => {
-      if (!container) return;
-      container.innerHTML = `<span class="rk-live-ad-tag">Sponsored · ${escapeHTML(placement.title || "Advertisement")}</span>`;
-      const safeHref = (() => {
-        if (!placement.target_url) return "";
-        try {
-          const u = new URL(String(placement.target_url).trim());
-          return ["http:", "https:"].includes(u.protocol) ? u.href : "";
-        } catch { return ""; }
-      })();
+    const overlay = document.createElement("div");
+    overlay.id = "rkPopupAdOverlay";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-label", ad.title || "Sponsored Advertisement");
 
-      if (placement.type === "video" && placement.media_url) {
-        const vid = document.createElement("video");
-        vid.src = placement.media_url;
-        vid.controls = true;
-        vid.playsInline = true;
-        vid.preload = "metadata";
-        container.appendChild(vid);
-      } else if (placement.type === "adsense" && placement.adsense_client && placement.adsense_slot) {
-        const ins = document.createElement("ins");
-        ins.className = "adsbygoogle";
-        ins.style.display = "block";
-        ins.dataset.adClient = placement.adsense_client;
-        ins.dataset.adSlot = placement.adsense_slot;
-        ins.dataset.adFormat = "auto";
-        ins.dataset.fullWidthResponsive = "true";
-        container.appendChild(ins);
-        if (!document.querySelector('script[src*="pagead2.googlesyndication.com"]')) {
-          const s = document.createElement("script");
-          s.async = true;
-          s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(placement.adsense_client)}`;
-          s.crossOrigin = "anonymous";
-          document.head.appendChild(s);
-        }
-        try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
-      } else if (placement.image_url) {
-        const img = document.createElement("img");
-        img.src = placement.image_url;
-        img.alt = placement.alt || placement.title || "Advertisement";
-        img.loading = "lazy";
-        if (safeHref) {
-          const a = document.createElement("a");
-          a.href = safeHref;
-          a.target = "_blank";
-          a.rel = "noopener noreferrer sponsored";
-          a.appendChild(img);
-          container.appendChild(a);
-        } else {
-          container.appendChild(img);
-        }
-      }
+    const card = document.createElement("div");
+    card.className = "rk-popup-ad-card";
+
+    const topBar = document.createElement("div");
+    topBar.className = "rk-popup-ad-top";
+    topBar.innerHTML = `<span class="rk-live-ad-tag">Sponsored · ${escapeHTML(ad.title || "Offer")}</span>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "rk-popup-ad-close";
+    closeBtn.setAttribute("aria-label", "Close advertisement");
+    closeBtn.textContent = "×";
+    closeBtn.onclick = () => {
+      try { sessionStorage.setItem("rkb_popup_ad_closed_" + ad.id, "1"); } catch (_) {}
+      overlay.remove();
     };
+    topBar.appendChild(closeBtn);
+    card.appendChild(topBar);
 
-    const isHomePage = page === "index.html" || page === "" || page === "/";
-    for (const ad of active) {
-      const place = String(ad.placement || "home").toLowerCase();
-      if (place === "home" && !isHomePage) continue;
-      if (place === "article" && !["phase2-articles.html", "phase3-reader.html"].includes(page)) continue;
+    const mediaBox = document.createElement("div");
+    mediaBox.className = "rk-popup-ad-media";
 
-      const box = document.createElement("aside");
-      box.className = "rk-live-ad-slot";
-      box.setAttribute("aria-label", "Advertisement");
-      mountSlot(ad, box);
+    const safeHref = (() => {
+      if (!ad.target_url) return "";
+      try {
+        const u = new URL(String(ad.target_url).trim());
+        return ["http:", "https:"].includes(u.protocol) ? u.href : "";
+      } catch { return ""; }
+    })();
 
-      if (place === "header") {
-        const hdr = document.getElementById("siteHeader");
-        if (hdr) hdr.insertAdjacentElement("afterend", box);
-        else document.body.prepend(box);
-      } else if (place === "home") {
-        const hero = document.querySelector(".hero, .rk-hero, main > section:first-of-type, main > div:first-of-type");
-        const mainEl = document.querySelector("main");
-        const hdr = document.getElementById("siteHeader");
-        if (hero) hero.insertAdjacentElement("afterend", box);
-        else if (mainEl) mainEl.prepend(box);
-        else if (hdr) hdr.insertAdjacentElement("afterend", box);
-      } else if (place === "article") {
-        const mainEl = document.querySelector("main");
-        if (mainEl) mainEl.prepend(box);
-      } else if (place === "footer") {
-        const ftr = document.getElementById("rkSiteFooter") || document.querySelector("footer");
-        if (ftr) ftr.insertAdjacentElement("beforebegin", box);
+    if (ad.type === "video" && ad.media_url) {
+      const vid = document.createElement("video");
+      vid.src = ad.media_url;
+      vid.controls = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      mediaBox.appendChild(vid);
+    } else if (ad.type === "adsense" && ad.adsense_client && ad.adsense_slot) {
+      const ins = document.createElement("ins");
+      ins.className = "adsbygoogle";
+      ins.style.display = "block";
+      ins.dataset.adClient = ad.adsense_client;
+      ins.dataset.adSlot = ad.adsense_slot;
+      ins.dataset.adFormat = "auto";
+      ins.dataset.fullWidthResponsive = "true";
+      mediaBox.appendChild(ins);
+      if (!document.querySelector('script[src*="pagead2.googlesyndication.com"]')) {
+        const s = document.createElement("script");
+        s.async = true;
+        s.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(ad.adsense_client)}`;
+        s.crossOrigin = "anonymous";
+        document.head.appendChild(s);
+      }
+      try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
+    } else if (ad.image_url) {
+      const img = document.createElement("img");
+      img.src = ad.image_url;
+      img.alt = ad.alt || ad.title || "Advertisement";
+      if (safeHref) {
+        const a = document.createElement("a");
+        a.href = safeHref;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer sponsored";
+        a.appendChild(img);
+        mediaBox.appendChild(a);
+      } else {
+        mediaBox.appendChild(img);
       }
     }
+
+    card.appendChild(mediaBox);
+    if (safeHref) {
+      const cta = document.createElement("a");
+      cta.className = "rk-popup-ad-cta";
+      cta.href = safeHref;
+      cta.target = "_blank";
+      cta.rel = "noopener noreferrer sponsored";
+      cta.textContent = "Learn More ↗";
+      card.appendChild(cta);
+    }
+
+    overlay.appendChild(card);
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) closeBtn.click();
+    });
+    document.body.appendChild(overlay);
   }
 
   async function initializeHeader() {
@@ -1960,7 +2012,10 @@
         setTimeout(async () => {
           try {
             let next = { role: "guest", session: null, profile: null };
-            if (session?.user) next = await getAuthContext();
+            if (session?.user) {
+              document.querySelectorAll(".rk-live-ad-slot, #rkPopupAdOverlay").forEach(el => el.remove());
+              next = await getAuthContext();
+            }
             if (await enforceOptionalMfa(next)) return;
             activeHeaderContext = next;
             renderNavigation(next.role);

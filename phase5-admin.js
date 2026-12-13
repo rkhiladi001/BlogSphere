@@ -1548,16 +1548,18 @@ function addSiteAd() {
   }
 }
 
-function handleSiteAdListAction(event) {
+async function handleSiteAdListAction(event) {
   const toggle = event.target.closest("[data-ad-toggle]");
   const remove = event.target.closest("[data-ad-remove]");
   if (toggle) {
     const index = Number(toggle.dataset.adToggle);
     if (siteAds[index]) siteAds[index].enabled = !siteAds[index].enabled;
     renderSiteAdsEditor();
+    await saveSiteAds();
   } else if (remove) {
     siteAds.splice(Number(remove.dataset.adRemove), 1);
     renderSiteAdsEditor();
+    await saveSiteAds();
   }
 }
 
