@@ -22,9 +22,8 @@
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
     ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
-    ["Article Moderation", "dashboard.html#moderation", ["editor", "admin", "super_admin"]],
+    ["Article Moderation", "moderation.html", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
-    ["User Management", "phase5-users.html", ["super_admin"]],
     ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
@@ -41,6 +40,7 @@
     "phase2-write.html": ["contributor", "author", "editor", "admin", "super_admin"],
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
+    "moderation.html": ["editor", "admin", "super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase5-users.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"],
@@ -1619,6 +1619,16 @@
     };
 
     return mount;
+  }
+
+
+  // Load 4-digit MPIN App Lock & Sensitive Action Guard across all pages
+  if (!window.__rkMpinLoaderAttached && !document.querySelector('script[src^="mpin-guard.js"]')) {
+    window.__rkMpinLoaderAttached = true;
+    const mpinScript = document.createElement("script");
+    mpinScript.src = "mpin-guard.js?v=20261213-mpin-v1";
+    mpinScript.defer = true;
+    document.head.appendChild(mpinScript);
   }
 
   if (document.readyState === "loading") {

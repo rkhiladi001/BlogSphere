@@ -184,8 +184,8 @@ async function initialize() {
     await loadUserActivity();
     await loadLogs();
     await loadSettings();
-    const requestedSection = location.hash === "#p5-vault" ? "vault" : "";
-    if (requestedSection) document.querySelector('[data-section="vault"]')?.click();
+    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : "");
+    if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
     if (appBox) appBox.hidden = true;
@@ -200,7 +200,7 @@ function setupNavigation() {
   document.querySelectorAll(".p5-nav").forEach(button => {
     button.addEventListener("click", () => {
       const section = button.dataset.section;
-      if (section === "users") { window.location.href = "phase5-users.html"; return; }
+      if (section === "users") { loadUsers(); loadUserActivity(); }
 
       document.querySelectorAll(".p5-nav").forEach(nav => {
         nav.classList.remove("active");
@@ -627,6 +627,14 @@ async function saveUserProfile(event) {
   } catch (error) { message("Profile update failed: " + error.message); }
 }
 
+
+async function verifyMpinBeforeSensitiveAction(actionLabel) {
+  if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
+    return await window.RK_MPIN.confirmAction(actionLabel);
+  }
+  return true;
+}
+
 async function updateRole(userId) {
   if (userListProfileFallback) { message("Role changes require deployment of the rk-user-admin Supabase Edge Function."); return; }
   const select = document.querySelector(`[data-role-select="${CSS.escape(userId)}"]`);
@@ -677,6 +685,7 @@ async function setUserEnabled(userId, enabled) {
 }
 
 async function deleteManagedUser(userId) {
+  if (!(await verifyMpinBeforeSensitiveAction("permanently deleting this user account"))) return;
   if (userListProfileFallback) { message("Account deletion requires deployment of the rk-user-admin Edge Function."); return; }
   const target = users.find(user => String(user.id) === String(userId));
   if (!target) return;

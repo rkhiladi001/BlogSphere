@@ -107,7 +107,6 @@
       features.unshift(['✍','Write an Article','Open the writing studio and submit a story.','write.html']);
       features.push(['▣','My Writing','Review your drafts and submissions.','#dbMyArticlesPanel']);
     }
-    if (canModerate()) features.push(['✓','Article Moderation','Review pending articles and take editorial actions.','#dbModerationPanel']);
     if (canManageCategories()) features.push(['▦','Category Overview','See the website article categories.','#dbCategoriesPanel']);
     if (isSuperAdmin()) {
       features.push(['♙','User Management','Manage user accounts and assigned roles.','phase5-admin.html']);
@@ -118,7 +117,6 @@
     $('dbFeatureGrid').innerHTML = features.map(item => featureCard(...item)).join('');
     const nav = [['⌂','Overview','#dashboardPage'],['▤','Articles','phase2-articles.html'],['◉','Reader','phase3-reader.html'],['♙','My Account','phase4-account.html']];
     if (isWriter()) nav.splice(1,0,['✍','Write Article','write.html']);
-    if (canModerate()) nav.push(['✓','Moderation','#dbModerationPanel']);
     if (canManageCategories()) nav.push(['▦','Categories','#dbCategoriesPanel']);
     if (isSuperAdmin()) nav.push(['🔐','Private Vault','phase5-admin.html#p5-vault'],['▥','Analytics','phase6-analytics.html']);
     $('dbQuickNav').innerHTML = nav.map(([icon,label,href]) => `<a class="db-quick-link" href="${href}"><span class="db-quick-icon">${icon}</span>${escapeHTML(label)}</a>`).join('');
@@ -202,7 +200,7 @@
     } catch (error) {
       alert(`Could not ${action} article: ${error.message}`);
     }
-    await Promise.all([loadModeration(state.db),loadOverview(state.db),loadRecentArticles(state.db)]);
+    await Promise.all([loadOverview(state.db),loadRecentArticles(state.db)]);
   }
 
   async function loadCategories(db) {
@@ -253,7 +251,7 @@
     setAccount(state.session,state.profile);
     $('dbRole').textContent = ROLE_LABELS[state.role] || 'Member';
     renderRoleFeatures();
-    await Promise.allSettled([loadOverview(state.db),loadRecentArticles(state.db),loadMyArticles(state.db),loadModeration(state.db),loadCategories(state.db)]);
+    await Promise.allSettled([loadOverview(state.db),loadRecentArticles(state.db),loadMyArticles(state.db),loadCategories(state.db)]);
     setStatus('● Secure session active',true);
   }
 

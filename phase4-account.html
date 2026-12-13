@@ -163,6 +163,23 @@ aria-live="polite">
     <p id="p4-mfa-message" class="p4-security-message" role="status" aria-live="polite"></p>
   </section>
 
+
+  <section class="p4-security-block" aria-labelledby="p4-mpin-heading">
+    <h3 id="p4-mpin-heading">4-Digit Security MPIN (App Lock &amp; Sensitive Actions)</h3>
+    <p id="p4-mpin-status" class="p4-security-status" role="status">Checking 4-digit MPIN status...</p>
+    <form id="p4-mpin-form">
+      <label for="p4-mpin-new">Set or Change 4-Digit MPIN</label>
+      <input id="p4-mpin-new" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Enter 4 digits" required>
+      <label for="p4-mpin-confirm">Confirm 4-Digit MPIN</label>
+      <input id="p4-mpin-confirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter 4 digits" required>
+      <div class="p4-security-actions">
+        <button id="p4-mpin-save" type="submit">Save 4-Digit MPIN</button>
+        <button id="p4-mpin-disable" type="button" class="p4-secondary-button" hidden>Disable MPIN</button>
+      </div>
+      <p id="p4-mpin-message" class="p4-security-message" role="status" aria-live="polite"></p>
+    </form>
+  </section>
+
   <section class="p4-security-block" aria-labelledby="p4-password-heading">
     <h3 id="p4-password-heading">Change password</h3>
     <form id="p4-password-form">
@@ -244,7 +261,8 @@ RK BlogSphere
 
 </footer>
 
-<script src="phase4-account.js?v=20261212-account-security-v1"></script>
+<script src="mpin-guard.js?v=20261213-mpin-v1"></script>
+<script src="phase4-account.js?v=20261213-mpin-v1"></script>
 
 <script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
 </body>

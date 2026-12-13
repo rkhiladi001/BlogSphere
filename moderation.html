@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="dns-prefetch" href="//zyajlhvpccoftutarkot.supabase.co">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#142b59">
+  <title>Article Moderation | RK BlogSphere</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
+  <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
+  <style>
+    .mod-shell { width: min(100% - 28px, 1180px); margin: 28px auto 54px; color: #13284c; }
+    .mod-hero {
+      padding: 28px 24px; border-radius: 24px;
+      background: linear-gradient(130deg, #0d2149 0%, #1c3f82 55%, #3b2d7a 100%);
+      color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px;
+      box-shadow: 0 16px 38px rgba(17, 36, 78, 0.18);
+    }
+    .mod-eyebrow { display: inline-block; font-size: 11px; font-weight: 800; letter-spacing: 1.3px; color: #ffcf6e; margin-bottom: 6px; }
+    .mod-hero h1 { margin: 0 0 6px; font-size: clamp(26px, 4vw, 36px); color: #fff; }
+    .mod-hero p { margin: 0; color: #dbe7ff; max-width: 640px; font-size: 14px; line-height: 1.6; }
+    .mod-actions-top { display: flex; gap: 10px; flex-wrap: wrap; }
+    .mod-btn {
+      padding: 10px 16px; border-radius: 12px; border: 0; font-weight: 750; cursor: pointer;
+      background: #ffffff; color: #122952; text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+    }
+    .mod-btn-primary { background: linear-gradient(135deg, #16a34a, #15803d); color: #fff; }
+    .mod-btn-danger { background: linear-gradient(135deg, #dc2626, #b91c1c); color: #fff; }
+    .mod-btn-preview { background: #eef4ff; color: #1d4ed8; border: 1px solid #c7dafc; }
+    .mod-status-bar {
+      margin: 18px 0; padding: 13px 16px; border-radius: 14px;
+      background: #edf3ff; color: #1e3f7a; font-weight: 650;
+    }
+    .mod-stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 18px 0;
+    }
+    .mod-stat-card {
+      background: #fff; border: 1px solid #e1e8f5; border-radius: 16px; padding: 16px;
+      box-shadow: 0 8px 24px rgba(20, 43, 89, 0.05);
+    }
+    .mod-stat-card span { display: block; font-size: 12px; color: #64748b; font-weight: 700; }
+    .mod-stat-card strong { display: block; font-size: 26px; color: #122952; margin-top: 6px; }
+    .mod-toolbar {
+      display: flex; flex-wrap: wrap; gap: 12px; margin: 18px 0;
+      background: #fff; padding: 14px; border-radius: 16px; border: 1px solid #e1e8f5;
+    }
+    .mod-toolbar input, .mod-toolbar select {
+      padding: 10px 13px; border-radius: 10px; border: 1px solid #cbd7ee; font-size: 14px; min-width: 200px; flex: 1;
+    }
+    .mod-list { display: flex; flex-direction: column; gap: 14px; }
+    .mod-card {
+      background: #fff; border: 1px solid #e1e8f5; border-radius: 18px; padding: 18px 20px;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: 16px;
+      box-shadow: 0 10px 28px rgba(20, 43, 89, 0.06);
+    }
+    .mod-card-main { flex: 1 1 360px; min-width: 0; }
+    .mod-badge {
+      display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; background: #fef3c7; color: #92400e; margin-bottom: 8px;
+    }
+    .mod-badge.is-published { background: #dcfce7; color: #166534; }
+    .mod-badge.is-rejected { background: #fee2e2; color: #991b1b; }
+    .mod-card h3 { margin: 0 0 6px; font-size: 19px; color: #0f2347; }
+    .mod-card p { margin: 0 0 8px; color: #475569; font-size: 14px; line-height: 1.55; }
+    .mod-card small { color: #64748b; font-size: 12px; }
+    .mod-card-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .mod-empty {
+      background: #fff; border: 1px dashed #cbd7ee; border-radius: 18px; padding: 34px 20px; text-align: center; color: #475569;
+    }
+    .mod-modal {
+      position: fixed; inset: 0; z-index: 9998; background: rgba(9, 22, 48, 0.78);
+      display: flex; align-items: center; justify-content: center; padding: 16px;
+    }
+    .mod-modal-card {
+      width: min(100%, 780px); max-height: 88vh; overflow-y: auto; background: #fff; border-radius: 20px;
+      padding: 24px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+    }
+    .mod-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 16px; }
+    .mod-modal-close { border: 0; background: #f1f5f9; width: 36px; height: 36px; border-radius: 10px; font-size: 20px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div id="siteHeader"></div>
+
+  <main class="mod-shell">
+    <section class="mod-hero">
+      <div>
+        <span class="mod-eyebrow">EDITORIAL REVIEW CENTER</span>
+        <h1>Article Moderation</h1>
+        <p>Review submitted articles, inspect full content, and approve or reject stories independently from your Dashboard.</p>
+      </div>
+      <div class="mod-actions-top">
+        <button id="modRefreshBtn" class="mod-btn" type="button">↻ Refresh Queue</button>
+      </div>
+    </section>
+
+    <div id="modStatus" class="mod-status-bar" role="status" aria-live="polite">Checking editorial permissions…</div>
+
+    <div id="modWorkspace" hidden>
+      <section class="mod-stats">
+        <div class="mod-stat-card"><span>Pending Review</span><strong id="modPendingCount">0</strong></div>
+        <div class="mod-stat-card"><span>Published Articles</span><strong id="modPublishedCount">0</strong></div>
+        <div class="mod-stat-card"><span>Rejected Articles</span><strong id="modRejectedCount">0</strong></div>
+      </section>
+
+      <div class="mod-toolbar">
+        <input id="modSearchInput" type="search" placeholder="Search by article title or author…">
+        <select id="modStatusFilter">
+          <option value="pending">Pending Review</option>
+          <option value="published">Published</option>
+          <option value="rejected">Rejected</option>
+          <option value="all">All Articles</option>
+        </select>
+      </div>
+
+      <div id="modList" class="mod-list"></div>
+    </div>
+  </main>
+
+  <div id="modPreviewModal" class="mod-modal" hidden>
+    <div class="mod-modal-card">
+      <div class="mod-modal-head">
+        <h2 id="modPreviewTitle" style="margin:0;font-size:20px;">Article Preview</h2>
+        <button id="modPreviewClose" class="mod-modal-close" type="button" aria-label="Close">×</button>
+      </div>
+      <div id="modPreviewMeta" style="font-size:13px;color:#64748b;margin-bottom:14px;"></div>
+      <div id="modPreviewBody" style="line-height:1.7;color:#1e293b;"></div>
+    </div>
+  </div>
+
+  <footer id="rkSiteFooter" class="rk-site-footer">
+    <div class="rk-footer-inner">
+      <div class="rk-footer-brand rk-footer-brand-centered">
+        <a class="rk-footer-brand-link" href="index.html">
+          <img class="rk-footer-logo" src="rk-blogspheere-logo.png" alt="RK BlogSphere">
+          <span class="rk-footer-brand-copy"><strong>RK BlogSphere</strong><span>Read • Learn • Grow</span></span>
+        </a>
+        <p>Discover useful articles, share ideas and keep learning with RK BlogSphere.</p>
+      </div>
+      <div class="rk-footer-bottom-row"><span class="rk-footer-motto">Read • Learn • Grow</span><button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button></div>
+      <div class="rk-footer-copyright">© <span id="modYear"></span> RK BlogSphere. All rights reserved.</div>
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
+  <script src="mpin-guard.js?v=20261213-mpin-v1"></script>
+  <script src="moderation.js?v=20261213-standalone-v1"></script>
+</body>
+</html>
