@@ -368,8 +368,6 @@
       designLink.href = "home-redesign.css";
       document.head.appendChild(designLink);
     }
-    lockUsernameFieldsOnPage();
-    mountUserAccountRequestStudio(context);
     return mount;
   }
 
