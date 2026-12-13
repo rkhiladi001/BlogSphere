@@ -2320,7 +2320,10 @@
     renderNavigation(context.role);
     renderAuth(context);
     if (window.RK_MAINTENANCE) {
-      window.RK_MAINTENANCE.apply(settings.maintenance_mode !== undefined ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG, context);
+      window.RK_MAINTENANCE.apply(
+        Object.prototype.hasOwnProperty.call(settings, "maintenance_mode") ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG,
+        context
+      );
     }
     renderFooter(context.role);
     applyDisplayMode(getInitialDisplayMode());
