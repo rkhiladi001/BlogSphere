@@ -1381,11 +1381,9 @@ function collectWebsitePagePayload() {
 
 async function saveBuilderVersion(kind, entityId, payload, status) {
   try {
-    const latest = await db.from("website_config_versions").select("version_number").order("version_number", { ascending: false }).limit(1);
-    if (latest.error) throw latest.error;
-    const nextNumber = Number(latest.data?.[0]?.version_number || 0) + 1;
+    // version_number is GENERATED ALWAYS AS IDENTITY in the database.
+    // Do not calculate or send it from the browser; PostgreSQL assigns it.
     const { error } = await db.from("website_config_versions").insert({
-      version_number: nextNumber,
       configuration_json: { module: "website-builder", kind, entity_id: entityId, payload },
       status,
       created_by: superAdminUserId,
