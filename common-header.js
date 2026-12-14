@@ -18,14 +18,14 @@
   const NAV_ITEMS = [
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
-    ["Gallery", "gallery.html", ["super_admin"]],
+    ["Gallery", "gallery.html", ["*"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
     ["Dashboard", "dashboard.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Article Moderation", "moderation.html", ["editor", "admin", "super_admin"]],
     ["Super Admin", "phase5-admin.html", ["super_admin"]],
-    ["Analytics", "phase6-analytics.html", ["admin", "super_admin"]],
+    ["Analytics", "phase6-analytics.html", ["super_admin"]],
     ["Reader", "phase3-reader.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["My Account", "phase4-account.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["About", "about.html", ["*"]],
@@ -42,7 +42,6 @@
     "phase4-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "my-account.html": ["user", "contributor", "author", "editor", "admin", "super_admin"],
     "moderation.html": ["editor", "admin", "super_admin"],
-    "gallery.html": ["super_admin"],
     "phase5-admin.html": ["super_admin"],
     "phase5-users.html": ["super_admin"],
     "phase6-analytics.html": ["super_admin"],
@@ -363,7 +362,6 @@
       designLink.href = "home-redesign.css";
       document.head.appendChild(designLink);
     }
-    // Do not paint an old cached logo before the authoritative public setting loads.
     lockUsernameFieldsOnPage();
     return mount;
   }
@@ -1225,65 +1223,36 @@
     return value == null ? "" : (typeof value === "string" ? value : String(value));
   }
 
-  // Supabase may return this setting as a text value or as a JSONB string.
-  // Normalize both shapes so the public logo always resolves to a usable URL.
-  function normalizeSiteLogoURL(value) {
-    if (value && typeof value === "object") {
-      value = value.site_logo_url ?? value.value ?? "";
-    }
-    let logoURL = settingValue(value).trim();
-    if (logoURL.startsWith('"') && logoURL.endsWith('"')) {
-      try { logoURL = JSON.parse(logoURL); } catch (_) {}
-    }
-    return /^https:\/\/[^\s]+$/i.test(String(logoURL || "")) ? String(logoURL).trim() : "";
-  }
-
   let siteLogoObserver = null;
   let currentSiteLogoURL = "";
-
-  // All website-owned logo placements should use one shared marker/selector.
-  // The ID/class selectors also cover legacy page-specific logos and sidebar logos.
-  const SITE_LOGO_SELECTOR = [
-    'img[data-rk-site-logo="true"]',
-    'img.rk-site-logo', 'img.rk-header-logo-img', 'img.rk-footer-logo',
-    'img.rkb-logo-image', 'img.rk-home-brand-logo',
-    '.rkb-home-brandline img', '.rk-footer-brand-link img',
-    '.rk-sidebar-brand img', '.rk-sidebar-logo img', '.sidebar-brand img',
-    '.sidebar-logo img', '.mobile-brand img', '.mobile-logo img',
-    '.site-logo img', '.website-logo img', '.brand-logo img',
-    'img[id*="logo" i]', 'img[class*="logo" i]',
-    'img[src*="rk-blogspheere-logo.png"]',
-    'img[src*="rk-blogsphere-header-logo.png"]'
-  ].join(",");
 
   function isSiteLogoImage(img) {
     if (!(img instanceof HTMLImageElement)) return false;
     if (img.dataset.rkSiteLogo === "true") return true;
-    if (img.matches(SITE_LOGO_SELECTOR)) return true;
-    const src = (img.getAttribute("src") || img.getAttribute("data-src") || "")
-      .split("?")[0].toLowerCase();
-    return /(?:^|\/)(?:rk-(?:blogspheere-logo|blogsphere-header-logo))\.png$/.test(src);
+    if (img.matches(
+      ".rk-header-logo-img, .rk-footer-logo, .rkb-logo-image, .rkb-home-brandline img, .rk-home-brand-logo, .brand img, .mobile-brand img, .rk-footer-brand-link img"
+    )) return true;
+    const src = (img.getAttribute("src") || "").split("?")[0].toLowerCase();
+    return /(?:^|\/)rk-(?:blogspheere-logo|blogsphere-header-logo)\.png$/.test(src);
   }
 
-  // This helper was missing in the earlier patch. Its absence threw a
-  // ReferenceError and stopped propagation to the header, footer and side logos.
   function applySiteLogoToImage(img, logoURL) {
-    if (!(img instanceof HTMLImageElement) || !logoURL) return;
+    if (!isSiteLogoImage(img)) return;
     img.dataset.rkSiteLogo = "true";
-    const currentSrc = img.getAttribute("src") || "";
-    if (currentSrc !== logoURL) img.setAttribute("src", logoURL);
-
-    // Prevent responsive/lazy-load attributes from restoring the old logo later.
-    img.removeAttribute("srcset");
-    img.removeAttribute("data-src");
-    img.removeAttribute("data-lazy-src");
-    img.removeAttribute("data-original");
-    if (img.loading === "lazy") img.loading = "eager";
-
-    // A <picture> source can override img.src, so clear it for this marked logo.
-    const picture = img.closest("picture");
-    if (picture) picture.querySelectorAll("source[srcset]").forEach(source => source.removeAttribute("srcset"));
+    if (img.getAttribute("src") !== logoURL) img.src = logoURL;
+    img.onerror = () => {
+      const fallback = DEFAULT_LOGO;
+      if (!img.src.endsWith(fallback)) img.src = fallback;
+    };
   }
+
+  const SITE_LOGO_SELECTOR = [
+    "img.rk-header-logo-img", "img.rk-footer-logo", "img.rkb-logo-image",
+    "img.rk-home-brand-logo", ".rkb-home-brandline img", ".brand img",
+    ".mobile-brand img", ".rk-footer-brand-link img",
+    'img[src*="rk-blogspheere-logo.png"]',
+    'img[src*="rk-blogsphere-header-logo.png"]'
+  ].join(",");
 
   function scanSiteLogoNodes(root, logoURL) {
     if (!root || !logoURL) return;
@@ -1296,13 +1265,12 @@
   }
 
   function applySiteLogoEverywhere(rawURL) {
-    const logoURL = normalizeSiteLogoURL(rawURL);
-    if (!logoURL) return false;
+    const logoURL = settingValue(rawURL).trim();
+    if (!logoURL) return;
     currentSiteLogoURL = logoURL;
     window.RK_SITE_LOGO_URL = logoURL;
-    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
 
-    // Update header, footer, sidebar, mobile and other explicitly marked logos.
+    // Update only known brand-logo nodes instead of scanning every image on every page.
     scanSiteLogoNodes(document, logoURL);
 
     // Keep browser tab icon and share previews in sync with the selected brand logo.
@@ -1319,31 +1287,17 @@
     const twitterImage = document.querySelector('meta[name="twitter:image"]');
     if (twitterImage && twitterImage.content !== logoURL) twitterImage.content = logoURL;
 
-    // Some pages render side/footer branding after the shared header starts.
-    // Watch for inserted logos and for scripts trying to restore an old src/srcset.
+    // Observe inserted logo nodes only; ordinary article images are ignored.
     if (!siteLogoObserver && document.body && "MutationObserver" in window) {
       siteLogoObserver = new MutationObserver(records => {
         for (const record of records) {
-          if (record.type === "attributes") {
-            const target = record.target;
-            if (target instanceof HTMLImageElement && isSiteLogoImage(target)) {
-              applySiteLogoToImage(target, currentSiteLogoURL);
-            }
-            continue;
-          }
           for (const node of record.addedNodes) {
             if (node instanceof Element) scanSiteLogoNodes(node, currentSiteLogoURL);
           }
         }
       });
-      siteLogoObserver.observe(document.body, {
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ["src", "srcset", "data-src", "data-lazy-src", "data-original"]
-      });
+      siteLogoObserver.observe(document.body, { childList: true, subtree: true });
     }
-    return true;
   }
 
   function renderPublicLinks(raw) {
@@ -1406,52 +1360,17 @@
   }
 
   async function loadPublicSiteLogo(db) {
-    // Preferred path: a narrowly-scoped SECURITY DEFINER RPC that exposes only
-    // the current logo URL to visitors (not the complete site_settings table).
     try {
       const { data, error } = await db.rpc("get_public_site_logo");
       if (error) throw error;
-      const logoURL = normalizeSiteLogoURL(data);
-      if (logoURL) {
+      const logoURL = settingValue(data).trim();
+      if (logoURL && /^https:\/\/[^\s]+$/i.test(logoURL)) {
         applySiteLogoEverywhere(logoURL);
         return true;
       }
-      // RPC worked and confirms there is no currently saved logo. Clear stale
-      // local cache instead of showing an old logo after refresh.
-      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
-      currentSiteLogoURL = "";
-      window.RK_SITE_LOGO_URL = "";
-      return false;
     } catch (error) {
-      console.warn("RK BlogSphere public logo RPC unavailable; trying the single-setting fallback:", error);
+      console.warn("RK BlogSphere public logo RPC unavailable; trying protected settings for signed-in admins:", error);
     }
-
-    // Compatibility fallback for deployments where anon SELECT on this one
-    // setting is permitted. Never request the full site_settings table here.
-    try {
-      const { data, error } = await db.from("site_settings")
-        .select("value")
-        .eq("key", "site_logo_url")
-        .maybeSingle();
-      if (error) throw error;
-      const logoURL = normalizeSiteLogoURL(data?.value);
-      if (logoURL) {
-        applySiteLogoEverywhere(logoURL);
-        return true;
-      }
-      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
-      currentSiteLogoURL = "";
-      window.RK_SITE_LOGO_URL = "";
-      return false;
-    } catch (error) {
-      console.warn("RK BlogSphere single-setting logo lookup unavailable; using this browser's cached logo:", error);
-    }
-
-    // Use cache only when the remote source is unavailable (for example offline).
-    try {
-      const cachedLogo = normalizeSiteLogoURL(localStorage.getItem("rkb_site_logo_url"));
-      if (cachedLogo) return applySiteLogoEverywhere(cachedLogo);
-    } catch (_) {}
     return false;
   }
 
@@ -1522,60 +1441,6 @@
     return publicRegistrationEnabled;
   }
 
-
-  async function applyPublishedWebsiteManagementConfig(db) {
-    try {
-      const { data, error } = await db.rpc("get_public_website_management_config");
-      if (error || !data || typeof data !== "object") return;
-      const cfg = data;
-      const title = String(cfg.seo_title || cfg.site_name || "").trim();
-      const description = String(cfg.seo_description || cfg.site_description || "").trim();
-      if (title) document.title = title;
-      if (description) {
-        let meta = document.querySelector('meta[name="description"]');
-        if (!meta) { meta = document.createElement("meta"); meta.name = "description"; document.head.appendChild(meta); }
-        meta.content = description;
-      }
-      const nav = document.getElementById("rkNavigation");
-      if (nav && Array.isArray(cfg.menu_items)) {
-        nav.querySelectorAll("[data-rk-custom-menu]").forEach(node => node.remove());
-        cfg.menu_items.forEach(item => {
-          const label = String(item?.label || "").trim();
-          const href = String(item?.url || "").trim();
-          if (!label || !href) return;
-          let safe = false;
-          try { const url = new URL(href, location.href); safe = url.protocol === "https:" || url.origin === location.origin; } catch (_) {}
-          if (!safe) return;
-          const a = document.createElement("a"); a.className = "rk-nav-link"; a.textContent = label; a.href = href; a.dataset.rkCustomMenu = "true";
-          if (/^https:\/\//i.test(href) && new URL(href).origin !== location.origin) { a.target = "_blank"; a.rel = "noopener noreferrer"; }
-          nav.appendChild(a);
-        });
-      }
-      const homeFile = currentPage();
-      if (homeFile === "index.html" && Array.isArray(cfg.homepage_sections) && cfg.homepage_sections.length) {
-        let root = document.getElementById("rkManagedHomepageSections");
-        if (root) root.remove();
-        root = document.createElement("div"); root.id = "rkManagedHomepageSections"; root.className = "rk-managed-homepage-sections";
-        cfg.homepage_sections.forEach(item => {
-          if (!item?.title || !item?.content) return;
-          const section = document.createElement("section");
-          section.style.cssText = "max-width:1100px;margin:18px auto;padding:22px;border-radius:18px;background:#fff;color:#172033;box-shadow:0 10px 28px rgba(15,35,71,.08)";
-          const h = document.createElement("h2"); h.textContent = item.title;
-          const p = document.createElement("p"); p.textContent = item.content; p.style.whiteSpace = "pre-wrap";
-          section.append(h,p);
-          if (item.button_label && item.url) {
-            try { const u = new URL(item.url, location.href); if (u.protocol === "https:" || u.origin === location.origin) { const a=document.createElement("a");a.textContent=item.button_label;a.href=item.url;a.style.cssText="display:inline-block;margin-top:8px;padding:9px 14px;border-radius:9px;background:"+(cfg.primary_color||"#1d4ed8")+";color:white;text-decoration:none";if(u.origin!==location.origin){a.target="_blank";a.rel="noopener noreferrer";}section.appendChild(a); } } catch (_) {}
-          }
-          root.appendChild(section);
-        });
-        const header = document.getElementById("siteHeader");
-        if (header && root.childElementCount) header.insertAdjacentElement("afterend", root);
-      }
-    } catch (error) {
-      console.warn("RK BlogSphere published Website Management settings could not be applied:", error);
-    }
-  }
-
   async function applySiteSettings() {
     const db = getClient();
     if (!db) {
@@ -1586,9 +1451,9 @@
     // Run independent public RPCs and the small settings query concurrently.
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
-      "site_name", "ui_theme", "login_ui_theme", "header_color", "footer_color",
+      "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "tick_settings", "maintenance_mode"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1624,8 +1489,9 @@
     if (footerCopyrightName && settingValue(settings.site_name).trim()) {
       footerCopyrightName.textContent = settingValue(settings.site_name).trim();
     }
-    // The logo is loaded once through loadPublicSiteLogo() above. Do not
-    // overwrite that authoritative value with a parallel settings/cache read.
+    const logoURL = settingValue(settings.site_logo_url).trim();
+    // The public logo RPC already applies the same URL. Apply the table value only when it differs.
+    if (logoURL && logoURL !== currentSiteLogoURL) applySiteLogoEverywhere(logoURL);
     if (logo) logo.dataset.rkSiteLogo = "true";
     if (footerLogo) footerLogo.dataset.rkSiteLogo = "true";
 
@@ -1725,20 +1591,6 @@
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
-    if (settings.tick_settings) {
-      let ts = settings.tick_settings;
-      if (typeof ts === "string") { try { ts = JSON.parse(ts); } catch { ts = null; } }
-      if (ts && typeof ts === "object") {
-        window.RK_TICK_CONFIG = {
-          enabled: ts.enabled !== false,
-          autoTeam: ts.autoTeam !== false,
-          defaultStyle: ts.defaultStyle || "blue_scallop",
-          userMap: (ts.userMap && typeof ts.userMap === "object") ? ts.userMap : {}
-        };
-        renderAuth(activeHeaderContext);
-      }
-    }
-    await applyPublishedWebsiteManagementConfig(db);
   }
 
 
@@ -2219,74 +2071,44 @@
   }
 
 
+  // RK BlogSphere Verified Tick System (Permanent Gold Tick for Super Admin + Verified User Ticks)
+  const SUPER_ADMIN_GOLD_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-gold" title="Permanent Super Admin Verified" aria-label="Permanent Super Admin Verified">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true">
+        <path d="M12 2.2L14.8 4.1L18.1 3.9L19.4 7L22.2 8.9L21.3 12.2L22.2 15.5L19.4 17.4L18.1 20.5L14.8 20.3L12 22.2L9.2 20.3L5.9 20.5L4.6 17.4L1.8 15.5L2.7 12.2L1.8 8.9L4.6 7L5.9 3.9L9.2 4.1L12 2.2Z" fill="url(#rkGoldGrad)" stroke="#b45309" stroke-width="1.2"/>
+        <path d="M8.2 12.3L10.8 14.9L16.1 9.6" stroke="#ffffff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+        <defs>
+          <linearGradient id="rkGoldGrad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#fde047"/>
+            <stop offset="50%" stop-color="#f59e0b"/>
+            <stop offset="100%" stop-color="#d97706"/>
+          </linearGradient>
+        </defs>
+      </svg>
+    </span>
+  `;
 
-  // RK BlogSphere Animated Verified Tick Logo Library
-  const RK_TICK_STYLES = {
-    gold: {
-      id: "gold",
-      label: "Gold Badge (Super Admin)",
-      html: `<span class="rk-tick-badge rk-tick-anim-gold" title="Permanent Super Admin Gold Tick" aria-label="Permanent Super Admin Gold Tick"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="url(#rkTickGoldG)" stroke="#92400e" stroke-width="1.2"/><circle cx="12" cy="12.2" r="6.4" fill="#ffffff" fill-opacity="0.22"/><path d="M8.2 12.3L10.8 14.9L16.1 9.5" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="rkTickGoldG" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#fef08a"/><stop offset="50%" stop-color="#f59e0b"/><stop offset="100%" stop-color="#b45309"/></linearGradient></defs></svg></span>`
-    },
-    blue_scallop: {
-      id: "blue_scallop",
-      label: "Blue Scallop Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-pulse" title="Blue Scallop Verified" aria-label="Blue Scallop Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#1d9bf0" stroke="#0369a1" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    emerald_scallop: {
-      id: "emerald_scallop",
-      label: "Green Scallop Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-float" title="Green Scallop Verified" aria-label="Green Scallop Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#10b981" stroke="#047857" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    royal_gradient: {
-      id: "royal_gradient",
-      label: "Royal Blue Gradient Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-spin-glow" title="Royal Gradient Verified" aria-label="Royal Gradient Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="url(#rkTickRoyalG)" stroke="#1e40af" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><defs><linearGradient id="rkTickRoyalG" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#38bdf8"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs></svg></span>`
-    },
-    crimson_badge: {
-      id: "crimson_badge",
-      label: "Crimson Pro Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-pulse" title="Crimson Pro Verified" aria-label="Crimson Pro Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#e11d48" stroke="#9f1239" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    },
-    violet_star: {
-      id: "violet_star",
-      label: "Violet Creator Tick",
-      html: `<span class="rk-tick-badge rk-tick-anim-float" title="Violet Creator Verified" aria-label="Violet Creator Verified"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" aria-hidden="true"><path d="M12 1.8L14.7 3.9L18.1 3.7L19.4 6.9L22.2 8.9L21.2 12.2L22.2 15.5L19.4 17.5L18.1 20.7L14.7 20.5L12 22.6L9.3 20.5L5.9 20.7L4.6 17.5L1.8 15.5L2.8 12.2L1.8 8.9L4.6 6.9L5.9 3.7L9.3 3.9L12 1.8Z" fill="#7c3aed" stroke="#5b21b6" stroke-width="1.1"/><path d="M8.1 12.3L10.7 14.9L16.2 9.4" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>`
-    }
-  };
-
-  function getTickLogoHtml(styleKey, role = "", profile = {}) {
-    const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    if (cleanRole === "super_admin" || cleanRole === "superadmin") {
-      return RK_TICK_STYLES.gold.html;
-    }
-    const key = String(styleKey || "").trim();
-    if (key && RK_TICK_STYLES[key]) return RK_TICK_STYLES[key].html;
-    return RK_TICK_STYLES.blue_scallop.html;
-  }
+  const MEMBER_BLUE_TICK_HTML = `
+    <span class="rk-tick-badge rk-tick-verified" title="Verified Member" aria-label="Verified Member">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="9.5" fill="#2563eb" stroke="#1d4ed8" stroke-width="1.2"/>
+        <path d="M8.2 12.2L10.7 14.7L15.9 9.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </span>
+  `;
 
   function getVerifiedTickHtml(role, profile = {}) {
     const cleanRole = String(role || profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-    // Super Admin ALWAYS has a permanent gold tick (cannot be disabled)
+    // Super Admin ALWAYS has a permanent gold tick
     if (cleanRole === "super_admin" || cleanRole === "superadmin") {
-      return RK_TICK_STYLES.gold.html;
+      return SUPER_ADMIN_GOLD_TICK_HTML;
     }
-    const cfg = window.RK_TICK_CONFIG || { enabled: true, autoTeam: true, defaultStyle: "blue_scallop", userMap: {} };
-    if (cfg.enabled === false) return "";
-
-    const uid = String(profile?.id || profile?.user_id || "");
-    if (uid && Object.prototype.hasOwnProperty.call(cfg.userMap || {}, uid)) {
-      const val = cfg.userMap[uid];
-      if (!val) return "";
-      const chosenStyle = (typeof val === "string" && RK_TICK_STYLES[val]) ? val : (cfg.defaultStyle || "blue_scallop");
-      return getTickLogoHtml(chosenStyle, cleanRole, profile);
-    }
-
     const isExplicitlyVerified = Boolean(
       profile?.is_verified === true ||
       profile?.verified_tick === true ||
-      (cfg.autoTeam !== false && ["admin", "editor", "author", "contributor"].includes(cleanRole))
+      ["admin", "editor", "author", "contributor"].includes(cleanRole)
     );
-    return isExplicitlyVerified ? getTickLogoHtml(cfg.defaultStyle || "blue_scallop", cleanRole, profile) : "";
+    return isExplicitlyVerified ? MEMBER_BLUE_TICK_HTML : "";
   }
 
   function injectVerifiedTickStyles() {
@@ -2302,137 +2124,25 @@
         margin-left: 5px;
         flex-shrink: 0;
       }
-      .rk-tick-anim-gold svg {
-        filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.85));
-        animation: rkTickPopPulse 2.2s ease-in-out infinite;
+      .rk-tick-gold svg {
+        filter: drop-shadow(0 0 6px rgba(245, 158, 11, 0.72));
+        animation: rkGoldTickPulse 2.8s ease-in-out infinite;
       }
-      .rk-tick-anim-pulse svg {
-        filter: drop-shadow(0 0 6px rgba(29, 155, 240, 0.65));
-        animation: rkTickBeat 2.4s ease-in-out infinite;
+      .rk-tick-verified svg {
+        filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.4));
       }
-      .rk-tick-anim-float svg {
-        filter: drop-shadow(0 0 6px rgba(16, 185, 129, 0.65));
-        animation: rkTickFloatTilt 2.8s ease-in-out infinite;
-      }
-      .rk-tick-anim-spin-glow svg {
-        filter: drop-shadow(0 0 7px rgba(37, 99, 235, 0.72));
-        animation: rkTickWobble 3s ease-in-out infinite;
-      }
-      @keyframes rkTickPopPulse {
-        0%, 100% { transform: scale(1) rotate(0deg); }
-        50% { transform: scale(1.14) rotate(4deg); }
-      }
-      @keyframes rkTickBeat {
+      @keyframes rkGoldTickPulse {
         0%, 100% { transform: scale(1); }
-        50% { transform: scale(1.12); }
-      }
-      @keyframes rkTickFloatTilt {
-        0%, 100% { transform: translateY(0px) rotate(0deg); }
-        50% { transform: translateY(-2px) rotate(-5deg); }
-      }
-      @keyframes rkTickWobble {
-        0%, 100% { transform: scale(1) rotate(0deg); }
-        33% { transform: scale(1.08) rotate(-4deg); }
-        66% { transform: scale(1.08) rotate(4deg); }
+        50% { transform: scale(1.1); }
       }
     `;
     document.head.appendChild(st);
   }
 
   window.RK_VERIFIED_TICK = {
-    styles: RK_TICK_STYLES,
-    goldHtml: RK_TICK_STYLES.gold.html,
-    verifiedHtml: RK_TICK_STYLES.blue_scallop.html,
-    getBadgeHtml: getVerifiedTickHtml,
-    getTickLogoHtml
-  };
-
-
-  // RK BlogSphere Website Maintenance Mode Controller
-  const DEFAULT_MAINTENANCE_CFG = {
-    enabled: false,
-    title: "Website Under Scheduled Maintenance",
-    message: "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
-    estimatedReturn: "",
-    allowSuperAdminBypass: true
-  };
-
-  window.RK_MAINTENANCE_CFG = { ...DEFAULT_MAINTENANCE_CFG };
-
-  function renderMaintenanceOverlay(context = {}) {
-    const cfg = window.RK_MAINTENANCE_CFG || DEFAULT_MAINTENANCE_CFG;
-    const isSA = String(context?.role || "").trim().toLowerCase() === "super_admin";
-    let overlay = document.getElementById("rkMaintenanceOverlay");
-    let saBanner = document.getElementById("rkMaintenanceSaBanner");
-
-    if (!cfg.enabled) {
-      if (overlay) overlay.remove();
-      if (saBanner) saBanner.remove();
-      document.body.classList.remove("rk-maintenance-locked");
-      return;
-    }
-
-    if (isSA && cfg.allowSuperAdminBypass !== false) {
-      if (overlay) overlay.remove();
-      document.body.classList.remove("rk-maintenance-locked");
-      if (!saBanner) {
-        saBanner = document.createElement("div");
-        saBanner.id = "rkMaintenanceSaBanner";
-        saBanner.style.cssText = "position:fixed;bottom:14px;right:14px;z-index:999990;background:linear-gradient(135deg,#92400e,#d97706);color:#fff;padding:10px 14px;border-radius:12px;font-weight:800;font-size:12.5px;box-shadow:0 10px 26px rgba(0,0,0,0.28);display:flex;align-items:center;gap:10px;";
-        saBanner.innerHTML = '<span>🛠 Website Maintenance ON (Super Admin Bypass Active)</span><a href="phase5-admin.html#p5-maintenance" style="color:#fef08a;text-decoration:underline;">Manage</a>';
-        document.body.appendChild(saBanner);
-      }
-      return;
-    }
-
-    if (saBanner) saBanner.remove();
-    document.body.classList.add("rk-maintenance-locked");
-
-    if (!overlay) {
-      overlay = document.createElement("div");
-      overlay.id = "rkMaintenanceOverlay";
-      overlay.setAttribute("role", "dialog");
-      overlay.setAttribute("aria-modal", "true");
-      document.body.appendChild(overlay);
-    }
-
-    const safeTitle = escapeHTML(cfg.title || DEFAULT_MAINTENANCE_CFG.title);
-    const safeMsg = escapeHTML(cfg.message || DEFAULT_MAINTENANCE_CFG.message);
-    const safeEta = cfg.estimatedReturn ? `<p style="margin:10px 0 0;font-size:13px;font-weight:700;color:#93c5fd;">⏱ Expected Return: ${escapeHTML(cfg.estimatedReturn)}</p>` : "";
-
-    overlay.style.cssText = "position:fixed;inset:0;z-index:999995;background:linear-gradient(145deg,#071126 0%,#0f1e3d 55%,#1e1b4b 100%);color:#f8fafc;display:flex;align-items:center;justify-content:center;padding:20px;text-align:center;";
-    overlay.innerHTML = `
-      <div style="max-width:540px;width:100%;background:rgba(15,23,42,0.86);border:1.5px solid rgba(129,140,248,0.35);border-radius:24px;padding:30px 24px;box-shadow:0 28px 70px rgba(0,0,0,0.55);">
-        <div style="font-size:44px;line-height:1;margin-bottom:12px;">🛠️</div>
-        <div style="font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800;color:#60a5fa;margin-bottom:8px;">RK BLOGSPHERE MAINTENANCE</div>
-        <h1 style="margin:0 0 10px;font-size:26px;color:#ffffff;">${safeTitle}</h1>
-        <p style="margin:0;font-size:15px;line-height:1.65;color:#cbd5e1;">${safeMsg}</p>
-        ${safeEta}
-        <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:22px;">
-          <button type="button" id="rkMaintRefreshBtn" style="padding:10px 18px;border-radius:12px;border:0;background:#2563eb;color:#fff;font-weight:800;cursor:pointer;">↻ Check Again</button>
-          <a href="login.html" style="padding:10px 18px;border-radius:12px;border:1px solid rgba(255,255,255,0.25);background:rgba(255,255,255,0.08);color:#fff;font-weight:800;text-decoration:none;">Admin Sign In</a>
-        </div>
-      </div>
-    `;
-
-    const refBtn = document.getElementById("rkMaintRefreshBtn");
-    if (refBtn && !refBtn.dataset.bound) {
-      refBtn.dataset.bound = "true";
-      refBtn.addEventListener("click", () => location.reload());
-    }
-  }
-
-  window.RK_MAINTENANCE = {
-    apply: (cfg, ctx) => {
-      let parsed = cfg;
-      if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
-      window.RK_MAINTENANCE_CFG = {
-        ...DEFAULT_MAINTENANCE_CFG,
-        ...(parsed && typeof parsed === "object" ? parsed : {}),
-        enabled: Boolean(parsed?.enabled)
-      };
-      renderMaintenanceOverlay(ctx || activeHeaderContext);
-    }
+    goldHtml: SUPER_ADMIN_GOLD_TICK_HTML,
+    verifiedHtml: MEMBER_BLUE_TICK_HTML,
+    getBadgeHtml: getVerifiedTickHtml
   };
 
   async function initializeHeader() {
@@ -2453,14 +2163,7 @@
     activeHeaderContext = context;
     renderNavigation(context.role);
     renderAuth(context);
-    if (window.RK_MAINTENANCE) {
-      window.RK_MAINTENANCE.apply(
-        Object.prototype.hasOwnProperty.call(settings, "maintenance_mode") ? settings.maintenance_mode : DEFAULT_MAINTENANCE_CFG,
-        context
-      );
-    }
     renderFooter(context.role);
-    // The logo is applied by applySiteSettings() from the current server setting.
     applyDisplayMode(getInitialDisplayMode());
     await Promise.allSettled([
       applySiteSettings(),
@@ -2508,7 +2211,6 @@
       return;
     }
 
-    window.RK_APPLY_SITE_LOGO = applySiteLogoEverywhere;
     window.RK_HEADER = {
       role: context.role,
       // Expose the exact auth context already verified by the shared header.
