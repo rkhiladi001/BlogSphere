@@ -1,6 +1,4 @@
 
-function populateManualTickControls() { /* no-op stub for compatibility */ }
-
 /* =====================================================
    RK BlogSphere Phase 5
    Super Admin Dashboard
@@ -213,16 +211,23 @@ function setupNavigation() {
 
       document.querySelectorAll(".p5-section").forEach(panel => {
         panel.hidden = true;
+        panel.style.display = "none";
       });
 
       const target = $("p5-" + section);
 
-      if (target) target.hidden = false;
+      if (target) {
+        target.hidden = false;
+        target.style.display = "";
+      }
 
       if (section === "admins") renderAdmins();
       if (section === "articles") loadArticles();
       if (section === "security") { loadAdminMfa(); loadAdminMpin(); loadGlobalSecurityPolicy(); }
       if (section === "ads") { loadSettings(); }
+      if (section === "ticks") { loadTicksSection(); }
+      if (section === "maintenance") { loadMaintenanceSection(); }
+      if (section === "website-management") { loadWebsiteManagement(); }
       if (section === "vault" && vaultKey) { loadVaultRecords(); loadVaultFiles(); loadVaultSections(); }
     });
   });
@@ -231,18 +236,6 @@ function setupNavigation() {
 /* EVENTS */
 
 function setupEvents() {
-
-  document.querySelectorAll("[data-fc-filter]").forEach(btn => {
-    btn.addEventListener("click", () => {
-      const grp = btn.dataset.fcFilter || "all";
-      document.querySelectorAll("[data-fc-filter]").forEach(b => b.classList.toggle("is-active", b === btn));
-      document.querySelectorAll("#p5-settings .p5-flash-card").forEach(card => {
-        if (grp === "all") card.hidden = false;
-        else card.hidden = card.dataset.fcGroup !== grp;
-      });
-    });
-  });
-
   bind("p5RefreshOverview", "click", loadOverview);
 
   bind("p5RefreshArticles", "click", loadArticles);
@@ -265,7 +258,22 @@ function setupEvents() {
   bind("p5MpinDisable", "click", disableAdminMpin);
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
+bind("wmReload", "click", loadWebsiteManagement);
+  bind("wmSaveDraft", "click", saveWebsiteManagementDraft);
+  bind("wmPreview", "click", previewWebsiteManagementDraft);
+  bind("wmPublish", "click", publishWebsiteManagement);
+  bind("wmDiscard", "click", discardWebsiteManagementDraft);
+  bind("wmAddMenu", "click", addWebsiteMenuItem);
+  bind("wmMenuList", "click", handleWebsiteMenuAction);
+  bind("wmAddSection", "click", addHomepageSection);
+  bind("wmSectionList", "click", handleHomepageSectionAction);
+  bind("wmSavePage", "click", () => saveManagedPage(false));
+  bind("wmPublishPage", "click", () => saveManagedPage(true));
+  bind("wmClearPage", "click", clearManagedPageForm);
+  bind("wmPagesList", "click", handleManagedPageAction);
+  bind("wmVersionsList", "click", handleWebsiteVersionAction);
   bind("p5UploadLogo", "click", uploadLogo);
+  bind("p5ApplyLogoUrlBtn", "click", applyDirectLogoUrl);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveLoginTheme", "click", saveLoginTheme);
   bind("p5SaveHomePoster", "click", saveHomePoster);
@@ -296,6 +304,19 @@ function setupEvents() {
   bind("p5AddAd", "click", addSiteAd);
   bind("p5SaveAds", "click", saveSiteAds);
   bind("p5RefreshAdsBtn", "click", async () => { await loadSettings(); const st = $("p5AdsStatusMsg"); if (st) { st.style.color = "#15803d"; st.textContent = "Advertisements reloaded."; } });
+  bind("p5RefreshTicksBtn", "click", loadTicksSection);
+  bind("p5SaveTickSettingsBtn", "click", saveTickSettings);
+  bind("p5TickUserSearch", "input", renderTickUsersList);
+  bind("p5TickUsersList", "click", handleTickUserToggle);
+  bind("p5TickUsersList", "change", handleTickUserToggle);
+  bind("p5TickStylePicker", "click", handleTickUserToggle);
+  bind("p5MaintSaveBtn", "click", () => saveMaintenanceConfig());
+  bind("p5MaintEnableNowBtn", "click", () => saveMaintenanceConfig(true));
+  bind("p5MaintDisableNowBtn", "click", () => saveMaintenanceConfig(false));
+  bind("p5MaintQuickToggleBtn", "click", async () => {
+    const nextState = !Boolean($("p5MaintEnabledCheckbox")?.checked);
+    await saveMaintenanceConfig(nextState);
+  });
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
     const button = event.target.closest("[data-ticker-remove]");
@@ -469,6 +490,7 @@ async function loadUsers() {
     renderUserStats();
     renderUsers();
     renderAdmins();
+    if ($("p5-ticks") && !$("p5-ticks").hidden && typeof renderTickUsersList === "function") { renderTickUsersList(); }
   } catch (error) {
     users = [];
     renderUserStats();
@@ -3055,39 +3077,54 @@ async function uploadLogo(){
     if (!extension) throw new Error("Could not determine logo file extension.");
     uploadedPath = `site-branding/logo-${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${extension}`;
 
+    // Always use the dedicated public logo bucket. Falling back to a private
+    // media bucket can produce a URL that works in the admin preview but fails
+    // for visitors after a page refresh.
+    const activeBucket = "rk-website-assets";
     const { error: uploadError } = await db.storage
-      .from("rk-website-assets")
+      .from(activeBucket)
       .upload(uploadedPath, file, {
         upsert: false,
         contentType: file.type,
         cacheControl: "3600"
       });
     if (uploadError) {
-      if (/bucket.*not found|not found/i.test(uploadError.message || "")) {
-        throw new Error("Storage bucket rk-website-assets is missing. Run RK_BlogSphere_Logo_Setup.sql in Supabase SQL Editor, then retry.");
-      }
-      throw uploadError;
+      throw new Error(
+        uploadError.message +
+        " Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase SQL Editor, then upload the logo again."
+      );
     }
 
-    const baseURL = db.storage.from("rk-website-assets").getPublicUrl(uploadedPath).data?.publicUrl;
-    if (!baseURL) throw new Error("Could not create a public logo URL. Check the rk-website-assets bucket.");
+    const baseURL = db.storage.from(activeBucket).getPublicUrl(uploadedPath).data?.publicUrl;
+    if (!baseURL || !/^https:\/\//i.test(baseURL)) {
+      throw new Error("Could not create a public HTTPS logo URL from the rk-website-assets bucket.");
+    }
     const logoURL = `${baseURL}${baseURL.includes("?") ? "&" : "?"}v=${Date.now()}`;
 
-    try {
-      await saveSiteSetting("site_logo_url", logoURL);
-    } catch (settingError) {
-      await db.storage.from("rk-website-assets").remove([uploadedPath]).catch(() => {});
-      uploadedPath = "";
-      throw new Error("Logo file uploaded, but saving site_logo_url failed: " + settingError.message);
+    // Do not report success unless Supabase confirms that the URL was saved.
+    await saveSiteSetting("site_logo_url", logoURL);
+    const { data: savedLogo, error: verifyError } = await db.rpc("get_public_site_logo");
+    if (verifyError) {
+      throw new Error("Logo was uploaded, but the public saved-logo setting could not be verified. Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase. " + verifyError.message);
+    }
+    const verifiedLogoURL = String(savedLogo || "").trim();
+    if (verifiedLogoURL !== logoURL) {
+      throw new Error("Logo upload completed, but Supabase did not return the same saved logo URL. Check the site_settings table and run the logo persistence SQL setup.");
     }
 
     settings.site_logo_url = logoURL;
-    const preview = $("p5LogoPreview");
-    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+    try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
 
-    // Immediately update current page; public pages use the same safe RPC after refresh.
+    // Apply to every logo placement before refreshing the shared shell. A refresh
+    // failure must not undo a logo that Supabase has already saved and verified.
     if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
-    else document.querySelectorAll(".rk-header-logo-img,.rk-footer-logo,.rkb-logo-image,.brand img,.mobile-brand img").forEach(img => { img.src = logoURL; });
+    else if (typeof window.RK_APPLY_SITE_LOGO === "function") window.RK_APPLY_SITE_LOGO(logoURL);
+    else document.querySelectorAll('img[class*="logo" i],img[id*="logo" i],img[data-rk-site-logo="true"]').forEach(img => { img.src = logoURL; img.dataset.rkSiteLogo = "true"; });
+    try { if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh(); }
+    catch (refreshError) { console.warn("Logo was saved, but the shared header refresh had a temporary error:", refreshError); }
+
+    const preview = $("p5LogoPreview");
+    if (preview) preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
 
     if (input) input.value = "";
     message("Logo uploaded and saved. Refresh the site to see the same logo on every page.");
@@ -3200,7 +3237,17 @@ async function loadSettings() {
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
     toggleAdTypeFields();
-    if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+    if (settings.site_logo_url) {
+      try { localStorage.setItem("rkb_site_logo_url", settings.site_logo_url); } catch (_) {}
+      const logoPreview = $("p5LogoPreview");
+      if (logoPreview) logoPreview.innerHTML = `<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
+    } else {
+      // A successful database settings read with no logo is authoritative;
+      // do not show the previous device-only cached logo in the admin preview.
+      try { localStorage.removeItem("rkb_site_logo_url"); } catch (_) {}
+      const logoPreview = $("p5LogoPreview");
+      if (logoPreview) logoPreview.textContent = "No website logo saved yet.";
+    }
 
   } catch (error) {
     message("Settings error: " + error.message);
@@ -3243,9 +3290,6 @@ async function saveSetting(key) {
 
     await saveSiteSetting(key,value);
 
-    const fbMap = { site_name: "rkFcFbName", site_description: "rkFcFbDesc", contact_email: "rkFcFbEmail" };
-    if (fbMap[key] && $(fbMap[key])) $(fbMap[key]).textContent = "Saved & live ✓";
-    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
     message("Setting saved successfully.");
 
     await loadSettings();
@@ -3537,7 +3581,596 @@ function lockAdminMpinNow() {
 
 /* START */
 
+
+/* =====================================================
+   ADVANCED WEBSITE MANAGEMENT MODULE
+   Drafts and published versions are stored in Supabase.
+===================================================== */
+let wmConfigState = { site_name:"RK BLOGSPHERE", site_description:"Read • Learn • Grow", seo_title:"", seo_description:"", header_color:"#0b2e62", footer_color:"#071f45", background_color:"#f7f8fc", text_color:"#172033", primary_color:"#1d4ed8", ui_theme:"classic", menu_items:[], homepage_sections:[] };
+let wmPagesCache = [];
+
+function wmStatus(text, good = true) {
+  const node = $("wmStatus");
+  if (!node) return;
+  node.textContent = String(text || "");
+  node.style.background = good ? "#eff6ff" : "#fef2f2";
+  node.style.color = good ? "#1e40af" : "#991b1b";
+}
+function wmParse(value, fallback) {
+  if (typeof value === "string") { try { value = JSON.parse(value); } catch (_) { return fallback; } }
+  return value ?? fallback;
+}
+function wmSafeUrl(raw) {
+  const value = String(raw || "").trim();
+  if (!value) return "";
+  if (/^https:\/\//i.test(value)) return value;
+  if (/^website-custom-page\.html\?slug=[a-z0-9-]+$/i.test(value)) return value;
+  if (/^(?:index|about|contact|privacy-policy|terms|disclaimer)\.html(?:#[a-z0-9_-]+)?$/i.test(value)) return value;
+  throw new Error("Use an HTTPS URL or a supported internal page URL.");
+}
+function wmCollectConfig() {
+  const menu = Array.isArray(wmConfigState.menu_items) ? wmConfigState.menu_items : [];
+  const sections = Array.isArray(wmConfigState.homepage_sections) ? wmConfigState.homepage_sections : [];
+  return {
+    site_name: String($("wmSiteName")?.value || "").trim(),
+    site_description: String($("wmSiteDescription")?.value || "").trim(),
+    seo_title: String($("wmSeoTitle")?.value || "").trim(),
+    seo_description: String($("wmSeoDescription")?.value || "").trim(),
+    header_color: $("wmHeaderColor")?.value || "#0b2e62",
+    footer_color: $("wmFooterColor")?.value || "#071f45",
+    background_color: $("wmBackgroundColor")?.value || "#f7f8fc",
+    text_color: $("wmTextColor")?.value || "#172033",
+    primary_color: $("wmPrimaryColor")?.value || "#1d4ed8",
+    ui_theme: $("wmTheme")?.value || "classic",
+    menu_items: menu,
+    homepage_sections: sections,
+    seo_settings: { title: String($("wmSeoTitle")?.value || "").trim(), description: String($("wmSeoDescription")?.value || "").trim() }
+  };
+}
+function wmFillConfig(config) {
+  const c = config || {};
+  wmConfigState = {
+    ...wmConfigState, ...c,
+    menu_items: Array.isArray(c.menu_items) ? c.menu_items : [],
+    homepage_sections: Array.isArray(c.homepage_sections) ? c.homepage_sections : []
+  };
+  const fields = [["wmSiteName","site_name"],["wmSiteDescription","site_description"],["wmSeoTitle","seo_title"],["wmSeoDescription","seo_description"],["wmHeaderColor","header_color"],["wmFooterColor","footer_color"],["wmBackgroundColor","background_color"],["wmTextColor","text_color"],["wmPrimaryColor","primary_color"],["wmTheme","ui_theme"]];
+  fields.forEach(([id,key]) => { const el=$(id); if (el) el.value = c[key] ?? wmConfigState[key] ?? ""; });
+  if (!$("wmSeoTitle")?.value && c.seo_settings?.title) $("wmSeoTitle").value = c.seo_settings.title;
+  if (!$("wmSeoDescription")?.value && c.seo_settings?.description) $("wmSeoDescription").value = c.seo_settings.description;
+  renderWebsiteMenuItems();
+  renderHomepageSections();
+}
+function renderWebsiteMenuItems() {
+  const host=$("wmMenuList"); if(!host)return;
+  host.replaceChildren();
+  (wmConfigState.menu_items||[]).forEach((item,index)=>{
+    const row=document.createElement("div"); row.className="wm-item";
+    const copy=document.createElement("div"); const strong=document.createElement("strong"); strong.textContent=item.label||"Menu link"; const small=document.createElement("small"); small.textContent=item.url||""; copy.append(strong,small);
+    const remove=document.createElement("button"); remove.className="wm-mini wm-danger"; remove.type="button"; remove.textContent="Remove"; remove.dataset.wmMenuRemove=String(index);
+    row.append(copy,remove); host.appendChild(row);
+  });
+  if(!(wmConfigState.menu_items||[]).length) host.textContent="No custom menu links added.";
+}
+function addWebsiteMenuItem() {
+  try {
+    const label=String($("wmMenuLabel")?.value||"").trim();
+    const url=wmSafeUrl($("wmMenuUrl")?.value);
+    if(!label || !url) throw new Error("Enter both a menu label and a destination URL.");
+    wmConfigState.menu_items.push({label,url});
+    $("wmMenuLabel").value=""; $("wmMenuUrl").value=""; renderWebsiteMenuItems(); wmStatus("Menu link added to the draft. Save Draft to keep it.");
+  } catch(e) { wmStatus(e.message,false); }
+}
+function handleWebsiteMenuAction(event) {
+  const button=event.target.closest("[data-wm-menu-remove]"); if(!button)return;
+  wmConfigState.menu_items.splice(Number(button.dataset.wmMenuRemove),1); renderWebsiteMenuItems();
+}
+function renderHomepageSections() {
+  const host=$("wmSectionList"); if(!host)return;
+  host.replaceChildren();
+  (wmConfigState.homepage_sections||[]).forEach((item,index)=>{
+    const row=document.createElement("div"); row.className="wm-item";
+    const copy=document.createElement("div"); const strong=document.createElement("strong"); strong.textContent=item.title||"Homepage section"; const small=document.createElement("small"); small.textContent=item.content||""; copy.append(strong,small);
+    const remove=document.createElement("button"); remove.className="wm-mini wm-danger"; remove.type="button"; remove.textContent="Remove"; remove.dataset.wmSectionRemove=String(index);
+    row.append(copy,remove); host.appendChild(row);
+  });
+  if(!(wmConfigState.homepage_sections||[]).length) host.textContent="No homepage sections added.";
+}
+function addHomepageSection() {
+  const title=String($("wmSectionTitle")?.value||"").trim();
+  const content=String($("wmSectionContent")?.value||"").trim();
+  const buttonLabel=String($("wmSectionButton")?.value||"").trim();
+  let url="";
+  try { url=wmSafeUrl($("wmSectionUrl")?.value); } catch(e) { wmStatus(e.message,false); return; }
+  if(!title || !content) { wmStatus("Enter a section heading and content.",false); return; }
+  wmConfigState.homepage_sections.push({title,content,button_label:buttonLabel,url});
+  ["wmSectionTitle","wmSectionContent","wmSectionButton","wmSectionUrl"].forEach(id=>{if($(id))$(id).value="";});
+  renderHomepageSections(); wmStatus("Homepage section added to the draft. Save Draft to keep it.");
+}
+function handleHomepageSectionAction(event) {
+  const button=event.target.closest("[data-wm-section-remove]"); if(!button)return;
+  wmConfigState.homepage_sections.splice(Number(button.dataset.wmSectionRemove),1); renderHomepageSections();
+}
+async function loadWebsiteManagement() {
+  try {
+    wmStatus("Loading published settings, drafts, pages and version history…");
+    const {data:rows,error}=await db.from("site_settings").select("key,value").in("key",["site_name","site_description","header_color","footer_color","background_color","text_color","primary_color","ui_theme","menu_items","homepage_sections","seo_settings"]);
+    if(error) throw error;
+    const saved=Object.fromEntries((rows||[]).map(row=>[row.key,wmParse(row.value,row.value)]));
+    const defaults={
+      site_name:saved.site_name||"RK BLOGSPHERE",site_description:saved.site_description||"Read • Learn • Grow",
+      header_color:saved.header_color||"#0b2e62",footer_color:saved.footer_color||"#071f45",background_color:saved.background_color||"#f7f8fc",
+      text_color:saved.text_color||"#172033",primary_color:saved.primary_color||"#1d4ed8",ui_theme:saved.ui_theme||"classic",
+      menu_items:wmParse(saved.menu_items,[]),homepage_sections:wmParse(saved.homepage_sections,[]),seo_settings:wmParse(saved.seo_settings,{})
+    };
+    defaults.seo_title=defaults.seo_settings.title||defaults.site_name;
+    defaults.seo_description=defaults.seo_settings.description||defaults.site_description;
+    let active=defaults;
+    const {data:draft,error:draftError}=await db.from("website_management_versions").select("id,version_number,configuration,created_at").eq("status","draft").order("created_at",{ascending:false}).limit(1).maybeSingle();
+    if(draftError) throw new Error("Run RK_BlogSphere_Website_Management_Setup.sql in Supabase first. "+draftError.message);
+    if(draft?.configuration) active=wmParse(draft.configuration,defaults);
+    wmFillConfig(active);
+    setText("wmCurrentVersion",draft?`Draft v${draft.version_number}`:"Using current published settings");
+    await Promise.all([loadManagedPages(),loadWebsiteVersionHistory()]);
+    wmStatus(draft?"Draft loaded. Public visitors still see the published version.":"Published settings loaded. Changes stay private until you publish.");
+  } catch(error) { wmStatus("Website Management load failed: "+error.message,false); }
+}
+async function saveWebsiteManagementDraft() {
+  try {
+    const config=wmCollectConfig();
+    if(!config.site_name) throw new Error("Website name is required.");
+    if(config.site_name.length>100) throw new Error("Website name is too long.");
+    const {data,error}=await db.rpc("save_website_management_draft",{p_config:config});
+    if(error) throw error;
+    setText("wmCurrentVersion","Draft saved");
+    wmStatus("Draft saved successfully. Public website is unchanged until Publish Changes.");
+    await loadWebsiteVersionHistory();
+  } catch(error) { wmStatus("Draft could not be saved: "+error.message,false); }
+}
+function previewWebsiteManagementDraft() {
+  const c=wmCollectConfig();
+  const win=window.open("","_blank");
+  if(!win) { wmStatus("Preview popup was blocked. Allow popups for this admin page and try again.",false); return; }
+  const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const sections=(c.homepage_sections||[]).map(s=>`<section><h2>${esc(s.title)}</h2><p>${esc(s.content).replace(/\n/g,"<br>")}</p>${s.button_label&&s.url?`<a href="${esc(s.url)}">${esc(s.button_label)}</a>`:""}</section>`).join("");
+  const links=(c.menu_items||[]).map(m=>`<a href="${esc(m.url)}">${esc(m.label)}</a>`).join(" · ");
+  win.document.write(`<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(c.seo_title||c.site_name)}</title><meta name="description" content="${esc(c.seo_description)}"><style>body{margin:0;font:16px/1.6 Arial,sans-serif;background:${esc(c.background_color)};color:${esc(c.text_color)}}header,footer{padding:20px;background:${esc(c.header_color)};color:white}nav{margin-top:10px}nav a{color:white;margin-right:12px}main{max-width:900px;margin:28px auto;padding:0 18px}section{padding:22px;margin:16px 0;background:white;color:#172033;border-radius:16px;box-shadow:0 8px 25px #0001}a{color:${esc(c.primary_color)}}footer{background:${esc(c.footer_color)}}.preview{font-size:12px;opacity:.8}</style></head><body><header><strong>${esc(c.site_name)}</strong><nav>${links}</nav></header><main><p class="preview">PRIVATE ADMIN PREVIEW — not published</p><h1>${esc(c.seo_title||c.site_name)}</h1><p>${esc(c.site_description)}</p>${sections||"<p>No homepage sections configured.</p>"}</main><footer>${esc(c.site_name)} · Preview</footer></body></html>`);
+  win.document.close();
+}
+async function publishWebsiteManagement() {
+  try {
+    const config=wmCollectConfig();
+    if(!config.site_name) throw new Error("Website name is required.");
+    if(!confirm("Publish these website-wide changes for all visitors? The current published configuration will be kept in version history.")) return;
+    wmStatus("Publishing website configuration…");
+    const {data,error}=await db.rpc("publish_website_management_config",{p_config:config,p_note:"Published from RK BlogSphere Website Management"});
+    if(error) throw error;
+    // Existing live header uses these keys; refresh immediately for the admin.
+    Object.assign(settings,{site_name:config.site_name,site_description:config.site_description,header_color:config.header_color,footer_color:config.footer_color,background_color:config.background_color,text_color:config.text_color,primary_color:config.primary_color,ui_theme:config.ui_theme});
+    await window.RK_HEADER?.refresh?.();
+    setText("wmCurrentVersion","Published");
+    wmStatus("Website configuration published successfully. Public pages using the updated shared header will load the new configuration.");
+    await loadWebsiteManagement();
+  } catch(error) { wmStatus("Publication failed: "+error.message,false); }
+}
+async function discardWebsiteManagementDraft() {
+  if(!confirm("Discard the current editor values and reload the published configuration?")) return;
+  try {
+    const {data,error}=await db.rpc("get_public_website_management_config");
+    if(error) throw error;
+    if(data) wmFillConfig(wmParse(data,{})); else await loadWebsiteManagement();
+    wmStatus("Editor reloaded from the published version. No public settings were changed.");
+  } catch(error) { wmStatus("Could not reload published settings: "+error.message,false); }
+}
+async function loadManagedPages() {
+  const {data,error}=await db.from("website_management_pages").select("id,title,slug,summary,content,status,created_at,published_at").order("updated_at",{ascending:false});
+  if(error) throw error;
+  wmPagesCache=data||[];
+  renderManagedPages();
+}
+function renderManagedPages() {
+  const host=$("wmPagesList"); if(!host)return; host.replaceChildren();
+  wmPagesCache.forEach(page=>{
+    const row=document.createElement("div"); row.className="wm-item";
+    const copy=document.createElement("div"); const title=document.createElement("strong"); title.textContent=page.title; const small=document.createElement("small"); small.textContent=`/${page.slug} · ${page.status}`; copy.append(title,small);
+    const actions=document.createElement("div"); actions.style.display="flex"; actions.style.gap="5px"; actions.style.flexWrap="wrap";
+    const edit=document.createElement("button"); edit.type="button"; edit.className="wm-mini"; edit.textContent="Edit"; edit.dataset.wmPageEdit=page.id;
+    const view=document.createElement("a"); view.className="wm-mini"; view.textContent="View"; view.href=`website-custom-page.html?slug=${encodeURIComponent(page.slug)}`; view.target="_blank"; view.rel="noopener noreferrer"; if(page.status!=="published") {view.style.opacity=".45";view.removeAttribute("href");view.removeAttribute("target");}
+    const del=document.createElement("button"); del.type="button"; del.className="wm-mini wm-danger"; del.textContent="Delete"; del.dataset.wmPageDelete=page.id;
+    actions.append(edit,view,del); row.append(copy,actions); host.appendChild(row);
+  });
+  if(!wmPagesCache.length) host.textContent="No custom pages created yet.";
+}
+function clearManagedPageForm() { ["wmPageId","wmPageTitle","wmPageSlug","wmPageSummary","wmPageContent"].forEach(id=>{if($(id))$(id).value="";}); }
+function editManagedPage(id) {
+  const p=wmPagesCache.find(x=>String(x.id)===String(id)); if(!p)return;
+  $("wmPageId").value=p.id; $("wmPageTitle").value=p.title||""; $("wmPageSlug").value=p.slug||""; $("wmPageSummary").value=p.summary||""; $("wmPageContent").value=p.content||"";
+  wmStatus("Editing page: "+p.title);
+}
+async function saveManagedPage(publish) {
+  try {
+    const id=String($("wmPageId")?.value||"").trim();
+    const title=String($("wmPageTitle")?.value||"").trim();
+    const slug=String($("wmPageSlug")?.value||"").trim().toLowerCase().replace(/[^a-z0-9-]+/g,"-").replace(/^-+|-+$/g,"");
+    const summary=String($("wmPageSummary")?.value||"").trim();
+    const content=String($("wmPageContent")?.value||"").trim();
+    if(!title||!slug||!content) throw new Error("Page title, slug and content are required.");
+    const payload={title,slug,summary,content,status:publish?"published":"draft",published_at:publish?new Date().toISOString():null,updated_at:new Date().toISOString()};
+    let result;
+    if(id) result=await db.from("website_management_pages").update(payload).eq("id",id).select("id").single();
+    else result=await db.from("website_management_pages").insert({...payload,created_by:superAdminUserId}).select("id").single();
+    if(result.error) throw result.error;
+    clearManagedPageForm(); await loadManagedPages();
+    wmStatus(publish?"Page published. Open its View link to verify the public page.":"Page saved as draft. Publish it when ready.");
+  } catch(error) { wmStatus("Page save failed: "+error.message,false); }
+}
+async function handleManagedPageAction(event) {
+  const edit=event.target.closest("[data-wm-page-edit]");
+  if(edit) { editManagedPage(edit.dataset.wmPageEdit); return; }
+  const del=event.target.closest("[data-wm-page-delete]");
+  if(del) {
+    if(!confirm("Delete this custom page permanently?")) return;
+    const {error}=await db.from("website_management_pages").delete().eq("id",del.dataset.wmPageDelete);
+    if(error) wmStatus("Page delete failed: "+error.message,false); else {await loadManagedPages();wmStatus("Custom page deleted.");}
+  }
+}
+async function loadWebsiteVersionHistory() {
+  const {data,error}=await db.from("website_management_versions").select("id,version_number,status,note,created_at,published_at").order("created_at",{ascending:false}).limit(20);
+  if(error) throw error;
+  const host=$("wmVersionsList"); if(!host)return; host.replaceChildren();
+  (data||[]).forEach(version=>{
+    const row=document.createElement("div"); row.className="wm-item";
+    const copy=document.createElement("div"); const strong=document.createElement("strong"); strong.textContent=`Version ${version.version_number} · ${version.status}`; const small=document.createElement("small"); small.textContent=new Date(version.created_at).toLocaleString()+ (version.note?` · ${version.note}`:""); copy.append(strong,small);
+    const btn=document.createElement("button"); btn.className="wm-mini"; btn.type="button"; btn.textContent="Restore to Draft"; btn.dataset.wmVersionRestore=version.id; row.append(copy,btn); host.appendChild(row);
+  });
+  if(!(data||[]).length) host.textContent="No version history yet. Save a draft or publish a configuration to create the first version.";
+}
+async function handleWebsiteVersionAction(event) {
+  const button=event.target.closest("[data-wm-version-restore]"); if(!button)return;
+  try {
+    const {data,error}=await db.from("website_management_versions").select("configuration,version_number").eq("id",button.dataset.wmVersionRestore).single();
+    if(error) throw error;
+    const {error:saveError}=await db.rpc("save_website_management_draft",{p_config:wmParse(data.configuration,{})});
+    if(saveError) throw saveError;
+    wmFillConfig(wmParse(data.configuration,{}));
+    wmStatus(`Version ${data.version_number} restored into a new draft. Publish separately to make it live.`);
+    await loadWebsiteVersionHistory();
+  } catch(error) { wmStatus("Version restore failed: "+error.message,false); }
+}
+
+
 initialize();
 
 })();
   
+
+
+let tickSettingsState = { enabled: true, autoTeam: true, defaultStyle: "blue_scallop", userMap: {} };
+
+function renderTickStylePicker() {
+  const picker = $("p5TickStylePicker");
+  const stylesObj = window.RK_VERIFIED_TICK?.styles || {};
+  const entries = Object.values(stylesObj).filter(s => s.id !== "gold");
+  if (!picker || !entries.length) return;
+  const activeStyle = tickSettingsState.defaultStyle || "blue_scallop";
+  picker.innerHTML = entries.map(st => {
+    const selected = st.id === activeStyle;
+    return `
+      <button type="button" class="btn ${selected ? "" : "secondary"}" data-pick-default-tick="${escapeHTML(st.id)}" style="display:inline-flex;align-items:center;gap:6px;padding:7px 12px;">
+        ${st.html}
+        <span>${escapeHTML(st.label)}</span>
+      </button>
+    `;
+  }).join("");
+}
+
+async function fetchAllUsersForTicks() {
+  try {
+    await loadUsers();
+  } catch (e) {
+    console.warn("loadUsers in ticks:", e);
+  }
+  if (!Array.isArray(users) || !users.length) {
+    try {
+      const { data: profRows } = await db
+        .from("profiles")
+        .select("id,email,username,full_name,role,avatar_url,is_active")
+        .limit(200);
+      if (Array.isArray(profRows) && profRows.length) {
+        users = profRows;
+      }
+    } catch (_) {}
+  }
+  if (!Array.isArray(users) || !users.length) {
+    try {
+      const { data: sessData } = await db.auth.getSession();
+      const u = sessData?.session?.user;
+      if (u) {
+        users = [{
+          id: u.id,
+          email: u.email || "",
+          username: u.user_metadata?.username || (u.email || "").split("@")[0] || "user",
+          full_name: u.user_metadata?.full_name || u.email || "Super Admin",
+          role: "super_admin"
+        }];
+      }
+    } catch (_) {}
+  }
+}
+
+async function loadTicksSection() {
+  const host = $("p5TickUsersList");
+  if (host) host.innerHTML = '<p class="p5-muted">Loading users…</p>';
+  try {
+    const prevEl = $("rkSaGoldTickPreview");
+    if (prevEl && window.RK_VERIFIED_TICK?.goldHtml) {
+      prevEl.innerHTML = window.RK_VERIFIED_TICK.goldHtml + ' <strong style="color:#b45309;">Super Admin (Always Active)</strong>';
+    }
+    try {
+      const { data } = await db.from("site_settings").select("value").eq("key", "tick_settings").maybeSingle();
+      let parsed = data?.value;
+      if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+      if (parsed && typeof parsed === "object") {
+        tickSettingsState = {
+          enabled: parsed.enabled !== false,
+          autoTeam: parsed.autoTeam !== false,
+          defaultStyle: parsed.defaultStyle || "blue_scallop",
+          userMap: (parsed.userMap && typeof parsed.userMap === "object") ? parsed.userMap : {}
+        };
+      }
+    } catch (_) {}
+
+    if ($("p5TicksGlobalEnabled")) $("p5TicksGlobalEnabled").checked = tickSettingsState.enabled;
+    if ($("p5TicksAutoTeamEnabled")) $("p5TicksAutoTeamEnabled").checked = tickSettingsState.autoTeam;
+    if ($("p5TickAssignStyle")) $("p5TickAssignStyle").value = tickSettingsState.defaultStyle || "blue_scallop";
+    renderTickStylePicker();
+    await fetchAllUsersForTicks();
+    renderTickUsersList();
+  } catch (err) {
+    renderTickUsersList();
+    const st = $("p5TicksStatusMsg");
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Could not load tick settings: " + err.message; }
+  }
+}
+
+function getUserTickStyleOrFalse(u) {
+  const r = userRole(u);
+  if (r === "super_admin") return "gold";
+  const uid = String(u.id || "");
+  if (Object.prototype.hasOwnProperty.call(tickSettingsState.userMap || {}, uid)) {
+    const val = tickSettingsState.userMap[uid];
+    if (!val) return false;
+    return (typeof val === "string") ? val : (tickSettingsState.defaultStyle || "blue_scallop");
+  }
+  if (tickSettingsState.autoTeam && ["admin", "editor", "author", "contributor"].includes(r)) {
+    return tickSettingsState.defaultStyle || "blue_scallop";
+  }
+  return false;
+}
+
+function renderTickUsersList() {
+  const host = $("p5TickUsersList");
+  if (!host) return;
+  const q = String($("p5TickUserSearch")?.value || "").trim().toLowerCase();
+  const allUsers = Array.isArray(users) ? users : [];
+  const list = allUsers.filter(u => {
+    if (!q) return true;
+    return [u.full_name, u.username, u.email, u.role].some(v => String(v || "").toLowerCase().includes(q));
+  });
+
+  let activeCount = 0;
+  allUsers.forEach(u => {
+    if (getUserTickStyleOrFalse(u)) activeCount += 1;
+  });
+  setText("p5TicksTotalCount", allUsers.length);
+  setText("p5TicksActiveCount", activeCount);
+
+  if (!list.length) {
+    host.innerHTML = '<p class="p5-muted">No users found in database yet.</p>';
+    return;
+  }
+
+  const stylesObj = window.RK_VERIFIED_TICK?.styles || {};
+  const styleOptions = Object.values(stylesObj).filter(s => s.id !== "gold");
+
+  host.innerHTML = list.map(u => {
+    const r = userRole(u);
+    const uid = String(u.id || "");
+    const isSA = r === "super_admin";
+    const activeTickStyle = getUserTickStyleOrFalse(u);
+    const hasTick = Boolean(activeTickStyle);
+    const badgeHtml = isSA
+      ? (window.RK_VERIFIED_TICK?.goldHtml || "🏅")
+      : (hasTick && window.RK_VERIFIED_TICK?.getTickLogoHtml
+          ? window.RK_VERIFIED_TICK.getTickLogoHtml(activeTickStyle, r, u)
+          : "");
+
+    const selectHtml = isSA
+      ? '<span style="font-size:12px;font-weight:800;color:#b45309;">Permanent Gold</span>'
+      : `<select data-user-tick-style="${escapeHTML(uid)}" aria-label="Tick logo for ${escapeHTML(u.full_name || u.email || 'user')}" style="padding:6px 8px;border-radius:8px;border:1px solid #cbd5e1;font-weight:700;font-size:12px;">
+          ${styleOptions.map(s => `<option value="${escapeHTML(s.id)}" ${s.id === (activeTickStyle || tickSettingsState.defaultStyle || "blue_scallop") ? "selected" : ""}>${escapeHTML(s.label)}</option>`).join("")}
+        </select>`;
+
+    return `
+      <article class="p5-ad-row">
+        <div class="p5-ad-row-main">
+          <strong>${escapeHTML(u.full_name || u.username || u.email || "User")} ${badgeHtml}</strong>
+          <span>${escapeHTML(r.replaceAll("_", " "))} · ${escapeHTML(u.email || "")}</span>
+        </div>
+        <span class="p5-ad-status ${hasTick ? "is-enabled" : "is-disabled"}">${isSA ? "Permanent Gold Tick" : (hasTick ? `Tick ON (${escapeHTML(activeTickStyle)})` : "No Tick")}</span>
+        <div class="p5-ad-row-actions">
+          ${selectHtml}
+          ${isSA
+            ? '<button type="button" class="btn secondary" disabled>Locked</button>'
+            : `<button type="button" class="btn secondary" data-toggle-user-tick="${escapeHTML(uid)}">${hasTick ? "Remove Tick" : "Give Tick"}</button>`
+          }
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+async function handleTickUserToggle(e) {
+  const pickBtn = e.target.closest("[data-pick-default-tick]");
+  if (pickBtn) {
+    tickSettingsState.defaultStyle = pickBtn.dataset.pickDefaultTick || "blue_scallop";
+    renderTickStylePicker();
+    renderTickUsersList();
+    await saveTickSettings();
+    return;
+  }
+
+  const sel = e.target.closest("[data-user-tick-style]");
+  if (sel) {
+    const uid = String(sel.dataset.userTickStyle || "");
+    if (!uid) return;
+    tickSettingsState.userMap[uid] = sel.value || "blue_scallop";
+    renderTickUsersList();
+    await saveTickSettings();
+    return;
+  }
+
+  const btn = e.target.closest("[data-toggle-user-tick]");
+  if (!btn) return;
+  const uid = String(btn.dataset.toggleUserTick || "");
+  if (!uid) return;
+  const target = (Array.isArray(users) ? users : []).find(u => String(u.id) === uid);
+  if (target && userRole(target) === "super_admin") return;
+
+  const currentHas = Boolean(getUserTickStyleOrFalse(target || { id: uid }));
+  if (currentHas) {
+    tickSettingsState.userMap[uid] = false;
+  } else {
+    const rowSelect = document.querySelector(`[data-user-tick-style="${CSS.escape(uid)}"]`);
+    const chosen = rowSelect?.value || $("p5TickAssignStyle")?.value || tickSettingsState.defaultStyle || "blue_scallop";
+    tickSettingsState.userMap[uid] = chosen;
+  }
+  renderTickUsersList();
+  await saveTickSettings();
+}
+
+async function saveTickSettings() {
+  const st = $("p5TicksStatusMsg");
+  try {
+    tickSettingsState.enabled = Boolean($("p5TicksGlobalEnabled")?.checked ?? true);
+    tickSettingsState.autoTeam = Boolean($("p5TicksAutoTeamEnabled")?.checked ?? true);
+    if ($("p5TickAssignStyle")?.value) {
+      tickSettingsState.defaultStyle = $("p5TickAssignStyle").value;
+    }
+    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving animated tick settings..."; }
+    await saveSiteSetting("tick_settings", tickSettingsState);
+    window.RK_TICK_CONFIG = {
+      enabled: tickSettingsState.enabled,
+      autoTeam: tickSettingsState.autoTeam,
+      defaultStyle: tickSettingsState.defaultStyle,
+      userMap: { ...tickSettingsState.userMap }
+    };
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    if (st) { st.style.color = "#15803d"; st.textContent = "Animated tick logos & user assignments saved!"; }
+    message("Animated tick settings saved.");
+  } catch (err) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + err.message; }
+    message("Tick save failed: " + err.message);
+  }
+}
+
+
+let maintenanceConfigState = {
+  enabled: false,
+  title: "Website Under Scheduled Maintenance",
+  message: "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
+  estimatedReturn: "",
+  allowSuperAdminBypass: true
+};
+
+function syncMaintenanceUI() {
+  if ($("p5MaintEnabledCheckbox")) $("p5MaintEnabledCheckbox").checked = Boolean(maintenanceConfigState.enabled);
+  if ($("p5MaintTitleInput")) $("p5MaintTitleInput").value = maintenanceConfigState.title || "";
+  if ($("p5MaintMsgInput")) $("p5MaintMsgInput").value = maintenanceConfigState.message || "";
+  if ($("p5MaintEtaInput")) $("p5MaintEtaInput").value = maintenanceConfigState.estimatedReturn || "";
+  setText("p5MaintStatusBadge", maintenanceConfigState.enabled ? "ON (Maintenance)" : "OFF (Live)");
+  setText("p5MaintScreenState", maintenanceConfigState.enabled ? "Maintenance Screen" : "Normal Site");
+}
+
+async function loadMaintenanceSection() {
+  try {
+    const { data } = await db.from("site_settings").select("value").eq("key", "maintenance_mode").maybeSingle();
+    let parsed = data?.value;
+    if (typeof parsed === "string") { try { parsed = JSON.parse(parsed); } catch { parsed = null; } }
+    if (parsed && typeof parsed === "object") {
+      maintenanceConfigState = {
+        ...maintenanceConfigState,
+        ...parsed,
+        enabled: Boolean(parsed.enabled)
+      };
+    }
+  } catch (_) {}
+  syncMaintenanceUI();
+}
+
+async function saveMaintenanceConfig(forcedEnabled = null) {
+  const fb = $("p5MaintFeedback");
+  const isEnabled = typeof forcedEnabled === "boolean"
+    ? forcedEnabled
+    : Boolean($("p5MaintEnabledCheckbox")?.checked);
+
+  const payload = {
+    enabled: isEnabled,
+    title: String($("p5MaintTitleInput")?.value || "").trim() || "Website Under Scheduled Maintenance",
+    message: String($("p5MaintMsgInput")?.value || "").trim() || "We are upgrading RK BlogSphere to deliver a faster and smoother experience. Please check back shortly.",
+    estimatedReturn: String($("p5MaintEtaInput")?.value || "").trim(),
+    allowSuperAdminBypass: true
+  };
+
+  try {
+    if (fb) { fb.style.color = "#1d4ed8"; fb.textContent = "Saving website maintenance state..."; }
+    await saveSiteSetting("maintenance_mode", payload);
+    maintenanceConfigState = { ...payload };
+    syncMaintenanceUI();
+    if (window.RK_MAINTENANCE) {
+      window.RK_MAINTENANCE.apply(payload, { role: "super_admin" });
+    }
+    if (fb) {
+      fb.style.color = isEnabled ? "#b45309" : "#15803d";
+      fb.textContent = isEnabled
+        ? "Website Maintenance Mode is now ON for visitors (Super Admin access stays active)."
+        : "Website Maintenance Mode is now OFF — website is live for everyone!";
+    }
+    message(isEnabled ? "Website Maintenance Mode turned ON." : "Website Maintenance Mode turned OFF.");
+  } catch (err) {
+    if (fb) { fb.style.color = "#dc2626"; fb.textContent = "Could not save maintenance setting: " + err.message; }
+    message("Maintenance update failed: " + err.message);
+  }
+}
+
+
+async function applyDirectLogoUrl() {
+  const urlInput = $("p5LogoDirectUrl");
+  const raw = String(urlInput?.value || "").trim();
+  if (!raw || !/^https:\/\//i.test(raw)) {
+    message("Enter a valid https:// logo image URL first.");
+    return;
+  }
+  const logoURL = `${raw}${raw.includes("?") ? "&" : "?"}v=${Date.now()}`;
+  try {
+    await saveSiteSetting("site_logo_url", logoURL);
+    const { data: savedLogo, error: verifyError } = await db.rpc("get_public_site_logo");
+    if (verifyError) throw verifyError;
+    if (String(savedLogo || "").trim() !== logoURL) {
+      throw new Error("Supabase did not confirm the saved logo URL. Run RK_BlogSphere_Logo_Persist_Refresh_Fix.sql in Supabase.");
+    }
+  } catch (e) {
+    message("Logo was not saved permanently: " + e.message);
+    return;
+  }
+  settings.site_logo_url = logoURL;
+  try { localStorage.setItem("rkb_site_logo_url", logoURL); } catch (_) {}
+  if (typeof applySiteLogoEverywhere === "function") applySiteLogoEverywhere(logoURL);
+  if (window.RK_HEADER?.applySiteLogo) window.RK_HEADER.applySiteLogo(logoURL);
+  if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+  const preview = $("p5LogoPreview");
+  if (preview) {
+    preview.innerHTML = `<img src="${escapeHTML(logoURL)}" alt="Current website logo" style="max-width:240px;max-height:130px;object-fit:contain;background:#fff;padding:6px;border:1px solid #ddd;border-radius:8px">`;
+  }
+  message("Website logo URL applied across header, footer, and site.");
+}
