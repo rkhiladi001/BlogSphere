@@ -1,0 +1,17 @@
+RK BLOGSPHERE WEBSITE MANAGEMENT UPDATE
+
+Added files:
+- website-management.css
+- website-builder-public.js
+- custom-page.html
+- custom-page.js
+- RK_BlogSphere_Website_Management_Update.sql
+- supabase/migrations/202612140001_website_management_builder.sql
+- WEBSITE_MANAGEMENT_INSTALL_HI.txt
+
+Updated files:
+- phase5-admin.html (new Website Builder navigation and interface)
+- phase5-admin.js (page manager, homepage section manager, version history and activity handlers)
+- index.html (dynamic homepage section mount and loader)
+
+Existing admin role checks and logo storage code were retained.

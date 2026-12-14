@@ -10,28 +10,9 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
+<link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
-
-  <style id="rkIsolatedSectionPanelsCss">
-    .p5-section[hidden] {
-      display: none !important;
-    }
-    .p5-section:not([hidden]) {
-      display: block !important;
-      background: #ffffff;
-      border: 1px solid #e2e8f0;
-      border-radius: 20px;
-      padding: 22px;
-      box-shadow: 0 12px 32px rgba(15, 35, 71, 0.06);
-      animation: rkSectionFadeIn 0.2s ease;
-    }
-    @keyframes rkSectionFadeIn {
-      from { opacity: 0; transform: translateY(6px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-  </style>
-
 </head>
 
 <body>
@@ -99,12 +80,12 @@ Admin Management
 Audit Logs
 </button>
 
-<button data-section="settings" class="p5-nav">
-Website Settings
+<button data-section="website-builder" class="p5-nav">
+🧩 Website Builder
 </button>
 
-<button data-section="website-management" class="p5-nav" type="button">
-🌐 Website Management
+<button data-section="settings" class="p5-nav">
+Website Settings
 </button>
 
 <button data-section="vault" class="p5-nav">
@@ -117,14 +98,6 @@ Website Settings
 
 <button data-section="ads" class="p5-nav" type="button">
 📢 Ad Studio
-</button>
-
-<button data-section="maintenance" class="p5-nav" type="button">
-🛠️ Website Maintenance
-</button>
-
-<button data-section="ticks" class="p5-nav" type="button">
-🏅 Verified Ticks
 </button>
 
 <button data-section="system" class="p5-nav">
@@ -405,39 +378,147 @@ Refresh Logs
 
 </section>
 
+<!-- WEBSITE MANAGEMENT BUILDER -->
+<section id="p5-website-builder" class="p5-section" hidden>
+  <div class="wm-builder-hero">
+    <div>
+      <span class="wm-eyebrow">SUPER ADMIN · WEBSITE MANAGEMENT</span>
+      <h2>Website Builder Studio</h2>
+      <p>Create and manage custom pages, homepage sections, drafts, publishing and version history without editing source files.</p>
+    </div>
+    <button class="btn secondary" id="wmRefreshAll" type="button">↻ Refresh Builder</button>
+  </div>
+
+  <div class="wm-tabs" role="tablist" aria-label="Website builder modules">
+    <button type="button" class="wm-tab-btn is-active" data-wm-tab="pages" role="tab" aria-selected="true">📄 Pages</button>
+    <button type="button" class="wm-tab-btn" data-wm-tab="home" role="tab" aria-selected="false">🏠 Homepage Sections</button>
+    <button type="button" class="wm-tab-btn" data-wm-tab="history" role="tab" aria-selected="false">🕘 Version History</button>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabPages">
+    <div class="wm-builder-grid">
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">PAGE EDITOR</span><h3 id="wmPageEditorHeading">Create a Page</h3></div><span class="wm-chip" id="wmPageDraftState">New draft</span></div>
+        <input type="hidden" id="wmPageId">
+        <label>Page title<input id="wmPageTitle" maxlength="160" placeholder="Example: About RK BlogSphere"></label>
+        <label>Page URL slug<input id="wmPageSlug" maxlength="120" placeholder="about-rk-blogsphere" autocomplete="off"></label>
+        <p class="wm-help">Public page address: <code>custom-page.html?slug=your-page-slug</code></p>
+        <label>SEO title<input id="wmPageSeoTitle" maxlength="160" placeholder="Search engine title"></label>
+        <label>SEO description<textarea id="wmPageSeoDescription" rows="2" maxlength="320" placeholder="Short description for search engines"></textarea></label>
+        <label>Page content<textarea id="wmPageContent" rows="10" placeholder="Write your page content here. Paragraph breaks are preserved on the published page."></textarea></label>
+        <div class="wm-actions">
+          <button class="btn" id="wmSavePageDraft" type="button">Save Draft</button>
+          <button class="btn secondary" id="wmPreviewPage" type="button">Preview Draft</button>
+          <button class="btn secondary" id="wmNewPage" type="button">＋ New Page</button>
+        </div>
+        <div class="wm-feedback" id="wmPageFeedback" role="status" aria-live="polite"></div>
+        <div class="wm-preview" id="wmPagePreview" hidden>
+          <div class="wm-preview-label">LOCAL DRAFT PREVIEW</div>
+          <h3 id="wmPreviewTitle"></h3>
+          <div id="wmPreviewBody" class="wm-preview-body"></div>
+        </div>
+      </section>
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">CONTENT LIBRARY</span><h3>Website Pages</h3></div><span class="wm-count" id="wmPagesCount">0</span></div>
+        <div class="wm-list-toolbar"><input id="wmPageSearch" type="search" placeholder="Search pages by title or URL"></div>
+        <div id="wmPagesList" class="wm-entity-list"><p class="p5-muted">Loading pages…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabHome" hidden>
+    <div class="wm-builder-grid">
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE SECTION EDITOR</span><h3 id="wmHomeEditorHeading">Create a Section</h3></div><span class="wm-chip" id="wmHomeDraftState">New draft</span></div>
+        <input type="hidden" id="wmHomeSectionId">
+        <label>Section type<select id="wmHomeSectionType"><option value="hero">Hero / Feature</option><option value="content">Text / Information</option><option value="image">Image Feature</option><option value="cta">Call to Action</option><option value="announcement">Announcement</option></select></label>
+        <label>Section title<input id="wmHomeTitle" maxlength="160" placeholder="Section heading"></label>
+        <label>Section text<textarea id="wmHomeBody" rows="5" maxlength="5000" placeholder="Describe this homepage section"></textarea></label>
+        <label>Image URL (optional)<input id="wmHomeImage" type="url" placeholder="https://example.com/image.webp"></label>
+        <div class="wm-two-col">
+          <label>Button label<input id="wmHomeButtonLabel" maxlength="60" placeholder="Read more"></label>
+          <label>Button URL<input id="wmHomeButtonUrl" type="url" placeholder="https://... or custom-page.html?slug=..."></label>
+        </div>
+        <label>Display order<input id="wmHomeOrder" type="number" min="0" max="9999" value="10"></label>
+        <div class="wm-actions">
+          <button class="btn" id="wmSaveHomeDraft" type="button">Save Section Draft</button>
+          <button class="btn secondary" id="wmPreviewHome" type="button">Preview Section</button>
+          <button class="btn secondary" id="wmNewHomeSection" type="button">＋ New Section</button>
+        </div>
+        <div class="wm-feedback" id="wmHomeFeedback" role="status" aria-live="polite"></div>
+        <div class="wm-preview" id="wmHomePreview" hidden><div class="wm-preview-label">SECTION PREVIEW</div><div id="wmHomePreviewContent"></div></div>
+      </section>
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE LAYOUT</span><h3>Homepage Sections</h3></div><span class="wm-count" id="wmHomeCount">0</span></div>
+        <p class="wm-help">Only sections marked Published are shown on the public homepage. Change order numbers to arrange them.</p>
+        <div id="wmHomeSectionsList" class="wm-entity-list"><p class="p5-muted">Loading sections…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabHistory" hidden>
+    <section class="wm-card">
+      <div class="wm-card-head"><div><span class="wm-eyebrow">RECOVERY & AUDIT</span><h3>Website Version History</h3></div><button type="button" class="btn secondary" id="wmRefreshHistory">Refresh History</button></div>
+      <p class="wm-help">Load a saved version back into the editor, review it, then save or publish it. Loading a version does not overwrite the live site.</p>
+      <div id="wmVersionsList" class="wm-entity-list"><p class="p5-muted">Loading versions…</p></div>
+    </section>
+    <section class="wm-card">
+      <div class="wm-card-head"><div><span class="wm-eyebrow">ADMIN ACTIVITY</span><h3>Website Management Activity</h3></div></div>
+      <div id="wmActivityList" class="wm-entity-list"><p class="p5-muted">Loading activity…</p></div>
+    </section>
+  </div>
+  <div class="wm-disclaimer">Changes are stored in Supabase. A draft is not public until it is published. Existing Website Settings and Logo Manager remain in the Website Settings section.</div>
+</section>
+
 <!-- SETTINGS -->
 
 <section id="p5-settings" class="p5-section" hidden>
-  <style>
-    .p5-settings-hero {
+  <style id="rkRebuiltFlashStudioCss">
+    .rk-wm-hero {
       display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 14px;
-      padding: 22px 24px; border-radius: 22px; margin-bottom: 22px;
-      background: linear-gradient(135deg, #0d2149 0%, #1d4ed8 58%, #4f46e5 100%);
-      color: #fff; box-shadow: 0 16px 36px rgba(13, 33, 73, 0.18);
+      padding: 24px 26px; border-radius: 24px; margin-bottom: 20px;
+      background: linear-gradient(135deg, #091b3f 0%, #1d4ed8 55%, #4f46e5 100%);
+      color: #fff; box-shadow: 0 18px 40px rgba(9, 27, 63, 0.22);
     }
-    .p5-settings-hero h2 { margin: 0 0 4px; color: #fff; font-size: clamp(22px, 3.2vw, 30px); }
-    .p5-settings-hero p { margin: 0; color: #dbeafe; font-size: 13.5px; max-width: 640px; }
+    .rk-wm-hero h2 { margin: 0 0 6px; color: #fff; font-size: clamp(22px, 3.2vw, 30px); }
+    .rk-wm-hero p { margin: 0; color: #dbeafe; font-size: 13.5px; max-width: 660px; }
+
+    .rk-wm-filterbar {
+      display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px;
+      padding: 10px 12px; border-radius: 18px;
+      background: #f1f5fe; border: 1px solid #dbe6f8;
+    }
+    .rk-wm-cat-btn {
+      padding: 8px 14px; border-radius: 12px; border: 1px solid #cbd7ee;
+      background: #ffffff; color: #1e355e; font-size: 12.5px; font-weight: 800;
+      cursor: pointer; transition: all 0.16s ease;
+    }
+    .rk-wm-cat-btn.is-active, .rk-wm-cat-btn:hover {
+      background: #1d4ed8; color: #ffffff; border-color: #1d4ed8;
+    }
 
     .p5-flash-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
       gap: 18px;
-      align-items: start;
+      align-items: stretch;
     }
     .p5-flash-card {
       position: relative;
+      display: flex; flex-direction: column; justify-content: space-between;
       background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
       border: 1px solid #dbe6f8;
-      border-top: 4px solid var(--fc-accent, #1d4ed8);
-      border-radius: 20px;
+      border-top: 5px solid var(--fc-accent, #1d4ed8);
+      border-radius: 22px;
       padding: 20px;
       box-shadow: 0 12px 30px rgba(15, 35, 71, 0.07);
       transition: transform 0.2s ease, box-shadow 0.2s ease;
     }
     .p5-flash-card:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 18px 38px rgba(15, 35, 71, 0.12);
+      transform: translateY(-3px);
+      box-shadow: 0 18px 40px rgba(15, 35, 71, 0.13);
     }
+    .p5-flash-card[hidden] { display: none !important; }
     .p5-flash-card.is-wide { grid-column: 1 / -1; }
     .p5-fc-head {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -445,9 +526,13 @@ Refresh Logs
     }
     .p5-fc-badge {
       display: inline-flex; align-items: center; gap: 6px;
-      font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase;
+      font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase;
       padding: 4px 10px; border-radius: 999px;
       background: var(--fc-tint, #eef4ff); color: var(--fc-accent, #1d4ed8);
+    }
+    .p5-fc-state {
+      font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 999px;
+      background: #ecfdf5; color: #047857;
     }
     .p5-fc-icon {
       width: 36px; height: 36px; border-radius: 12px;
@@ -456,7 +541,10 @@ Refresh Logs
       font-size: 18px; font-weight: 800; flex-shrink: 0;
     }
     .p5-flash-card h3 { margin: 0 0 6px; font-size: 18px; color: #0f2347; }
-    .p5-flash-card > p { margin: 0 0 12px; font-size: 13px; color: #526584; line-height: 1.55; }
+    .p5-flash-card > p, .rk-fc-desc { margin: 0 0 12px; font-size: 13px; color: #526584; line-height: 1.55; }
+    .rk-fc-feedback {
+      margin-top: 10px; font-size: 12.5px; font-weight: 700; min-height: 18px; color: #1d4ed8;
+    }
 
     .p5-face-grid {
       display: grid;
@@ -471,6 +559,7 @@ Refresh Logs
     }
     .p5-face-card:has(input:checked) {
       border-color: #1d4ed8;
+      background: #f0f6ff;
       box-shadow: 0 10px 24px rgba(29, 78, 216, 0.18);
       transform: translateY(-2px);
     }
@@ -493,187 +582,309 @@ Refresh Logs
     .p5-face-desc { font-size: 11.5px; color: #64748b; line-height: 1.35; }
   </style>
 
-  <div class="p5-settings-hero">
+  <div class="rk-wm-hero">
     <div>
-      <h2>Website Management Studio</h2>
-      <p>Configure site identity, access rules, 3D header, monetization ads, and 10 complete page &amp; login face designs from modular flash cards.</p>
+      <h2>⚡ Website Management Flash Card Studio</h2>
+      <p>Har feature ek alag working Flash Card ke roop mein hai. Kisi bhi card mein badlav karke turant save aur live preview karein.</p>
     </div>
-    <button id="p5LoadSettings" class="btn" style="background:#fff;color:#0f2347;font-weight:800;" type="button">↻ Reload All Cards</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="p5LoadSettings" class="btn" style="background:#fff;color:#0f2347;font-weight:800;" type="button">↻ Reload All Flash Cards</button>
+    </div>
+  </div>
+
+  <div class="rk-wm-filterbar" role="tablist" aria-label="Flash card categories">
+    <button type="button" class="rk-wm-cat-btn is-active" data-fc-filter="all">All Flash Cards (12)</button>
+    <button type="button" class="rk-wm-cat-btn" data-fc-filter="identity">Brand &amp; Access</button>
+    <button type="button" class="rk-wm-cat-btn" data-fc-filter="design">10 Face &amp; Poster Themes</button>
+    <button type="button" class="rk-wm-cat-btn" data-fc-filter="header-footer">Header, Ticker &amp; Footer</button>
   </div>
 
   <div class="p5-flash-grid">
 
-    <article class="p5-flash-card" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Identity · 01</span><span class="p5-fc-icon">🏷️</span></div>
-      <h3>Website Name</h3>
-      <p>Displayed in the shared header, footer copyright, browser tab, and QR share flashcard.</p>
-      <label for="p5SiteName">Brand Title</label>
-      <input id="p5SiteName" maxlength="100" placeholder="RK BlogSphere">
-      <button class="btn" data-setting="site_name" style="margin-top:10px;">Save Website Name</button>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">SEO &amp; Tagline · 02</span><span class="p5-fc-icon">📝</span></div>
-      <h3>Website Description</h3>
-      <p>Used as the public meta description and brand summary across search &amp; footer blocks.</p>
-      <label for="p5SiteDescription">Public Summary</label>
-      <textarea id="p5SiteDescription" maxlength="1000" rows="3" placeholder="Website description"></textarea>
-      <button class="btn" data-setting="site_description" style="margin-top:10px;">Save Description</button>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Support · 03</span><span class="p5-fc-icon">✉️</span></div>
-      <h3>Official Contact Email</h3>
-      <p>Displayed on contact sections and used for editorial &amp; reader inquiries.</p>
-      <label for="p5ContactEmail">Support Email Address</label>
-      <input id="p5ContactEmail" type="email" maxlength="254" placeholder="Contact email">
-      <button class="btn" data-setting="contact_email" style="margin-top:10px;">Save Contact Email</button>
-    </article>
-
-    <article class="p5-flash-card p5-registration-setting" style="--fc-accent:#16a34a;--fc-tint:#f0fdf4;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Access Gate · 04</span><span class="p5-fc-icon">🛡️</span></div>
-      <h3 id="p5RegistrationTitle">Public Registration Control</h3>
-      <p>Turn new public signups ON or OFF. Existing accounts can always sign in normally.</p>
-      <label class="p5-registration-toggle">
-        <input id="p5RegistrationEnabled" type="checkbox" checked>
-        <span><strong>Allow new registrations</strong><small>ON: public signups open. OFF: signups locked.</small></span>
-      </label>
-      <button class="btn" id="p5SaveRegistrationStatus" type="button" style="margin-top:10px;">Save Registration Setting</button>
-      <p id="p5RegistrationStatus" class="p5-vault-status" role="status" aria-live="polite"></p>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Brand Media · 05</span><span class="p5-fc-icon">🖼️</span></div>
-      <h3>Website Logo Studio</h3>
-      <p>Upload PNG, JPG, SVG or WebP (max 2 MB) to update header, footer, login page &amp; QR cards.</p>
-      <input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml">
-      <button class="btn" id="p5UploadLogo" type="button" style="margin-top:10px;">Upload &amp; Apply Logo</button>
-      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;">
-        <input type="url" id="p5LogoDirectUrl" placeholder="Or paste direct https:// logo URL" style="flex:1;min-width:180px;">
-        <button class="btn secondary" id="p5ApplyLogoUrlBtn" type="button">Apply URL</button>
+    <!-- FC 01: WEBSITE NAME -->
+    <article class="p5-flash-card" data-fc-group="identity" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 01 · Brand Name</span>
+          <span class="p5-fc-state" id="rkFcStateName">Live</span>
+          <span class="p5-fc-icon">🏷️</span>
+        </div>
+        <h3>Website Name</h3>
+        <p class="rk-fc-desc">Header, footer, page title aur QR flashcard par dikhne wala main brand naam.</p>
+        <label for="p5SiteName">Website Name</label>
+        <input id="p5SiteName" maxlength="100" placeholder="RK BlogSphere">
       </div>
-      <div id="p5LogoPreview" style="margin-top:10px;"></div>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#db2777;--fc-tint:#fdf2f8;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Fine Palette · 06</span><span class="p5-fc-icon">🎨</span></div>
-      <h3>Custom Brand Colors</h3>
-      <p>Override individual header, footer, background, text, and primary accent colors.</p>
-      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
-        <label>Header <input type="color" id="p5HeaderColor" value="#111827"></label>
-        <label>Footer <input type="color" id="p5FooterColor" value="#111827"></label>
-        <label>Text <input type="color" id="p5TextColor" value="#172033"></label>
-        <label>Background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label>
-        <label>Primary <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label>
-      </div>
-      <button class="btn" id="p5SaveColors" type="button" style="margin-top:12px;">Save Custom Colors</button>
-    </article>
-
-    <article class="p5-flash-card is-wide" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Global Appearance · 07</span><span class="p5-fc-icon">✨</span></div>
-      <h3>Website Pages Face Design (10 Complete Styles)</h3>
-      <p>Select one of 10 complete visual face styles for all website pages (Home, Articles, Reader, Dashboard, Moderation, Account &amp; Admin). Changes apply across the entire site.</p>
-      <div id="p5ThemeGrid" class="p5-face-grid"></div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
-        <button class="btn" id="p5SaveTheme" type="button">Apply &amp; Save Website Page Design</button>
-        <small style="color:#64748b;">Instant live preview + saved globally in <code>site_settings</code>.</small>
+      <div>
+        <button class="btn" data-setting="site_name" type="button" style="margin-top:12px;">Save Website Name</button>
+        <div class="rk-fc-feedback" id="rkFcFbName"></div>
       </div>
     </article>
 
-    <article class="p5-flash-card is-wide" style="--fc-accent:#ea580c;--fc-tint:#fff7ed;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Authentication Face · 08</span><span class="p5-fc-icon">🔐</span></div>
-      <h3>Login &amp; Sign-Up Page Face Design (10 Complete Styles)</h3>
-      <p>Choose an independent visual face style specifically for the Login, Registration &amp; 2FA Verification page (<code>login.html</code>), or match it with your main website theme.</p>
-      <div id="p5LoginThemeGrid" class="p5-face-grid"></div>
+    <!-- FC 02: WEBSITE DESCRIPTION -->
+    <article class="p5-flash-card" data-fc-group="identity" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 02 · Description</span>
+          <span class="p5-fc-state" id="rkFcStateDesc">Live</span>
+          <span class="p5-fc-icon">📝</span>
+        </div>
+        <h3>Website Description</h3>
+        <p class="rk-fc-desc">Website tagline aur public summary jo brand identity ko define karti hai.</p>
+        <label for="p5SiteDescription">Website Description</label>
+        <textarea id="p5SiteDescription" maxlength="1000" rows="3" placeholder="Website description"></textarea>
+      </div>
+      <div>
+        <button class="btn" data-setting="site_description" type="button" style="margin-top:12px;">Save Description</button>
+        <div class="rk-fc-feedback" id="rkFcFbDesc"></div>
+      </div>
+    </article>
+
+    <!-- FC 03: CONTACT EMAIL -->
+    <article class="p5-flash-card" data-fc-group="identity" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 03 · Contact Email</span>
+          <span class="p5-fc-state" id="rkFcStateEmail">Live</span>
+          <span class="p5-fc-icon">✉️</span>
+        </div>
+        <h3>Contact Email</h3>
+        <p class="rk-fc-desc">Official support aur editorial contact email address.</p>
+        <label for="p5ContactEmail">Contact Email</label>
+        <input id="p5ContactEmail" type="email" maxlength="254" placeholder="support@example.com">
+      </div>
+      <div>
+        <button class="btn" data-setting="contact_email" type="button" style="margin-top:12px;">Save Contact Email</button>
+        <div class="rk-fc-feedback" id="rkFcFbEmail"></div>
+      </div>
+    </article>
+
+    <!-- FC 04: PUBLIC REGISTRATION ON/OFF -->
+    <article class="p5-flash-card p5-registration-setting" data-fc-group="identity" style="--fc-accent:#16a34a;--fc-tint:#f0fdf4;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 04 · Registrations</span>
+          <span class="p5-fc-state" id="rkFcStateReg">Active</span>
+          <span class="p5-fc-icon">🛡️</span>
+        </div>
+        <h3 id="p5RegistrationTitle">New User Registration</h3>
+        <p class="rk-fc-desc">Naye visitors ka account signup ON ya OFF karein. Purane users login kar sakte hain.</p>
+        <label class="p5-registration-toggle">
+          <input id="p5RegistrationEnabled" type="checkbox" checked>
+          <span><strong>Allow new registrations</strong><small>ON: public signups open. OFF: signups locked.</small></span>
+        </label>
+      </div>
+      <div>
+        <button class="btn" id="p5SaveRegistrationStatus" type="button" style="margin-top:12px;">Save Registration Setting</button>
+        <p id="p5RegistrationStatus" class="rk-fc-feedback" role="status" aria-live="polite"></p>
+      </div>
+    </article>
+
+    <!-- FC 05: WEBSITE LOGO UPLOAD -->
+    <article class="p5-flash-card" data-fc-group="identity" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 05 · Brand Logo</span>
+          <span class="p5-fc-state" id="rkFcStateLogo">Ready</span>
+          <span class="p5-fc-icon">🖼️</span>
+        </div>
+        <h3>Website Logo</h3>
+        <p class="rk-fc-desc">Header, Home flip poster, Footer aur QR card ke liye logo upload karein (PNG, JPG, SVG, WebP).</p>
+        <input type="file" id="p5LogoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+        <div id="p5LogoPreview" style="margin-top:10px;"></div>
+      </div>
+      <div>
+        <button class="btn" id="p5UploadLogo" type="button" style="margin-top:12px;">Upload &amp; Apply Logo</button>
+        <div class="rk-fc-feedback" id="rkFcFbLogo"></div>
+      </div>
+    </article>
+
+    <!-- FC 06: CUSTOM BRAND COLORS -->
+    <article class="p5-flash-card" data-fc-group="design" style="--fc-accent:#db2777;--fc-tint:#fdf2f8;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 06 · Custom Colors</span>
+          <span class="p5-fc-state" id="rkFcStateColors">Ready</span>
+          <span class="p5-fc-icon">🎨</span>
+        </div>
+        <h3>Custom Brand Colors</h3>
+        <p class="rk-fc-desc">Header, Footer, Text, Background aur Primary accent colors customize karein.</p>
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;">
+          <label>Header <input type="color" id="p5HeaderColor" value="#111827"></label>
+          <label>Footer <input type="color" id="p5FooterColor" value="#111827"></label>
+          <label>Text <input type="color" id="p5TextColor" value="#172033"></label>
+          <label>Background <input type="color" id="p5BackgroundColor" value="#f7f8fc"></label>
+          <label>Primary <input type="color" id="p5PrimaryColor" value="#1d4ed8"></label>
+        </div>
+      </div>
+      <div>
+        <button class="btn" id="p5SaveColors" type="button" style="margin-top:12px;">Save Custom Colors</button>
+        <div class="rk-fc-feedback" id="rkFcFbColors"></div>
+      </div>
+    </article>
+
+    <!-- FC 07: 10 WEBSITE PAGE FACE DESIGNS -->
+    <article class="p5-flash-card is-wide" data-fc-group="design" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 07 · 10 Page Face Styles</span>
+          <span class="p5-fc-state" id="rkFcStatePageTheme">10 Styles</span>
+          <span class="p5-fc-icon">✨</span>
+        </div>
+        <h3>Website Pages Face Design (10 Complete Styles)</h3>
+        <p class="rk-fc-desc">Poori website ke pages ke liye 10 mein se koi bhi face design chunein aur save karein.</p>
+        <div id="p5ThemeGrid" class="p5-face-grid"></div>
+      </div>
+      <div>
+        <button class="btn" id="p5SaveTheme" type="button" style="margin-top:10px;">Apply &amp; Save Website Page Design</button>
+        <div class="rk-fc-feedback" id="rkFcFbPageTheme"></div>
+      </div>
+    </article>
+
+    <!-- FC 08: 10 LOGIN PAGE FACE DESIGNS -->
+    <article class="p5-flash-card is-wide" data-fc-group="design" style="--fc-accent:#ea580c;--fc-tint:#fff7ed;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 08 · 10 Login Face Styles</span>
+          <span class="p5-fc-state" id="rkFcStateLoginTheme">10 Styles</span>
+          <span class="p5-fc-icon">🔐</span>
+        </div>
+        <h3>Login Page Face Design (10 Complete Styles)</h3>
+        <p class="rk-fc-desc">Login / Sign-Up page (`login.html`) ke liye alag se 10 visual face designs chunein.</p>
+        <div id="p5LoginThemeGrid" class="p5-face-grid"></div>
+      </div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
         <button class="btn" id="p5SaveLoginTheme" type="button">Apply &amp; Save Login Page Design</button>
         <a class="btn secondary" href="login.html" target="_blank" rel="noopener">Preview Login Page ↗</a>
+        <div class="rk-fc-feedback" id="rkFcFbLoginTheme" style="margin-top:0;"></div>
       </div>
     </article>
 
-    <article class="p5-flash-card is-wide p5-header-design-studio" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">3D Header Engine · 09</span><span class="p5-fc-icon">✦</span></div>
-      <h3 id="p5HeaderDesignTitle">3D Header &amp; QR Flashcard Studio</h3>
-      <p>Customize all three shared header bars, 3D button colours, logo/name outline animations and QR share card theme.</p>
-      <div class="p5-header-design-grid">
-        <fieldset><legend>1. Mini Utility Header</legend><label>Background colour<input type="color" id="p5UtilityHeaderColor" value="#071f45"></label><label>Header style<select id="p5UtilityHeaderStyle"><option value="solid">Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-        <fieldset><legend>2. Website Brand Header</legend><label>Background colour<input type="color" id="p5BrandHeaderColor" value="#0b2e62"></label><label>Header style<select id="p5BrandHeaderStyle"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-        <fieldset><legend>3. Navigation Header</legend><label>Background colour<input type="color" id="p5NavHeaderColor" value="#123d73"></label><label>Header style<select id="p5NavHeaderStyle"><option value="solid" selected>Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
-        <fieldset><legend>3D Header Buttons</legend><label>Normal background<input type="color" id="p5HeaderButtonColor" value="#164276"></label><label>Tap / pressed background<input type="color" id="p5HeaderButtonPressedColor" value="#0b2d58"></label><label>Button text<input type="color" id="p5HeaderButtonTextColor" value="#ffffff"></label></fieldset>
-        <fieldset><legend>Website Logo Effects</legend><label>Outline animation<select id="p5LogoAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="float">Floating glow</option></select></label><label>Outline colour<input type="color" id="p5LogoOutlineColor" value="#75d5ff"></label><label>Logo background colour<input type="color" id="p5LogoBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5LogoBackgroundTransparent" checked> Remove logo background</label></fieldset>
-        <fieldset><legend>Website Name Effects</legend><label>Outline animation<select id="p5NameAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="shimmer">Shimmer</option></select></label><label>Outline colour<input type="color" id="p5NameOutlineColor" value="#ffd166"></label><label>Name background colour<input type="color" id="p5NameBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5NameBackgroundTransparent" checked> Remove name background</label></fieldset>
-        <fieldset><legend>QR Flash Card Style</legend><label>QR card design<select id="p5QrCardStyle"><option value="royal">Royal blue</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="midnight">Midnight</option></select></label><p class="p5-header-design-help">Share and Download use the same branded card with logo, name and link.</p></fieldset>
+    <!-- FC 09: 10 HOMEPAGE POSTER DESIGNS -->
+    <article class="p5-flash-card is-wide" data-fc-group="design" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 09 · 10 Homepage Posters</span>
+          <span class="p5-fc-state" id="rkFcStatePoster">10 Posters</span>
+          <span class="p5-fc-icon">🎭</span>
+        </div>
+        <h3>Homepage Hero Poster Designs (10 Styles)</h3>
+        <p class="rk-fc-desc">Home page poster ke liye 10 designs mein se koi bhi style select karein (saath hi header logo 3D flip hota rahega).</p>
+        <div id="p5HomePosterGrid" class="p5-face-grid"></div>
       </div>
-      <div class="p5-header-design-actions"><button class="btn" id="p5SaveHeaderAppearance" type="button">Save Header Design</button><button class="btn secondary" id="p5ResetHeaderAppearance" type="button">Reset Header Design</button></div>
-    </article>
-
-    <article class="p5-flash-card p5-link-manager" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Footer Links · 10</span><span class="p5-fc-icon">↗</span></div>
-      <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
-      <p>External resource buttons displayed in the public website footer.</p>
-      <div class="p5-link-entry-grid">
-        <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
-        <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-        <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
-      </div>
-      <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
-      <div class="p5-link-save-row"><button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button></div>
-    </article>
-
-    <article class="p5-flash-card p5-link-manager" style="--fc-accent:#d97706;--fc-tint:#fffbeb;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Live Ticker · 11</span><span class="p5-fc-icon">📢</span></div>
-      <h3 id="p5TickerTitle">Running Announcement Bar</h3>
-      <p>Scrolling updates bar displayed below the header on all pages.</p>
-      <div class="p5-ticker-entry-grid">
-        <label>Message<input id="p5TickerText" maxlength="160" placeholder="Example: New articles published every week"></label>
-        <label>Optional Link URL<input id="p5TickerUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-        <button class="btn" id="p5AddTickerItem" type="button">＋ Add Message</button>
-      </div>
-      <div id="p5TickerItemsList" class="p5-ticker-items-list"><p class="p5-muted">No announcements added yet.</p></div>
-      <div class="p5-link-save-row"><button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button></div>
-    </article>
-
-
-
-    <!-- CARD 13 (WIDE): 10 HOMEPAGE POSTER DESIGNS -->
-    <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Homepage Hero · 13</span><span class="p5-fc-icon">🖼️</span></div>
-      <h3>Homepage Hero Poster Designs (10 Styles + 3D Flipping Logo)</h3>
-      <p>Choose from 10 distinct poster styles for the Homepage hero banner. Your RK BlogSphere emblem continuously flips in 3D inside the poster.</p>
-      <div id="p5HomePosterGrid" class="p5-face-grid"></div>
       <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px;">
         <button class="btn" id="p5SaveHomePoster" type="button">Apply &amp; Save Homepage Poster</button>
-        <a class="btn secondary" href="index.html" target="_blank" rel="noopener">Preview Homepage ↗</a>
+        <a class="btn secondary" href="index.html" target="_blank" rel="noopener">Preview Home Page ↗</a>
+        <div class="rk-fc-feedback" id="rkFcFbPoster" style="margin-top:0;"></div>
       </div>
     </article>
 
-    <!-- CARD 14 (WIDE): FOOTER CONTENT & STYLE STUDIO -->
-    <article class="p5-flash-card is-wide" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Footer Builder · 14</span><span class="p5-fc-icon">🧩</span></div>
-      <h3>Footer Content &amp; Custom Card Styles</h3>
-      <p>Add custom announcements, promos, contact cards, or badges to the website footer in 5 distinct visual card styles.</p>
-      <div class="p5-ads-editor-grid">
-        <label>Block Title<input id="p5FooterBlockTitle" maxlength="80" placeholder="Example: Editorial Desk"></label>
-        <label>Card Style
-          <select id="p5FooterBlockStyle">
-            <option value="glass">Glass Frost Card</option>
-            <option value="gradient">Royal Purple Gradient</option>
-            <option value="neon">Cyber Neon Glow</option>
-            <option value="gold">Luxury Champagne Gold</option>
-            <option value="minimal">Clean Accent Border</option>
-          </select>
-        </label>
-        <label>Button Text (optional)<input id="p5FooterBlockLinkText" maxlength="40" placeholder="Explore ↗"></label>
-        <label>Button URL (optional)<input id="p5FooterBlockLinkUrl" type="url" placeholder="https://example.com"></label>
+    <!-- FC 10: 3D HEADER & QR FLASHCARD DESIGN -->
+    <article class="p5-flash-card is-wide p5-header-design-studio" data-fc-group="header-footer" style="--fc-accent:#0369a1;--fc-tint:#f0f9ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 10 · 3D Header &amp; QR</span>
+          <span class="p5-fc-state" id="rkFcStateHeader">3D Studio</span>
+          <span class="p5-fc-icon">✦</span>
+        </div>
+        <h3 id="p5HeaderDesignTitle">3D Header &amp; QR Flashcard Studio</h3>
+        <p class="rk-fc-desc">3 header bars, 3D button colors, logo/name animations aur QR card style customize karein.</p>
+        <div class="p5-header-design-grid">
+          <fieldset><legend>1. Mini Utility Header</legend><label>Background colour<input type="color" id="p5UtilityHeaderColor" value="#071f45"></label><label>Header style<select id="p5UtilityHeaderStyle"><option value="solid">Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+          <fieldset><legend>2. Website Brand Header</legend><label>Background colour<input type="color" id="p5BrandHeaderColor" value="#0b2e62"></label><label>Header style<select id="p5BrandHeaderStyle"><option value="solid">Solid</option><option value="gradient" selected>Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+          <fieldset><legend>3. Navigation Header</legend><label>Background colour<input type="color" id="p5NavHeaderColor" value="#123d73"></label><label>Header style<select id="p5NavHeaderStyle"><option value="solid" selected>Solid</option><option value="gradient">Gradient</option><option value="raised">Raised gradient</option></select></label></fieldset>
+          <fieldset><legend>3D Header Buttons</legend><label>Normal background<input type="color" id="p5HeaderButtonColor" value="#164276"></label><label>Tap / pressed background<input type="color" id="p5HeaderButtonPressedColor" value="#0b2d58"></label><label>Button text<input type="color" id="p5HeaderButtonTextColor" value="#ffffff"></label></fieldset>
+          <fieldset><legend>Website Logo Effects</legend><label>Outline animation<select id="p5LogoAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="float">Floating glow</option></select></label><label>Outline colour<input type="color" id="p5LogoOutlineColor" value="#75d5ff"></label><label>Logo background colour<input type="color" id="p5LogoBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5LogoBackgroundTransparent" checked> Remove logo background</label></fieldset>
+          <fieldset><legend>Website Name Effects</legend><label>Outline animation<select id="p5NameAnimation"><option value="none">None</option><option value="glow" selected>Glow</option><option value="pulse">Pulse</option><option value="rainbow">Rainbow</option><option value="shimmer">Shimmer</option></select></label><label>Outline colour<input type="color" id="p5NameOutlineColor" value="#ffd166"></label><label>Name background colour<input type="color" id="p5NameBackground" value="#ffffff"></label><label class="p5-header-transparent"><input type="checkbox" id="p5NameBackgroundTransparent" checked> Remove name background</label></fieldset>
+          <fieldset><legend>QR Flash Card Style</legend><label>QR card design<select id="p5QrCardStyle"><option value="royal">Royal blue</option><option value="ocean">Ocean</option><option value="sunset">Sunset</option><option value="midnight">Midnight</option></select></label><p class="p5-header-design-help">Share aur Download par yahi branded card apply hoga.</p></fieldset>
+        </div>
       </div>
-      <label style="display:block;margin-top:8px;">Content / Description
-        <textarea id="p5FooterBlockContent" rows="2" maxlength="320" placeholder="Write short text to show inside this footer card..."></textarea>
-      </label>
-      <button class="btn" id="p5AddFooterBlock" type="button" style="margin-top:10px;">＋ Add Footer Content Card</button>
-      <div id="p5FooterBlocksList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No custom footer blocks added yet.</p></div>
+      <div class="p5-header-design-actions">
+        <button class="btn" id="p5SaveHeaderAppearance" type="button">Save Header Design</button>
+        <button class="btn secondary" id="p5ResetHeaderAppearance" type="button">Reset Header Design</button>
+        <div class="rk-fc-feedback" id="rkFcFbHeader" style="margin-top:0;"></div>
+      </div>
+    </article>
+
+    <!-- FC 11: USEFUL FOOTER LINKS & RUNNING TICKER -->
+    <article class="p5-flash-card p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 11 · Useful Links</span>
+          <span class="p5-fc-state" id="rkFcStateLinks">Footer</span>
+          <span class="p5-fc-icon">↗</span>
+        </div>
+        <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
+        <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
+        <div class="p5-link-entry-grid">
+          <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
+          <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+          <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
+        </div>
+        <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
+      </div>
+      <div class="p5-link-save-row">
+        <button class="btn" id="p5SavePublicLinks" type="button">Save Useful Links</button>
+        <div class="rk-fc-feedback" id="rkFcFbLinks" style="margin-top:0;"></div>
+      </div>
+    </article>
+
+    <!-- FC 12: RUNNING TICKER + FOOTER CONTENT CARDS -->
+    <article class="p5-flash-card p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#d97706;--fc-tint:#fffbeb;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 12 · Announcement Ticker</span>
+          <span class="p5-fc-state" id="rkFcStateTicker">Live Bar</span>
+          <span class="p5-fc-icon">📢</span>
+        </div>
+        <h3 id="p5TickerTitle">Running Announcement Bar</h3>
+        <p class="rk-fc-desc">Header ke neeche chalne wali scrolling updates bar manage karein.</p>
+        <div class="p5-ticker-entry-grid">
+          <label>Message<input id="p5TickerText" maxlength="160" placeholder="Example: New articles published every week"></label>
+          <label>Optional Link URL<input id="p5TickerUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
+          <button class="btn" id="p5AddTickerItem" type="button">＋ Add Message</button>
+        </div>
+        <div id="p5TickerItemsList" class="p5-ticker-items-list"><p class="p5-muted">No announcements added yet.</p></div>
+      </div>
+      <div class="p5-link-save-row">
+        <button class="btn" id="p5SaveTickerItems" type="button">Save Announcement Bar</button>
+        <div class="rk-fc-feedback" id="rkFcFbTicker" style="margin-top:0;"></div>
+      </div>
+    </article>
+
+    <!-- FC 13: FOOTER CUSTOM CONTENT CARDS (5 STYLES) -->
+    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0d9488;--fc-tint:#f0fdfa;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 13 · Footer Content Styles</span>
+          <span class="p5-fc-state" id="rkFcStateFooter">5 Styles</span>
+          <span class="p5-fc-icon">🧩</span>
+        </div>
+        <h3>Footer Content &amp; Custom Card Styles</h3>
+        <p class="rk-fc-desc">Footer par alag-alag styles (Glass, Gradient, Neon, Gold, Minimal) mein custom content cards add karein.</p>
+        <div class="p5-ads-editor-grid">
+          <label>Block Title<input id="p5FooterBlockTitle" maxlength="80" placeholder="Example: Editorial Desk"></label>
+          <label>Card Style
+            <select id="p5FooterBlockStyle">
+              <option value="glass">Glass Frost Card</option>
+              <option value="gradient">Royal Purple Gradient</option>
+              <option value="neon">Cyber Neon Glow</option>
+              <option value="gold">Luxury Champagne Gold</option>
+              <option value="minimal">Clean Accent Border</option>
+            </select>
+          </label>
+          <label>Button Text (optional)<input id="p5FooterBlockLinkText" maxlength="40" placeholder="Explore ↗"></label>
+          <label>Button URL (optional)<input id="p5FooterBlockLinkUrl" type="url" placeholder="https://example.com"></label>
+        </div>
+        <label style="display:block;margin-top:8px;">Content / Description
+          <textarea id="p5FooterBlockContent" rows="2" maxlength="320" placeholder="Write short text to show inside this footer card..."></textarea>
+        </label>
+        <button class="btn" id="p5AddFooterBlock" type="button" style="margin-top:10px;">＋ Add Footer Content Card</button>
+        <div id="p5FooterBlocksList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No custom footer blocks added yet.</p></div>
+      </div>
       <div class="p5-link-save-row">
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
+        <div class="rk-fc-feedback" id="rkFcFbFooter" style="margin-top:0;"></div>
       </div>
     </article>
 
@@ -932,213 +1143,6 @@ Refresh Logs
   </div>
 </section>
 
-<!-- VERIFIED TICKS STUDIO (DEDICATED SECTION) -->
-<section id="p5-ticks" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#78350f 0%,#d97706 55%,#f59e0b 100%);">
-    <div>
-      <h2>🏅 Verified Ticks &amp; Super Admin Gold Badge Studio</h2>
-      <p>Manage website-wide verified tick settings, view Super Admin permanent gold tick status, and assign verified ticks to users, authors, editors, or admins.</p>
-    </div>
-    <button id="p5RefreshTicksBtn" class="btn" style="background:#fff;color:#78350f;font-weight:800;" type="button">↻ Refresh Tick Users</button>
-  </div>
-
-  <div class="p5-stats" style="margin-bottom:18px;">
-    <div class="p5-stat"><span>Super Admin Gold Tick</span><strong>Permanent</strong></div>
-    <div class="p5-stat"><span>Verified Tick Users</span><strong id="p5TicksActiveCount">0</strong></div>
-    <div class="p5-stat"><span>Total Accounts</span><strong id="p5TicksTotalCount">0</strong></div>
-  </div>
-
-  <div class="p5-flash-grid">
-    <article class="p5-flash-card" style="--fc-accent:#d97706;--fc-tint:#fffbeb;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Super Admin Badge</span><span class="p5-fc-icon">👑</span></div>
-      <h3>Permanent Gold Tick Policy</h3>
-      <p>Super Admin accounts always carry a permanent Gold Tick across the website header, profile, and admin panels. It cannot be disabled.</p>
-      <div style="padding:12px;border-radius:14px;background:#fffbeb;border:1px solid #fcd34d;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-        <span style="font-weight:800;color:#92400e;">Super Admin Gold Tick</span>
-        <span id="rkSaGoldTickPreview"></span>
-      </div>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#2563eb;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Website Tick Controls</span><span class="p5-fc-icon">✓</span></div>
-      <h3>Website Verified Tick Settings</h3>
-      <p>Enable verified ticks across the website and choose whether team roles (Admin, Editor, Author, Contributor) automatically show a verified tick.</p>
-      <label style="display:flex;align-items:center;gap:10px;margin:10px 0;font-weight:700;cursor:pointer;">
-        <input id="p5TicksGlobalEnabled" type="checkbox" checked style="width:18px;height:18px;">
-        <span>Enable Website Verified Ticks</span>
-      </label>
-      <label style="display:flex;align-items:center;gap:10px;margin:10px 0 14px;font-weight:700;cursor:pointer;">
-        <input id="p5TicksAutoTeamEnabled" type="checkbox" checked style="width:18px;height:18px;">
-        <span>Auto-verify Admin, Editor, Author &amp; Contributor roles</span>
-      </label>
-      <label style="display:block;font-weight:800;margin-bottom:6px;">Default Animated Tick Logo</label>
-      <div id="p5TickStylePicker" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;"></div>
-      <button id="p5SaveTickSettingsBtn" class="btn" type="button">Save Tick Settings</button>
-      <p id="p5TicksStatusMsg" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
-    </article>
-
-    <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">User Tick Assignment</span><span class="p5-fc-icon">🏅</span></div>
-      <h3>Assign or Remove Verified Tick Per User</h3>
-      <p>Search any member by name, username, or email and toggle their verified tick badge. Super Admin always stays locked with a permanent Gold Tick.</p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin:12px 0;">
-        <input id="p5TickUserSearch" type="search" placeholder="Search user by name, username or email..." style="flex:1;min-width:220px;">
-        <select id="p5TickAssignStyle" aria-label="Select tick logo to assign" style="min-width:190px;padding:8px 12px;border-radius:10px;border:1px solid #cbd5e1;font-weight:700;">
-          <option value="blue_scallop">Blue Scallop Tick</option>
-          <option value="emerald_scallop">Green Scallop Tick</option>
-          <option value="royal_gradient">Royal Blue Gradient Tick</option>
-          <option value="crimson_badge">Crimson Pro Tick</option>
-          <option value="violet_star">Violet Creator Tick</option>
-        </select>
-      </div>
-      <div id="p5TickUsersList" class="p5-ads-list"><p class="p5-muted">Loading users...</p></div>
-    </article>
-  </div>
-</section>
-
-<!-- WEBSITE MAINTENANCE STUDIO (DEDICATED SECTION) -->
-<section id="p5-maintenance" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#0f172a 0%,#1d4ed8 55%,#4338ca 100%);">
-    <div>
-      <h2>🛠️ Website Maintenance Mode Control</h2>
-      <p>Turn Website Maintenance ON or OFF with one click, set a custom maintenance notice and expected return time, and preview the live maintenance screen.</p>
-    </div>
-    <button id="p5MaintQuickToggleBtn" class="btn" style="background:#fff;color:#0f172a;font-weight:800;" type="button">⚡ Toggle Maintenance ON/OFF</button>
-  </div>
-
-  <div class="p5-stats" style="margin-bottom:18px;">
-    <div class="p5-stat"><span>Current Status</span><strong id="p5MaintStatusBadge">OFF (Live)</strong></div>
-    <div class="p5-stat"><span>Super Admin Access</span><strong>Always Allowed</strong></div>
-    <div class="p5-stat"><span>Visitor Screen</span><strong id="p5MaintScreenState">Normal Site</strong></div>
-  </div>
-
-  <div class="p5-flash-grid">
-    <article class="p5-flash-card" style="--fc-accent:#1d4ed8;--fc-tint:#eff6ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Maintenance Switch</span><span class="p5-fc-icon">🛠️</span></div>
-      <h3>Enable / Disable Website Maintenance</h3>
-      <p>When enabled, visitors see the Maintenance Mode screen while Super Admin remains signed in and able to manage the site.</p>
-      <label style="display:flex;align-items:center;gap:10px;margin:12px 0;font-weight:800;font-size:15px;cursor:pointer;">
-        <input id="p5MaintEnabledCheckbox" type="checkbox" style="width:20px;height:20px;">
-        <span>Activate Website Maintenance Mode</span>
-      </label>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-        <button id="p5MaintEnableNowBtn" class="btn" type="button">🔴 Turn Maintenance ON</button>
-        <button id="p5MaintDisableNowBtn" class="btn secondary" type="button">🟢 Turn Maintenance OFF</button>
-      </div>
-      <p id="p5MaintFeedback" role="status" aria-live="polite" style="margin-top:12px;font-weight:700;"></p>
-    </article>
-
-    <article class="p5-flash-card" style="--fc-accent:#4f46e5;--fc-tint:#eef2ff;">
-      <div class="p5-fc-head"><span class="p5-fc-badge">Notice &amp; Schedule</span><span class="p5-fc-icon">📝</span></div>
-      <h3>Maintenance Message &amp; Return Time</h3>
-      <label class="p5-field" style="display:block;margin-bottom:10px;">
-        <span>Maintenance Heading</span>
-        <input id="p5MaintTitleInput" type="text" maxlength="120" placeholder="Website Under Scheduled Maintenance" style="width:100%;margin-top:4px;">
-      </label>
-      <label class="p5-field" style="display:block;margin-bottom:10px;">
-        <span>Visitor Message</span>
-        <textarea id="p5MaintMsgInput" rows="3" maxlength="500" placeholder="We are upgrading RK BlogSphere to deliver a faster experience..." style="width:100%;margin-top:4px;"></textarea>
-      </label>
-      <label class="p5-field" style="display:block;margin-bottom:12px;">
-        <span>Expected Return Time (Optional)</span>
-        <input id="p5MaintEtaInput" type="text" maxlength="80" placeholder="e.g. Today at 6:30 PM IST" style="width:100%;margin-top:4px;">
-      </label>
-      <button id="p5MaintSaveBtn" class="btn" type="button">💾 Save &amp; Apply Maintenance Settings</button>
-    </article>
-  </div>
-</section>
-
-<!-- ADVANCED WEBSITE MANAGEMENT STUDIO -->
-<section id="p5-website-management" class="p5-section" hidden>
-  <style>
-    #p5-website-management .wm-hero{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:20px;border-radius:20px;color:#fff;background:linear-gradient(125deg,#082f49,#1d4ed8 55%,#9333ea);margin-bottom:16px}
-    #p5-website-management .wm-hero h2{margin:0 0 5px;color:#fff}
-    #p5-website-management .wm-hero p{margin:0;color:#e0e7ff;font-size:13px}
-    #p5-website-management .wm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-    #p5-website-management .wm-card{background:#fff;border:1px solid #dbeafe;border-radius:16px;padding:16px;box-shadow:0 8px 24px rgba(15,35,71,.06);min-width:0}
-    #p5-website-management .wm-card h3{margin:0 0 12px;color:#12345b;font-size:17px}
-    #p5-website-management .wm-field{display:block;font-weight:700;font-size:13px;color:#334155;margin:9px 0}
-    #p5-website-management input,#p5-website-management textarea,#p5-website-management select{box-sizing:border-box;width:100%;margin-top:4px;padding:10px 11px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#0f172a;font:inherit}
-    #p5-website-management input[type=color]{height:42px;padding:4px}
-    #p5-website-management .wm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-    #p5-website-management .wm-status{padding:10px 12px;border-radius:10px;background:#eff6ff;color:#1e40af;margin:12px 0;font-weight:700;font-size:13px}
-    #p5-website-management .wm-list{display:grid;gap:8px;margin-top:10px}
-    #p5-website-management .wm-item{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:10px;border:1px solid #e2e8f0;border-radius:12px;background:#f8fafc;min-width:0}
-    #p5-website-management .wm-item small{display:block;color:#64748b;overflow-wrap:anywhere}
-    #p5-website-management .wm-mini{padding:6px 9px;border:0;border-radius:8px;background:#e2e8f0;color:#0f172a;font-weight:700;cursor:pointer}
-    #p5-website-management .wm-danger{background:#fee2e2;color:#991b1b}
-    #p5-website-management .wm-wide{grid-column:1/-1}
-    @media(max-width:560px){#p5-website-management .wm-hero{padding:16px}#p5-website-management .wm-actions .btn{width:100%}}
-  </style>
-  <div class="wm-hero">
-    <div><h2>🌐 Website Management Control Center</h2><p>Manage global branding, design, menus, homepage sections, custom pages and SEO with a safe draft-to-publish workflow.</p></div>
-    <div class="wm-actions" style="margin:0"><button class="btn" id="wmReload" type="button" style="background:#fff;color:#0f2347">↻ Reload</button><button class="btn" id="wmPreview" type="button" style="background:#fef3c7;color:#78350f">👁 Preview Draft</button></div>
-  </div>
-  <div class="wm-status" id="wmStatus" role="status" aria-live="polite">Loading website configuration…</div>
-  <div class="wm-actions" style="margin:0 0 14px">
-    <button class="btn secondary" id="wmSaveDraft" type="button">💾 Save Draft</button>
-    <button class="btn" id="wmPublish" type="button">🚀 Publish Changes</button>
-    <button class="btn secondary" id="wmDiscard" type="button">↩ Discard Draft</button>
-    <span id="wmCurrentVersion" style="align-self:center;font-size:12px;color:#64748b;font-weight:700"></span>
-  </div>
-
-  <div class="wm-grid">
-    <article class="wm-card">
-      <h3>🏷️ Website Identity</h3>
-      <label class="wm-field">Website name<input id="wmSiteName" maxlength="100" placeholder="RK BLOGSPHERE"></label>
-      <label class="wm-field">Tagline / description<textarea id="wmSiteDescription" rows="3" maxlength="1000"></textarea></label>
-      <label class="wm-field">SEO page title<input id="wmSeoTitle" maxlength="160" placeholder="RK BLOGSPHERE | Read • Learn • Grow"></label>
-      <label class="wm-field">SEO meta description<textarea id="wmSeoDescription" rows="3" maxlength="320"></textarea></label>
-    </article>
-    <article class="wm-card">
-      <h3>🎨 Global Appearance</h3>
-      <div class="wm-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
-        <label class="wm-field">Header<input type="color" id="wmHeaderColor" value="#0b2e62"></label>
-        <label class="wm-field">Footer<input type="color" id="wmFooterColor" value="#071f45"></label>
-        <label class="wm-field">Page background<input type="color" id="wmBackgroundColor" value="#f7f8fc"></label>
-        <label class="wm-field">Text<input type="color" id="wmTextColor" value="#172033"></label>
-        <label class="wm-field">Primary<input type="color" id="wmPrimaryColor" value="#1d4ed8"></label>
-      </div>
-      <label class="wm-field">Global theme<select id="wmTheme"><option value="classic">Classic</option><option value="dark">Dark</option><option value="ocean">Ocean</option><option value="forest">Forest</option><option value="sunset">Sunset</option><option value="royal">Royal</option><option value="rose">Rose</option><option value="minimal">Minimal</option><option value="gold">Gold</option><option value="neon">Neon</option></select></label>
-    </article>
-    <article class="wm-card">
-      <h3>🧭 Navigation Menu Manager</h3>
-      <label class="wm-field">Menu label<input id="wmMenuLabel" maxlength="50" placeholder="About us"></label>
-      <label class="wm-field">Destination URL<input id="wmMenuUrl" maxlength="500" placeholder="https://example.com or website-custom-page.html?slug=about"></label>
-      <div class="wm-actions"><button class="btn secondary" id="wmAddMenu" type="button">＋ Add Menu Link</button></div>
-      <div class="wm-list" id="wmMenuList"></div>
-      <small style="color:#64748b">Links are published into the shared navigation on pages using the updated common-header.js.</small>
-    </article>
-    <article class="wm-card">
-      <h3>🏠 Homepage Section Builder</h3>
-      <label class="wm-field">Section heading<input id="wmSectionTitle" maxlength="100" placeholder="Welcome to RK BLOGSPHERE"></label>
-      <label class="wm-field">Section content<textarea id="wmSectionContent" rows="3" maxlength="1200" placeholder="Write a short homepage message"></textarea></label>
-      <label class="wm-field">Optional button label<input id="wmSectionButton" maxlength="40" placeholder="Read more"></label>
-      <label class="wm-field">Optional button URL<input id="wmSectionUrl" maxlength="500" placeholder="https://... or website-custom-page.html?slug=..."></label>
-      <div class="wm-actions"><button class="btn secondary" id="wmAddSection" type="button">＋ Add Homepage Section</button></div>
-      <div class="wm-list" id="wmSectionList"></div>
-      <small style="color:#64748b">Sections render on index.html after publication.</small>
-    </article>
-    <article class="wm-card wm-wide">
-      <h3>📄 Custom Page Manager</h3>
-      <div class="wm-grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr))">
-        <label class="wm-field">Page title<input id="wmPageTitle" maxlength="120" placeholder="About RK BLOGSPHERE"></label>
-        <label class="wm-field">URL slug<input id="wmPageSlug" maxlength="90" placeholder="about-rk-blogsphere"></label>
-      </div>
-      <label class="wm-field">Short description<input id="wmPageSummary" maxlength="300" placeholder="A short page summary"></label>
-      <label class="wm-field">Page content<textarea id="wmPageContent" rows="6" maxlength="30000" placeholder="Write the page content here. Plain text is safely rendered on the public page."></textarea></label>
-      <input id="wmPageId" type="hidden">
-      <div class="wm-actions"><button class="btn secondary" id="wmSavePage" type="button">💾 Save Page as Draft</button><button class="btn" id="wmPublishPage" type="button">Publish Page</button><button class="btn secondary" id="wmClearPage" type="button">Clear Form</button></div>
-      <div class="wm-list" id="wmPagesList"></div>
-    </article>
-    <article class="wm-card wm-wide">
-      <h3>🕘 Version History & Backups</h3>
-      <p style="color:#64748b;font-size:13px">Each saved draft and published configuration is recorded. Restore loads a previous version into the editor as a new draft; it never publishes automatically.</p>
-      <div class="wm-list" id="wmVersionsList"></div>
-    </article>
-  </div>
-</section>
-
 <!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
@@ -1178,8 +1182,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261214-website-management-v1"></script>
+<script src="phase5-admin.js?v=20261214-website-builder-v1"></script>
 
-<script src="common-header.js?v=20261214-website-management-v1"></script>
+<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
 </html>

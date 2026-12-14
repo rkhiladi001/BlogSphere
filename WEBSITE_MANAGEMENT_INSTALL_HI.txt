@@ -1,0 +1,43 @@
+RK BLOGSPHERE — WEBSITE MANAGEMENT BUILDER UPDATE
+
+What this update adds
+- New Super Admin > Website Builder section.
+- Custom Page Editor: title, slug, SEO title/description, content, local draft preview.
+- Save Draft, Publish, Unpublish and Delete actions.
+- Homepage Section Builder: hero/content/image/CTA/announcement sections, image/button URLs and display order.
+- Homepage section Save Draft, Publish, Unpublish and Delete actions.
+- Version History snapshots and safe load-back into the editor (loading a version does not publish it).
+- Website activity list for page and homepage-section changes.
+- Public custom-page.html renderer for published pages.
+- Public homepage loader for active homepage_sections.
+- Existing Logo Manager, branding controls, login checks, gallery, ads and vault source files are retained.
+
+IMPORTANT DATABASE NOTES
+1. This update assumes you have already run the previous Website Management SQL steps that created website_pages, homepage_sections, website_config_versions, website_activity_logs, and the corresponding base columns. This migration adds the draft columns if they are not already present.
+2. It uses the verified schema from your supplied Supabase CSV: homepage_sections.id is UUID and homepage_sections.status is BOOLEAN.
+3. The previous homepage publishing RPC used text values 'active'/'inactive' for a BOOLEAN status column. Run RK_BlogSphere_Website_Management_Update.sql in Supabase SQL Editor BEFORE using Homepage Builder. This migration replaces those RPCs with TRUE/FALSE and adds the unpublish RPC.
+4. Existing Super Admin authorization is retained: frontend checks profiles.role = super_admin; database RPCs check public.is_admin(). The SQL migration does not disable RLS.
+5. Existing logo upload continues using the source project's rk-website-assets bucket and site_settings.key='site_logo_url'. Do not create a second logo bucket for this update.
+
+INSTALL ON NETLIFY / GITHUB
+1. Make a backup of the currently deployed site/source ZIP.
+2. Extract this ZIP. Upload/replace the website files in the same GitHub repository root (keep the existing directory layout).
+3. In Supabase Dashboard > SQL Editor, run RK_BlogSphere_Website_Management_Update.sql.
+4. Commit/push the updated files to the GitHub branch connected to Netlify. Wait for the Netlify deploy to finish.
+5. Sign in with the existing Super Admin account and open phase5-admin.html. Choose “Website Builder” in the sidebar.
+6. Create a test page, Save Draft, then Publish. Public URL: custom-page.html?slug=your-slug.
+7. Add a homepage section, Save Section Draft, then Publish. Refresh index.html to see it.
+
+VERSION HISTORY
+- Every save/publish creates a record in website_config_versions using version_number, configuration_json, status, created_by and published_at.
+- “Load into editor” copies the selected snapshot into the relevant editor; you must Save Draft and Publish separately.
+
+CONTENT SAFETY
+- Page content is plain text; line breaks are preserved. It is not treated as raw HTML, so pasted scripts cannot run.
+- Image and button URLs are limited to HTTP/HTTPS.
+- Public pages return only rows with status='published'; public homepage sections return only rows with status=TRUE under the existing RLS policies.
+
+TESTING
+- JavaScript syntax checks were run locally for the updated JS files.
+- ZIP contents and required integration points were checked.
+- A live Supabase/Netlify deployment cannot be verified from this workspace; test with your project after installation.
