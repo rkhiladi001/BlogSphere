@@ -36,7 +36,6 @@ let superAdminUserId = "";
 let overview = {};
 let settings = {};
 let publicLinks = [];
-let editingPublicLinkIndex = -1;
 let headerTickerItems = [];
 let siteAds = [];
 let footerBlocks = [];
@@ -303,29 +302,30 @@ function setupEvents() {
   headerDesignControls.forEach(control => control.addEventListener("input", previewHeaderAppearance));
   headerDesignControls.forEach(control => control.addEventListener("change", previewHeaderAppearance));
   bind("p5AddPublicLink", "click", addPublicLink);
-  bind("p5CancelPublicLinkEdit", "click", cancelPublicLinkEdit);
-  bind("p5PublicLinkLogo", "change", previewPublicLinkLogo);
   bind("p5SavePublicLinks", "click", savePublicLinks);
   bind("p5PublicLinksList", "click", event => {
-    const edit = event.target.closest("[data-public-link-edit]");
-    if (edit) {
-      editingPublicLinkIndex = Number(edit.dataset.publicLinkEdit);
-      const item = publicLinks[editingPublicLinkIndex];
-      $("p5PublicLinkTitle").value = item.title;
-      $("p5PublicLinkUrl").value = item.url;
-      if ($("p5PublicLinkLogo")) $("p5PublicLinkLogo").value = "";
-      renderPublicLinkLogoPreview(item.logo || "");
-      $("p5AddPublicLink").textContent = "Save Changes";
-      if ($("p5CancelPublicLinkEdit")) $("p5CancelPublicLinkEdit").hidden = false;
-      $("p5PublicLinkTitle").scrollIntoView({behavior:"smooth",block:"center"});
-      return;
-    }
-    const button = event.target.closest("[data-public-link-remove]");
-    if (!button) return;
-    const removedIndex = Number(button.dataset.publicLinkRemove);
-    publicLinks.splice(removedIndex, 1);
-    if (editingPublicLinkIndex === removedIndex) cancelPublicLinkEdit();
+    const editButton = event.target.closest("[data-public-link-edit]");
+    if (editButton) { editPublicLink(Number(editButton.dataset.publicLinkEdit)); return; }
+    const removeButton = event.target.closest("[data-public-link-remove]");
+    if (!removeButton) return;
+    const index = Number(removeButton.dataset.publicLinkRemove);
+    publicLinks.splice(index, 1);
+    if (editingPublicLinkIndex === index) resetPublicLinkForm();
+    else if (editingPublicLinkIndex > index) editingPublicLinkIndex--;
     renderPublicLinksEditor();
+  });
+  bind("p5CancelPublicLinkEdit", "click", resetPublicLinkForm);
+  bind("p5PublicLinkLogoFile", "change", event => {
+    const file = event.target.files?.[0];
+    const preview = $("p5PublicLinkLogoPreview");
+    if (!preview) return;
+    if (!file) { preview.hidden = true; preview.innerHTML = ""; return; }
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+      message("Choose PNG, JPG, WEBP or SVG logo up to 2 MB."); event.target.value = ""; return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { preview.hidden = false; preview.innerHTML = `<img src="${String(reader.result)}" alt="Selected logo preview"><span>Selected logo preview</span>`; };
+    reader.readAsDataURL(file);
   });
   bind("p5AddTickerItem", "click", addTickerItem);
   bind("p5SaveTickerItems", "click", saveTickerItems);
@@ -1737,40 +1737,63 @@ function normalizePublicLinks(value) {
   let list = value;
   if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
   if (!Array.isArray(list)) return [];
-  return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
+  return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string")
+    .map(item => ({ title: item.title, url: item.url, logo: typeof item.logo === "string" ? item.logo : "" }));
 }
 
-function renderPublicLinkLogoPreview(source) {
-  const host = $("p5PublicLinkLogoPreview");
-  if (!host) return;
-  if (source && /^data:image\/(png|jpeg|webp|svg\+xml);base64,/i.test(source)) {
-    host.innerHTML = `<img src="${escapeHTML(source)}" alt="Selected website logo"><span>Logo preview</span>`;
-  } else {
-    host.innerHTML = '<span>No logo selected</span>';
-  }
-}
+let editingPublicLinkIndex = -1;
 
-function previewPublicLinkLogo() {
-  const file = $("p5PublicLinkLogo")?.files?.[0];
-  if (!file) return;
-  if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || file.size > 500 * 1024) {
-    message("Choose PNG, JPG, WEBP or SVG logo up to 500 KB.");
-    $("p5PublicLinkLogo").value = "";
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => renderPublicLinkLogoPreview(String(reader.result || ""));
-  reader.readAsDataURL(file);
-}
-
-function cancelPublicLinkEdit() {
+function resetPublicLinkForm() {
+  $("p5PublicLinkTitle").value = "";
+  $("p5PublicLinkUrl").value = "";
+  if ($("p5PublicLinkLogoFile")) $("p5PublicLinkLogoFile").value = "";
+  const preview = $("p5PublicLinkLogoPreview");
+  if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+  const add = $("p5AddPublicLink");
+  if (add) add.textContent = "＋ Add Link";
+  const cancel = $("p5CancelPublicLinkEdit");
+  if (cancel) cancel.hidden = true;
   editingPublicLinkIndex = -1;
-  if ($("p5PublicLinkTitle")) $("p5PublicLinkTitle").value = "";
-  if ($("p5PublicLinkUrl")) $("p5PublicLinkUrl").value = "";
-  if ($("p5PublicLinkLogo")) $("p5PublicLinkLogo").value = "";
-  if ($("p5AddPublicLink")) $("p5AddPublicLink").textContent = "＋ Add Link";
-  if ($("p5CancelPublicLinkEdit")) $("p5CancelPublicLinkEdit").hidden = true;
-  renderPublicLinkLogoPreview("");
+}
+
+function editPublicLink(index) {
+  const item = publicLinks[index];
+  if (!item) return;
+  editingPublicLinkIndex = index;
+  $("p5PublicLinkTitle").value = item.title;
+  $("p5PublicLinkUrl").value = item.url;
+  if ($("p5PublicLinkLogoFile")) $("p5PublicLinkLogoFile").value = "";
+  const preview = $("p5PublicLinkLogoPreview");
+  if (preview) {
+    preview.hidden = !item.logo;
+    preview.innerHTML = item.logo ? `<img src="${escapeHTML(item.logo)}" alt="Current link logo"><span>Current logo · choose another file to replace</span>` : "";
+  }
+  const add = $("p5AddPublicLink");
+  if (add) add.textContent = "Save Changes";
+  const cancel = $("p5CancelPublicLinkEdit");
+  if (cancel) cancel.hidden = false;
+  $("p5PublicLinkTitle").focus();
+}
+
+async function uploadPublicLinkLogo(file) {
+  if (!file) return "";
+  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  if (!allowed.includes(file.type)) throw new Error("Choose PNG, JPG, WEBP or SVG logo file.");
+  if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error("Logo must be 2 MB or smaller.");
+  const { data: authData, error: authError } = await db.auth.getUser();
+  if (authError) throw authError;
+  const user = authData?.user;
+  if (!user) throw new Error("Please sign in again.");
+  const { data: profile, error: profileError } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profileError) throw profileError;
+  if (String(profile?.role || "").toLowerCase() !== "super_admin") throw new Error("Only Super Admin can upload website link logos.");
+  const ext = ({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/svg+xml":"svg"})[file.type];
+  const path = `useful-links/${user.id}/${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${ext}`;
+  const { error } = await db.storage.from("rk-website-assets").upload(path, file, { upsert: false, contentType: file.type, cacheControl: "3600" });
+  if (error) throw new Error(/bucket.*not found|not found/i.test(error.message || "") ? "Storage bucket rk-website-assets is missing. Run the website logo storage setup SQL first." : error.message);
+  const url = db.storage.from("rk-website-assets").getPublicUrl(path).data?.publicUrl;
+  if (!url) throw new Error("Could not create public logo URL. Check rk-website-assets bucket settings.");
+  return `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}`;
 }
 
 function renderPublicLinksEditor() {
@@ -1781,9 +1804,9 @@ function renderPublicLinksEditor() {
     return;
   }
   host.innerHTML = publicLinks.map((item, index) => `
-    <article class="p5-public-link-row">
+    <article class="p5-public-link-row rk-useful-link-row">
       <div class="p5-public-link-number">${index + 1}</div>
-      ${item.logo ? `<img class="p5-public-link-logo" src="${escapeHTML(item.logo)}" alt="${escapeHTML(item.title)} logo">` : ""}
+      ${item.logo ? `<img class="rk-useful-link-thumb" src="${escapeHTML(item.logo)}" alt="${escapeHTML(item.title)} logo">` : '<span class="rk-useful-link-thumb rk-useful-link-placeholder">◎</span>'}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
       <button class="p5-edit-link" type="button" data-public-link-edit="${index}">Edit</button>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
@@ -1797,32 +1820,27 @@ async function addPublicLink() {
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-  const file = $("p5PublicLinkLogo")?.files?.[0];
-  let logo = editingPublicLinkIndex >= 0 ? (publicLinks[editingPublicLinkIndex]?.logo || "") : "";
-  if (file) {
-    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || file.size > 500 * 1024) {
-      message("Choose PNG, JPG, WEBP or SVG logo up to 500 KB."); return;
-    }
-    logo = await new Promise((resolve, reject) => {
-      const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file);
-    });
+  const file = $("p5PublicLinkLogoFile")?.files?.[0];
+  const index = editingPublicLinkIndex;
+  const previous = index >= 0 ? publicLinks[index] : null;
+  try {
+    const button = $("p5AddPublicLink");
+    if (button) { button.disabled = true; button.textContent = file ? "Uploading logo…" : (index >= 0 ? "Saving…" : "Adding…"); }
+    let logo = previous?.logo || "";
+    if (file) logo = await uploadPublicLinkLogo(file);
+    const next = { title, url: url.href, logo };
+    if (index >= 0 && publicLinks[index]) publicLinks[index] = next;
+    else publicLinks.push(next);
+    renderPublicLinksEditor();
+    resetPublicLinkForm();
+    message(index >= 0 ? "Link updated. Press Save Useful Links to publish changes." : "Link added. Press Save Useful Links to publish it.");
+  } catch (error) {
+    message("Useful link update failed: " + (error?.message || String(error)));
+  } finally {
+    const button = $("p5AddPublicLink");
+    if (button) button.disabled = false;
+    if (button && editingPublicLinkIndex < 0) button.textContent = "＋ Add Link";
   }
-  const item = { title, url: url.href, ...(logo ? { logo } : {}) };
-  if (editingPublicLinkIndex >= 0) {
-    publicLinks[editingPublicLinkIndex] = item;
-    editingPublicLinkIndex = -1;
-    $("p5AddPublicLink").textContent = "＋ Add Link";
-    if ($("p5CancelPublicLinkEdit")) $("p5CancelPublicLinkEdit").hidden = true;
-    message("Link updated. Press Save Useful Links to publish changes.");
-  } else {
-    publicLinks.push(item);
-    message("Link added. Press Save Useful Links to publish it.");
-  }
-  $("p5PublicLinkTitle").value = "";
-  $("p5PublicLinkUrl").value = "";
-  if ($("p5PublicLinkLogo")) $("p5PublicLinkLogo").value = "";
-  renderPublicLinkLogoPreview("");
-  renderPublicLinksEditor();
 }
 
 async function savePublicLinks() {

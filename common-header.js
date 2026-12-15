@@ -412,62 +412,7 @@
     `;
   }
 
-  
-  function rkFooterBrandLogoSvg(platform) {
-    const p = String(platform || "facebook").toLowerCase();
-    if (p === "facebook") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M15.1 13.4l.4-2.7h-2.6V9c0-.7.4-1.5 1.5-1.5h1.2V5.2s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2H7.9v2.7h2.4V20h2.9v-6.6h1.9z" fill="#fff"/></svg>`;
-    }
-    if (p === "instagram") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#E1306C"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15.8" cy="8.2" r="1.1" fill="#fff"/></svg>`;
-    }
-    if (p === "youtube") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path d="M10 8.8l5.8 3.2L10 15.2V8.8z" fill="#fff"/></svg>`;
-    }
-    if (p === "linkedin") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.6 10.2v6.6H5.4v-6.6h2.2zm-1.1-3.1c.8 0 1.3.5 1.3 1.2 0 .7-.5 1.2-1.3 1.2-.8 0-1.3-.5-1.3-1.2 0-.7.5-1.2 1.3-1.2zm11.1 9.7v-3.7c0-2-1.1-2.9-2.5-2.9-1.1 0-1.7.6-2 1v-.9h-2.1c.1.6 0 6.6 0 6.6h2.1v-3.7c0-.2 0-.4.1-.5.2-.4.5-.8 1.2-.8.8 0 1.2.6 1.2 1.5v3.5h2.1z" fill="#fff"/></svg>`;
-    }
-    if (p === "telegram") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#26A5E4"/><path d="M17.4 7.3L5.6 11.8c-.8.3-.8.8-.1 1l3 1 7-4.4c.3-.2.6-.1.4.1l-5.7 5.1-.2 3c.3 0 .5-.1.7-.3l1.5-1.4 3.1 2.3c.6.3 1 .1 1.1-.5l2-9.4c.2-.8-.3-1.2-.9-.9z" fill="#fff"/></svg>`;
-    }
-    if (p === "whatsapp") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.6 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.4-3-2.8-.1-.2 0-.4.1-.5.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z" fill="#fff"/></svg>`;
-    }
-    if (p === "github") {
-      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#181717"/><path d="M12 6.2a6 6 0 0 0-1.9 11.7c.3.1.4-.1.4-.3v-1.2c-1.7.4-2.1-.6-2.2-1.1-.1-.2-.4-.8-.7-.9-.2-.1-.6-.5 0-.5.5 0 .9.5 1 .7.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.9.7.5-.1 1.1-.2 1.7-.2s1.2.1 1.7.2c1.3-.9 1.9-.7 1.9-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.5.6.5 1.3v1.9c0 .2.1.4.4.3A6 6 0 0 0 12 6.2z" fill="#fff"/></svg>`;
-    }
-    return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
-  }
-
-  async function renderFooterSocialPages(footerEl) {
-    if (!footerEl) return;
-    try {
-      const db = getClient();
-      if (!db) return;
-      const { data, error } = await db.from("site_settings").select("value").eq("key", "footer_social_pages").maybeSingle();
-      if (error || !Array.isArray(data?.value) || !data.value.length) return;
-      const items = data.value.filter(x => x && /^https?:\/\//i.test(String(x.url || "").trim()));
-      if (!items.length) return;
-
-      let bar = footerEl.querySelector("#rkFooterSocialPages");
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.id = "rkFooterSocialPages";
-        bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px auto 6px;max-width:960px;";
-        const bottomRow = footerEl.querySelector(".rk-footer-bottom-row");
-        if (bottomRow) bottomRow.before(bar);
-        else footerEl.querySelector(".rk-footer-inner")?.append(bar);
-      }
-      bar.innerHTML = items.map(sp => `
-        <a href="${escapeHTML(sp.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.22);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;backdrop-filter:blur(6px);">
-          ${rkFooterBrandLogoSvg(sp.platform)}
-          <span>${escapeHTML(sp.label || "Social Page")}</span>
-        </a>
-      `).join("");
-    } catch (_) {}
-  }
-
-function renderFooter(role) {
+  function renderFooter(role) {
     let footer = document.getElementById("rkSiteFooter");
     if (!footer) footer = document.querySelector("body > footer, body footer");
     if (!footer) {
@@ -519,7 +464,6 @@ function renderFooter(role) {
       });
     }
 
-    renderFooterSocialPages(footer);
     return footer;
   }
 
@@ -1383,36 +1327,25 @@ function renderFooter(role) {
       link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.classList.add("rk-public-link-item");
       link.style.display = "inline-flex";
       link.style.alignItems = "center";
-      link.style.gap = "7px";
-      try {
-        const parsed = new URL(item.url);
-        const iconWrap = document.createElement("span");
-        iconWrap.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#ffffff;padding:1px;flex-shrink:0;overflow:hidden;";
-        const img = document.createElement("img");
-        const uploadedLogo = String(item?.logo_url || "").trim();
-        img.src = /^https?:\/\//i.test(uploadedLogo)
-          ? uploadedLogo
-          : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
-        img.alt = "";
-        img.width = 16;
-        img.height = 16;
-        img.loading = "lazy";
-        img.referrerPolicy = "no-referrer";
-        img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
-        img.addEventListener("error", () => {
-          iconWrap.textContent = (item.title || parsed.hostname || "W").trim().slice(0, 1).toUpperCase();
-          iconWrap.style.fontSize = "10px";
-          iconWrap.style.fontWeight = "800";
-          iconWrap.style.color = "#0f2347";
-        }, { once: true });
-        iconWrap.appendChild(img);
-        link.appendChild(iconWrap);
-      } catch (_) {}
-      const labelSpan = document.createElement("span");
-      labelSpan.textContent = item.title;
-      link.appendChild(labelSpan);
+      link.style.gap = "8px";
+      if (typeof item.logo === "string" && /^https?:\/\//i.test(item.logo)) {
+        const logo = document.createElement("img");
+        logo.src = item.logo;
+        logo.alt = "";
+        logo.loading = "lazy";
+        logo.className = "rk-public-link-logo";
+        logo.style.width = "30px";
+        logo.style.height = "30px";
+        logo.style.objectFit = "contain";
+        logo.style.borderRadius = "6px";
+        link.appendChild(logo);
+      }
+      const title = document.createElement("span");
+      title.textContent = item.title;
+      link.appendChild(title);
       section.appendChild(link);
     });
 

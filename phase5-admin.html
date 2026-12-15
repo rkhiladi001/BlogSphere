@@ -9,7 +9,7 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261215-card11-logo-edit-v2">
+<link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
 <link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
@@ -815,13 +815,13 @@ Refresh Logs
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
         <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
-        <div class="p5-link-entry-grid">
+        <div class="p5-link-entry-grid rk-useful-link-entry">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <label>Website Logo (optional)<input id="p5PublicLinkLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><span class="p5-link-logo-help">PNG, JPG, WEBP or SVG · max 500 KB</span></label>
-          <div class="p5-link-logo-preview" id="p5PublicLinkLogoPreview" aria-live="polite"><span>No logo selected</span></div>
-          <div class="p5-link-form-actions"><button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button><button class="btn secondary" id="p5CancelPublicLinkEdit" type="button" hidden>Cancel Edit</button></div>
+          <label class="rk-link-logo-field">Website Logo (PNG/JPG/WEBP/SVG)<input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small id="p5PublicLinkLogoHint">Optional logo · max 2 MB</small></label>
+          <div class="rk-link-entry-actions"><button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button><button class="btn rk-link-cancel" id="p5CancelPublicLinkEdit" type="button" hidden>Cancel Edit</button></div>
         </div>
+        <div id="p5PublicLinkLogoPreview" class="rk-public-link-logo-preview" hidden></div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>
       <div class="p5-link-save-row">
@@ -1184,7 +1184,7 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-card11-logo-edit-v2"></script>
+<script src="phase5-admin.js?v=20261214-website-builder-v1"></script>
 
 <script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
