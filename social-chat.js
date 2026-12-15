@@ -74,6 +74,8 @@
     const { data: target, error: targetError } = await db.from("social_profiles").select("id,display_name,username").eq("username",username).maybeSingle();
     if (targetError || !target) { say(msg,targetError ? errText(targetError) : "Profile not found or not visible to your account."); return; }
     if (target.id === user.id) { say(msg,"You cannot start a chat with yourself."); return; }
+    const {data:blocked}=await db.from("social_blocks").select("blocked_id").eq("blocker_id",user.id).eq("blocked_id",target.id).maybeSingle();
+    if(blocked){say(msg,"You have blocked this user. Unblock them before starting a chat.");return;}
     const { data: follow, error: followError } = await db.from("social_follows").select("status").eq("follower_id",user.id).eq("following_id",target.id).maybeSingle();
     if (followError) { say(msg,errText(followError)); return; }
     if (follow?.status !== "accepted") { say(msg,"You can start a chat only with a user you already follow (accepted follow)."); return; }
@@ -101,6 +103,8 @@
     e.preventDefault();
     const field = $("sch-message"), body = field.value.trim(), msg = $("sch-send-msg");
     if (!activeConversation || !activePeer || !body) return;
+    const {data:blocked}=await db.from("social_blocks").select("blocked_id").eq("blocker_id",user.id).eq("blocked_id",activePeer).maybeSingle();
+    if(blocked){say(msg,"You have blocked this user. Unblock them before sending messages.");return;}
     const { error } = await db.from("social_messages").insert({conversation_id:activeConversation,sender_id:user.id,recipient_id:activePeer,body});
     if (error) { say(msg,errText(error)); return; }
     field.value = ""; say(msg,""); await loadMessages();

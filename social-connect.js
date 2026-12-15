@@ -86,10 +86,15 @@
     box.innerHTML = data.map(p => {
       const rel = map.get(p.id);
       const label = rel === "accepted" ? "Unfollow" : rel === "pending" ? "Cancel Request" : "Follow";
-      return `<article class="sc-person"><div class="sc-avatar">${esc((p.display_name||p.username||"?").slice(0,1).toUpperCase())}</div><div class="sc-person-info"><strong>${esc(p.display_name)}</strong><span>@${esc(p.username)} · ${p.visibility === "private" ? "Private profile" : "Public profile"}</span><span>${esc(p.bio||"")}</span></div><button type="button" data-follow="${esc(p.id)}" data-state="${esc(rel||"none")}">${label}</button></article>`;
+      return `<article class="sc-person"><div class="sc-avatar">${esc((p.display_name||p.username||"?").slice(0,1).toUpperCase())}</div><div class="sc-person-info"><strong>${esc(p.display_name)}</strong><span>@${esc(p.username)} · ${p.visibility === "private" ? "Private profile" : "Public profile"}</span><span>${esc(p.bio||"")}</span></div><button type="button" data-follow="${esc(p.id)}" data-state="${esc(rel||"none")}">${label}</button><button type="button" class="sc-secondary" data-report-user="${esc(p.id)}">Report</button><button type="button" class="sc-secondary" data-block-user="${esc(p.id)}">Block</button></article>`;
     }).join("");
     box.querySelectorAll("[data-follow]").forEach(btn => btn.addEventListener("click", () => follow(btn.dataset.follow, btn)));
+    box.querySelectorAll("[data-report-user]").forEach(btn=>btn.addEventListener("click",()=>reportUser(btn.dataset.reportUser)));
+    box.querySelectorAll("[data-block-user]").forEach(btn=>btn.addEventListener("click",()=>blockUser(btn.dataset.blockUser)));
   });
+
+  async function reportUser(targetId){const reason=prompt("Report reason (3–1000 characters):");if(reason===null)return;if(reason.trim().length<3){alert("Please enter at least 3 characters.");return;}const {error}=await db.from("social_reports").insert({reporter_id:user.id,reported_user_id:targetId,reason:reason.trim()});if(error){alert(fail(error));return;}alert("Report submitted.");}
+  async function blockUser(targetId){if(!confirm("Block this user?"))return;const {error}=await db.from("social_blocks").insert({blocker_id:user.id,blocked_id:targetId});if(error){alert(fail(error));return;}alert("User blocked.");}
 
   async function follow(targetId, btn) {
     const prior = btn.dataset.state || "none";
