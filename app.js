@@ -804,7 +804,7 @@
       const allRows = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
-        let query = state.db.from('posts').select('id,title,subtitle,excerpt,cover_image,status,author_id,author_name,category_id,created_at,featured').eq('status', 'published');
+        let query = state.db.from('posts').select('*').eq('status', 'published');
         if (sort === 'oldest') query = query.order('created_at', { ascending: true });
         else if (sort === 'title') query = query.order('title', { ascending: true });
         else query = query.order('created_at', { ascending: false });
@@ -1168,6 +1168,7 @@
       ).join('')}`;
       category.value = selected;
     }
+  }
 
     // Phase 4 incremental: local writing recovery + preview (per signed-in user).
     const draftKey = `rkb-writing-recovery-${state.session?.user?.id || 'guest'}`;
@@ -1226,7 +1227,6 @@
         win.document.close();
       });
     }
-  }
 
   // SUBMIT OR UPDATE POST
   async function submitPost() {
@@ -1988,13 +1988,6 @@
           return;
         }
       }
-      // Load public content immediately so auth/profile lookups never delay Home articles.
-      const publicContentPromise = Promise.all([
-        loadSettings(),
-        loadCategories(),
-        loadPosts()
-      ]);
-
       await handleAuthState(session);
 
       // Support legacy login links and ensure return to the current protected page.
@@ -2004,7 +1997,11 @@
         return;
       }
 
-      await publicContentPromise;
+      await Promise.all([
+        loadSettings(),
+        loadCategories(),
+        loadPosts()
+      ]);
 
       setupPageAccess();
 

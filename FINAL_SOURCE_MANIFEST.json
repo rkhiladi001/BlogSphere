@@ -1,0 +1,639 @@
+{
+  "project": "RK BlogSphere",
+  "package": "Final Complete Website Source Code",
+  "base_archive": "RK_BlogSphere_Complete_Website_Source_With_Management_VersionFix.zip",
+  "merged_update_archive": "RK_BlogSphere_Social_Useful_Links_Merged_Glass_Update.zip",
+  "file_count": 157,
+  "included_features": [
+    "Useful Website Links logo URL/upload/preview/edit/cancel/remove",
+    "Useful Website Links footer logo glass background",
+    "Social Media footer platform links with brand-style SVG icons",
+    "Social Media admin add/edit/remove/save and configurable glass tint"
+  ],
+  "files": [
+    {
+      "path": "404.html",
+      "size": 1808
+    },
+    {
+      "path": "ARTICLE_STUDIO_UPDATE_MANIFEST.json",
+      "size": 5027
+    },
+    {
+      "path": "DASHBOARD_AUTO_LOGIN_FIX_README_HI.txt",
+      "size": 1668
+    },
+    {
+      "path": "DASHBOARD_INSTALL_GUIDE_HI.txt",
+      "size": 4306
+    },
+    {
+      "path": "DASHBOARD_LOGIN_FIX_NOTES_HI.txt",
+      "size": 650
+    },
+    {
+      "path": "DASHBOARD_LOGIN_FIX_README_HI.txt",
+      "size": 1592
+    },
+    {
+      "path": "DASHBOARD_UPDATE_MANIFEST.json",
+      "size": 666
+    },
+    {
+      "path": "FEATURE_UPDATE_MANIFEST.json",
+      "size": 2225
+    },
+    {
+      "path": "FINAL_SOURCE_INSTALL_GUIDE_HI.md",
+      "size": 3879
+    },
+    {
+      "path": "HEADER_DESIGN_UPDATE_MANIFEST.json",
+      "size": 2635
+    },
+    {
+      "path": "LOGIN_HEADER_FOOTER_NAV_UPDATE_HI.md",
+      "size": 1388
+    },
+    {
+      "path": "LOGIN_PAGE_FIX_README_HI.txt",
+      "size": 1721
+    },
+    {
+      "path": "PERFORMANCE_UPDATE_README_HI.md",
+      "size": 2073
+    },
+    {
+      "path": "PHASE5_SECURITY_AUDIT_READONLY.sql",
+      "size": 1544
+    },
+    {
+      "path": "PHASE6_SOURCE_BACKUP_SETUP.sql",
+      "size": 1502
+    },
+    {
+      "path": "PHASE6_UPDATE_README_HI.txt",
+      "size": 1999
+    },
+    {
+      "path": "PHASE_1_README_HI.txt",
+      "size": 4667
+    },
+    {
+      "path": "QR_TRANSLATION_FIX_MANIFEST.json",
+      "size": 1313
+    },
+    {
+      "path": "README_ADS_SETUP_HI.md",
+      "size": 2591
+    },
+    {
+      "path": "README_AD_MEDIA_UPLOAD_HI.md",
+      "size": 2591
+    },
+    {
+      "path": "README_EDGE_FUNCTION_HI.md",
+      "size": 3440
+    },
+    {
+      "path": "README_FINAL_HI.md",
+      "size": 8676
+    },
+    {
+      "path": "README_GALLERY_MEDIA_HI.md",
+      "size": 2486
+    },
+    {
+      "path": "README_GALLERY_PHASE1_HI.md",
+      "size": 3933
+    },
+    {
+      "path": "README_GALLERY_PHASE2_HI.md",
+      "size": 1540
+    },
+    {
+      "path": "README_GALLERY_PHASE3_HI.md",
+      "size": 3046
+    },
+    {
+      "path": "README_GALLERY_PHASE4_HI.md",
+      "size": 1671
+    },
+    {
+      "path": "README_GALLERY_SUPERADMIN_PERFORMANCE_HI.md",
+      "size": 4620
+    },
+    {
+      "path": "README_GALLERY_VIEW_BUTTON_FIX_HI.md",
+      "size": 2409
+    },
+    {
+      "path": "README_GALLERY_VIEW_VALUE_ERROR_FIX_HI.md",
+      "size": 1412
+    },
+    {
+      "path": "README_LOGO_SYNC_UPDATE_HI.md",
+      "size": 1573
+    },
+    {
+      "path": "README_RK_BLOGSPHERE_ACCOUNT_SECURITY_HI.md",
+      "size": 7530
+    },
+    {
+      "path": "README_RK_BLOGSPHERE_ARTICLE_STUDIO_HI.md",
+      "size": 7404
+    },
+    {
+      "path": "README_RK_BLOGSPHERE_NOTIFICATIONS_TICKER_ADS_HI.md",
+      "size": 4789
+    },
+    {
+      "path": "README_RK_BLOGSPHERE_RUNNING_MESSAGE_MOBILE_FIX_HI.md",
+      "size": 3290
+    },
+    {
+      "path": "README_RK_BLOGSPHERE_VAULT_MEDIA_SECTIONS_HI.md",
+      "size": 6392
+    },
+    {
+      "path": "README_TOP_MINI_HEADER_HI.txt",
+      "size": 1875
+    },
+    {
+      "path": "README_USER_MANAGEMENT_ADVANCED_CONTROLS_HI.md",
+      "size": 7166
+    },
+    {
+      "path": "README_USER_MANAGEMENT_EDGE_FUNCTION_PARSER_FIX_HI.md",
+      "size": 4072
+    },
+    {
+      "path": "RECOVERY_README_HI.txt",
+      "size": 1346
+    },
+    {
+      "path": "RK_BLOGSPHERE_HEADER_DESIGN_GUIDE_HI.txt",
+      "size": 5190
+    },
+    {
+      "path": "RK_BLOGSPHERE_QR_TRANSLATION_FIX_GUIDE_HI.txt",
+      "size": 6611
+    },
+    {
+      "path": "RK_BLOGSPHERE_VAULT_EXPORT_MULTILANGUAGE_QR_GUIDE_HI.txt",
+      "size": 8002
+    },
+    {
+      "path": "RK_BlogSphere_Ads_Media_Upload_Setup.sql",
+      "size": 4916
+    },
+    {
+      "path": "RK_BlogSphere_Article_Studio_Cron_Setup.sql",
+      "size": 265
+    },
+    {
+      "path": "RK_BlogSphere_Article_Studio_Setup.sql",
+      "size": 10384
+    },
+    {
+      "path": "RK_BlogSphere_Enhancements_Setup.sql",
+      "size": 1365
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_Media_Library_Setup.sql",
+      "size": 9232
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_Phase1_Setup.sql",
+      "size": 7512
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_Phase3_Setup.sql",
+      "size": 18163
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_Phase4_Setup.sql",
+      "size": 5317
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_Profile_Photo_Setup.sql",
+      "size": 7971
+    },
+    {
+      "path": "RK_BlogSphere_Gallery_SuperAdmin_Access_And_Performance.sql",
+      "size": 10656
+    },
+    {
+      "path": "RK_BlogSphere_Logo_Setup.sql",
+      "size": 3127
+    },
+    {
+      "path": "RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql",
+      "size": 12671
+    },
+    {
+      "path": "RK_BlogSphere_Permanent_Username_Setup.sql",
+      "size": 2929
+    },
+    {
+      "path": "RK_BlogSphere_Public_Ads_RPC.sql",
+      "size": 527
+    },
+    {
+      "path": "RK_BlogSphere_Public_Ads_Setup.sql",
+      "size": 4916
+    },
+    {
+      "path": "RK_BlogSphere_Running_Message_Public_Read_Setup.sql",
+      "size": 1763
+    },
+    {
+      "path": "RK_BlogSphere_Running_Message_Verification_READ_ONLY.sql",
+      "size": 591
+    },
+    {
+      "path": "RK_BlogSphere_User_Management_Advanced_Controls_Setup.sql",
+      "size": 2022
+    },
+    {
+      "path": "RK_BlogSphere_User_Management_Rebuild_Setup.sql",
+      "size": 6271
+    },
+    {
+      "path": "RK_BlogSphere_Vault_Media_Sections_Setup.sql",
+      "size": 8092
+    },
+    {
+      "path": "RK_BlogSphere_Vault_Registration_Guide_HI.txt",
+      "size": 8183
+    },
+    {
+      "path": "RK_BlogSphere_Vault_Registration_Setup.sql",
+      "size": 6410
+    },
+    {
+      "path": "RK_BlogSphere_Website_Management_Update.sql",
+      "size": 5656
+    },
+    {
+      "path": "RUNNING_MESSAGE_FIX_README_HI.txt",
+      "size": 1550
+    },
+    {
+      "path": "SOURCE_MANIFEST.json",
+      "size": 18456
+    },
+    {
+      "path": "TOP_MINI_HEADER_UPDATE_MANIFEST.json",
+      "size": 1214
+    },
+    {
+      "path": "TWO_HEADER_UPDATE_README.txt",
+      "size": 1442
+    },
+    {
+      "path": "VAULT_REGISTRATION_UPDATE_MANIFEST.json",
+      "size": 3447
+    },
+    {
+      "path": "WEBSITE_MANAGEMENT_CHANGELOG.txt",
+      "size": 594
+    },
+    {
+      "path": "WEBSITE_MANAGEMENT_INSTALL_HI.txt",
+      "size": 3520
+    },
+    {
+      "path": "about.html",
+      "size": 2266
+    },
+    {
+      "path": "ads.js",
+      "size": 9934
+    },
+    {
+      "path": "app.js",
+      "size": 71047
+    },
+    {
+      "path": "common-header.css",
+      "size": 30377
+    },
+    {
+      "path": "common-header.js",
+      "size": 105144
+    },
+    {
+      "path": "config.js",
+      "size": 897
+    },
+    {
+      "path": "contact.html",
+      "size": 3372
+    },
+    {
+      "path": "contact.js",
+      "size": 2906
+    },
+    {
+      "path": "cookie-policy.html",
+      "size": 2964
+    },
+    {
+      "path": "custom-page.html",
+      "size": 944
+    },
+    {
+      "path": "custom-page.js",
+      "size": 2629
+    },
+    {
+      "path": "dashboard.css",
+      "size": 13416
+    },
+    {
+      "path": "dashboard.html",
+      "size": 7255
+    },
+    {
+      "path": "dashboard.js",
+      "size": 19697
+    },
+    {
+      "path": "disclaimer.html",
+      "size": 3055
+    },
+    {
+      "path": "faq.html",
+      "size": 4689
+    },
+    {
+      "path": "gallery-view.html",
+      "size": 3701
+    },
+    {
+      "path": "gallery-view.js",
+      "size": 11303
+    },
+    {
+      "path": "gallery.css",
+      "size": 23390
+    },
+    {
+      "path": "gallery.html",
+      "size": 21948
+    },
+    {
+      "path": "gallery.js",
+      "size": 79972
+    },
+    {
+      "path": "googled558984c641f531a.html",
+      "size": 53
+    },
+    {
+      "path": "home-redesign.css",
+      "size": 26456
+    },
+    {
+      "path": "index.html",
+      "size": 12390
+    },
+    {
+      "path": "ios-origin.css",
+      "size": 14024
+    },
+    {
+      "path": "login.html",
+      "size": 22494
+    },
+    {
+      "path": "mpin-guard.js",
+      "size": 8504
+    },
+    {
+      "path": "my-account.html",
+      "size": 440
+    },
+    {
+      "path": "newsletter.js",
+      "size": 2527
+    },
+    {
+      "path": "phase2-articles.html",
+      "size": 2292
+    },
+    {
+      "path": "phase2-reader.js",
+      "size": 13953
+    },
+    {
+      "path": "phase2-write.html",
+      "size": 15910
+    },
+    {
+      "path": "phase2.css",
+      "size": 18932
+    },
+    {
+      "path": "phase2.js",
+      "size": 41512
+    },
+    {
+      "path": "phase3-reader.html",
+      "size": 3019
+    },
+    {
+      "path": "phase3-reader.js",
+      "size": 13508
+    },
+    {
+      "path": "phase3.css",
+      "size": 2833
+    },
+    {
+      "path": "phase4-account.css",
+      "size": 4604
+    },
+    {
+      "path": "phase4-account.html",
+      "size": 6648
+    },
+    {
+      "path": "phase4-account.js",
+      "size": 27324
+    },
+    {
+      "path": "phase4.sql",
+      "size": 1405
+    },
+    {
+      "path": "phase5-admin.css",
+      "size": 41333
+    },
+    {
+      "path": "phase5-admin.html",
+      "size": 73484
+    },
+    {
+      "path": "phase5-admin.js",
+      "size": 207996
+    },
+    {
+      "path": "phase5-users.css",
+      "size": 10719
+    },
+    {
+      "path": "phase5-users.html",
+      "size": 8994
+    },
+    {
+      "path": "phase5-users.js",
+      "size": 26429
+    },
+    {
+      "path": "phase6-analytics.css",
+      "size": 3132
+    },
+    {
+      "path": "phase6-analytics.html",
+      "size": 4715
+    },
+    {
+      "path": "phase6-analytics.js",
+      "size": 5262
+    },
+    {
+      "path": "privacy.html",
+      "size": 4223
+    },
+    {
+      "path": "reading-progress.js",
+      "size": 2316
+    },
+    {
+      "path": "reset-password.html",
+      "size": 4884
+    },
+    {
+      "path": "rk-blogspheere-logo.png",
+      "size": 63501
+    },
+    {
+      "path": "rk-blogsphere-header-logo.png",
+      "size": 63501
+    },
+    {
+      "path": "rk-header-native.css",
+      "size": 24529
+    },
+    {
+      "path": "rk-qrcode-LICENSE.txt",
+      "size": 11962
+    },
+    {
+      "path": "rk-qrcode.js",
+      "size": 31470
+    },
+    {
+      "path": "robots.txt",
+      "size": 78
+    },
+    {
+      "path": "scroll-top.js",
+      "size": 1401
+    },
+    {
+      "path": "sitemap.xml",
+      "size": 242
+    },
+    {
+      "path": "social-share.js",
+      "size": 3727
+    },
+    {
+      "path": "style.css",
+      "size": 41595
+    },
+    {
+      "path": "supabase/config.toml",
+      "size": 367
+    },
+    {
+      "path": "supabase/functions/rk-delete-my-account/index.ts",
+      "size": 9563
+    },
+    {
+      "path": "supabase/functions/rk-translate-site/index.ts",
+      "size": 4482
+    },
+    {
+      "path": "supabase/functions/rk-user-admin/index.ts",
+      "size": 22097
+    },
+    {
+      "path": "supabase/migrations/202612090001_user_management_rebuild.sql",
+      "size": 6271
+    },
+    {
+      "path": "supabase/migrations/202612100001_public_ads.sql",
+      "size": 3139
+    },
+    {
+      "path": "supabase/migrations/202612100002_ad_media_upload.sql",
+      "size": 4916
+    },
+    {
+      "path": "supabase/migrations/202612100003_gallery_media_library.sql",
+      "size": 9232
+    },
+    {
+      "path": "supabase/migrations/202612100004_gallery_phase1_core.sql",
+      "size": 7512
+    },
+    {
+      "path": "supabase/migrations/202612120001_notifications_ticker_ads.sql",
+      "size": 13156
+    },
+    {
+      "path": "supabase/migrations/202612120002_super_admin_vault_media_sections.sql",
+      "size": 8092
+    },
+    {
+      "path": "supabase/migrations/202612120003_user_management_advanced_controls.sql",
+      "size": 2022
+    },
+    {
+      "path": "supabase/migrations/202612120004_vault_recovery_registration_toggle.sql",
+      "size": 6410
+    },
+    {
+      "path": "supabase/migrations/202612140001_website_management_builder.sql",
+      "size": 5656
+    },
+    {
+      "path": "terms.html",
+      "size": 4051
+    },
+    {
+      "path": "theme-toggle.js",
+      "size": 1648
+    },
+    {
+      "path": "website-builder-public.js",
+      "size": 2435
+    },
+    {
+      "path": "website-management.css",
+      "size": 6691
+    },
+    {
+      "path": "write.html",
+      "size": 15541
+    },
+    {
+      "path": "write.js",
+      "size": 19419
+    }
+  ]
+}

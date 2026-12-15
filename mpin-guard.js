@@ -72,33 +72,6 @@
           <button id="rkbMpinCancel" type="button" style="padding:10px 16px;border-radius:10px;border:1px solid #cbd7ee;background:#f4f7fc;color:#1e355e;font-weight:700;cursor:pointer;">Cancel</button>
           <button id="rkbMpinSubmit" type="button" style="padding:10px 20px;border-radius:10px;border:0;background:linear-gradient(135deg,#1d4ed8,#2563eb);color:#fff;font-weight:700;cursor:pointer;">Verify MPIN</button>
         </div>
-        <div style="margin-top:12px;">
-          <button id="rkbMpinForgotToggle" type="button" style="background:none;border:0;color:#1d4ed8;font-size:12.5px;font-weight:700;text-decoration:underline;cursor:pointer;">Forgot MPIN? Change with Password</button>
-        </div>
-
-        <div id="rkbMpinForgotPanel" style="display:none;margin-top:14px;padding-top:14px;border-top:1px dashed #cbd7ee;text-align:left;">
-          <p style="margin:0 0 8px;font-size:12px;font-weight:700;color:#0f2347;">Reset Forgotten 4-Digit MPIN</p>
-          <label style="display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">Account Password</label>
-          <input id="rkbMpinResetPass" type="password" autocomplete="current-password" placeholder="Enter your login password"
-            style="width:100%;box-sizing:border-box;padding:9px 11px;border:1.5px solid #cbd7ee;border-radius:10px;font-size:13px;margin-bottom:8px;color:#0f2347;">
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">New 4-Digit MPIN</label>
-              <input id="rkbMpinNewReset" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"
-                style="width:100%;box-sizing:border-box;text-align:center;font-size:18px;letter-spacing:6px;padding:8px;border:1.5px solid #cbd7ee;border-radius:10px;color:#0f2347;">
-            </div>
-            <div>
-              <label style="display:block;font-size:11.5px;font-weight:700;color:#475569;margin-bottom:4px;">Confirm MPIN</label>
-              <input id="rkbMpinConfirmReset" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="••••"
-                style="width:100%;box-sizing:border-box;text-align:center;font-size:18px;letter-spacing:6px;padding:8px;border:1.5px solid #cbd7ee;border-radius:10px;color:#0f2347;">
-            </div>
-          </div>
-          <div style="display:flex;gap:8px;margin-top:10px;">
-            <button id="rkbMpinDoResetBtn" type="button" style="flex:1;padding:9px 12px;border-radius:10px;border:0;background:linear-gradient(135deg,#059669,#10b981);color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;">Save New MPIN</button>
-            <button id="rkbMpinBackToVerifyBtn" type="button" style="padding:9px 12px;border-radius:10px;border:1px solid #cbd7ee;background:#f8fafc;color:#334155;font-weight:700;font-size:12.5px;cursor:pointer;">Back</button>
-          </div>
-        </div>
-
         <div id="rkbMpinLogoutWrap" style="margin-top:14px;display:none;">
           <button id="rkbMpinLogoutBtn" type="button" style="background:none;border:0;color:#64748b;font-size:12px;text-decoration:underline;cursor:pointer;">Sign out instead</button>
         </div>
@@ -125,19 +98,6 @@
       subEl.textContent = subtitle;
       input.value = "";
       errEl.textContent = "";
-      errEl.style.color = "#dc2626";
-      const forgotToggle = box.querySelector("#rkbMpinForgotToggle");
-      const forgotPanel = box.querySelector("#rkbMpinForgotPanel");
-      const passInput = box.querySelector("#rkbMpinResetPass");
-      const newPinInput = box.querySelector("#rkbMpinNewReset");
-      const confPinInput = box.querySelector("#rkbMpinConfirmReset");
-      const doResetBtn = box.querySelector("#rkbMpinDoResetBtn");
-      const backVerifyBtn = box.querySelector("#rkbMpinBackToVerifyBtn");
-      if (forgotPanel) forgotPanel.style.display = "none";
-      if (forgotToggle) forgotToggle.style.display = "inline-block";
-      if (passInput) passInput.value = "";
-      if (newPinInput) newPinInput.value = "";
-      if (confPinInput) confPinInput.value = "";
       cancelBtn.style.display = allowCancel ? "inline-block" : "none";
       logoutWrap.style.display = showLogout ? "block" : "none";
       box.style.display = "flex";
@@ -189,73 +149,6 @@
           submitBtn.textContent = "Verify MPIN";
         }
       };
-
-      if (forgotToggle) {
-        forgotToggle.onclick = () => {
-          if (forgotPanel) forgotPanel.style.display = "block";
-          forgotToggle.style.display = "none";
-          errEl.textContent = "";
-          setTimeout(() => passInput?.focus(), 40);
-        };
-      }
-      if (backVerifyBtn) {
-        backVerifyBtn.onclick = () => {
-          if (forgotPanel) forgotPanel.style.display = "none";
-          if (forgotToggle) forgotToggle.style.display = "inline-block";
-          errEl.textContent = "";
-          input.focus();
-        };
-      }
-      if (doResetBtn) {
-        doResetBtn.onclick = async () => {
-          const pw = passInput?.value || "";
-          const nPin = (newPinInput?.value || "").trim();
-          const cPin = (confPinInput?.value || "").trim();
-          if (!pw) {
-            errEl.style.color = "#dc2626";
-            errEl.textContent = "Please enter your account password.";
-            return;
-          }
-          if (!/^\d{4}$/.test(nPin)) {
-            errEl.style.color = "#dc2626";
-            errEl.textContent = "New MPIN must be exactly 4 digits.";
-            return;
-          }
-          if (nPin !== cPin) {
-            errEl.style.color = "#dc2626";
-            errEl.textContent = "New MPIN and Confirm MPIN do not match.";
-            return;
-          }
-          doResetBtn.disabled = true;
-          doResetBtn.textContent = "Updating...";
-          errEl.textContent = "";
-          try {
-            const db = getDb();
-            if (!db) throw new Error("Database client unavailable.");
-            const { data: sessData } = await db.auth.getSession();
-            const email = sessData?.session?.user?.email;
-            const uid = sessData?.session?.user?.id;
-            if (!email || !uid) throw new Error("Active login email not found. Please sign in again.");
-
-            const { error: reauthErr } = await db.auth.signInWithPassword({ email, password: pw });
-            if (reauthErr) throw new Error("Incorrect account password. Could not reset MPIN.");
-
-            const { error: setErr } = await db.rpc("rkb_set_user_mpin", { p_mpin: nPin });
-            if (setErr) throw setErr;
-
-            sessionStorage.setItem(UNLOCK_KEY, uid);
-            errEl.style.color = "#15803d";
-            errEl.textContent = "New 4-digit MPIN changed successfully!";
-            setTimeout(() => cleanup(true), 450);
-          } catch (e) {
-            errEl.style.color = "#dc2626";
-            errEl.textContent = e.message || "Failed to change MPIN.";
-          } finally {
-            doResetBtn.disabled = false;
-            doResetBtn.textContent = "Save New MPIN";
-          }
-        };
-      }
 
       submitBtn.onclick = verify;
       input.onkeydown = (e) => {

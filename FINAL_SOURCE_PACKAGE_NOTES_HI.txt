@@ -1,0 +1,5 @@
+RK BlogSphere — Final Source Package (Social Connect Phases 1–6)
+
+This package is assembled from the existing RK BlogSphere source ZIP with Social Connect Phase 1–2 integrated source, then additive overlays for Phases 3, 4, 5, and 6. Later phase files replace same-named Social Connect files where those phases supplied an updated version. Existing unrelated website files are retained.
+
+Important: This is a merged source package, not proof of a successful production deployment. Apply any phase SQL migrations in Supabase only if they have not already been applied. Review the included phase installation guides and test with separate user accounts before publishing.
