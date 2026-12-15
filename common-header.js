@@ -1896,17 +1896,7 @@ function renderFooter(role) {
       window.__rkAdCountdownInterval = null;
     }
 
-    if (!opts.forcePreview && (activeHeaderContext?.session?.user || (activeHeaderContext?.role && activeHeaderContext.role !== "guest"))) {
-      return;
-    }
     const db = getClient();
-    if (db?.auth?.getSession) {
-      try {
-        const { data: sData } = await db.auth.getSession();
-        if (!opts.forcePreview && sData?.session?.user) return;
-      } catch (_) {}
-    }
-
     let ads = null;
     if (Array.isArray(rawAds)) {
       ads = rawAds;
@@ -1945,63 +1935,74 @@ function renderFooter(role) {
 
     const page = currentPage();
     const isHomePage = page === "index.html" || page === "" || page === "/";
-    const eligible = active.filter(ad => {
-      const place = String(ad.placement || "home").toLowerCase();
-      if (place === "home" && !isHomePage) return false;
-      if (place === "article" && !["phase2-articles.html", "phase3-reader.html"].includes(page)) return false;
+    const eligible = opts.forcePreview ? active : active.filter(ad => {
+      const place = String(ad.placement || "all").toLowerCase();
+      if (place === "all" || place === "header" || place === "footer") return true;
+      if (place === "home") return isHomePage;
+      if (place === "article") return ["phase2-articles.html", "phase3-reader.html"].includes(page);
       return true;
     });
     if (!eligible.length) return;
 
     const ad = eligible[0];
-    if (sessionStorage.getItem("rkb_popup_ad_closed_" + ad.id) === "1") return;
+    if (!opts.forcePreview) {
+      try {
+        if (sessionStorage.getItem("rkb_popup_ad_closed_" + ad.id) === "1") return;
+      } catch (_) {}
+    }
 
     const cardStyleKey = String(ad.card_style || "glass-card");
     const timerSec = Math.max(0, Math.min(120, Number(ad.auto_close_sec ?? 8) || 0));
 
-    const flashCardThemes = {
+    // Glass Colour themes so the pop-up message flash card has a rich translucent glass background
+    const glassThemes = {
       "glass-card": {
-        bg: "linear-gradient(145deg, rgba(255,255,255,0.92), rgba(239,246,255,0.85))",
-        border: "1px solid rgba(255,255,255,0.75)",
-        color: "#0f2347",
-        badgeBg: "#dbeafe",
-        badgeColor: "#1d4ed8",
-        shadow: "0 24px 60px rgba(15, 35, 71, 0.34)"
+        bg: "linear-gradient(135deg, rgba(255,255,255,0.34) 0%, rgba(219,234,254,0.24) 100%)",
+        border: "1.5px solid rgba(255,255,255,0.55)",
+        color: "#ffffff",
+        msgBg: "rgba(255,255,255,0.18)",
+        badgeBg: "rgba(255,255,255,0.26)",
+        badgeColor: "#ffffff",
+        shadow: "0 24px 60px rgba(15, 23, 42, 0.36)"
       },
       "royal-card": {
-        bg: "linear-gradient(135deg, #0b2454 0%, #1d4ed8 60%, #2563eb 100%)",
-        border: "1px solid rgba(147,197,253,0.45)",
+        bg: "linear-gradient(135deg, rgba(29,78,216,0.38) 0%, rgba(37,99,235,0.24) 100%)",
+        border: "1.5px solid rgba(191,219,254,0.58)",
         color: "#ffffff",
-        badgeBg: "rgba(255,255,255,0.18)",
+        msgBg: "rgba(15,23,42,0.24)",
+        badgeBg: "rgba(255,255,255,0.22)",
         badgeColor: "#ffffff",
-        shadow: "0 24px 60px rgba(11, 36, 84, 0.45)"
+        shadow: "0 24px 60px rgba(11, 36, 84, 0.42)"
       },
       "neon-flash": {
-        bg: "linear-gradient(145deg, #090d1e 0%, #17133a 65%, #31105f 100%)",
-        border: "1.5px solid rgba(56,189,248,0.65)",
+        bg: "linear-gradient(135deg, rgba(56,189,248,0.26) 0%, rgba(168,85,247,0.24) 100%)",
+        border: "1.5px solid rgba(125,211,252,0.62)",
         color: "#f8fafc",
-        badgeBg: "rgba(56,189,248,0.2)",
-        badgeColor: "#7dd3fc",
-        shadow: "0 0 36px rgba(56, 189, 248, 0.32)"
+        msgBg: "rgba(9,13,30,0.34)",
+        badgeBg: "rgba(56,189,248,0.25)",
+        badgeColor: "#e0f2fe",
+        shadow: "0 24px 60px rgba(8, 47, 73, 0.45)"
       },
       "gold-flash": {
-        bg: "linear-gradient(145deg, #271a06 0%, #5c3b09 60%, #925f11 100%)",
-        border: "1.5px solid rgba(250,204,21,0.65)",
-        color: "#fef9c3",
-        badgeBg: "rgba(250,204,21,0.2)",
-        badgeColor: "#fde047",
-        shadow: "0 22px 52px rgba(120, 53, 15, 0.42)"
+        bg: "linear-gradient(135deg, rgba(251,191,36,0.30) 0%, rgba(245,158,11,0.20) 100%)",
+        border: "1.5px solid rgba(253,230,138,0.62)",
+        color: "#fffbeb",
+        msgBg: "rgba(69,26,3,0.28)",
+        badgeBg: "rgba(254,240,138,0.24)",
+        badgeColor: "#fef08a",
+        shadow: "0 24px 60px rgba(120, 53, 15, 0.4)"
       },
       "minimal-card": {
-        bg: "#ffffff",
-        border: "1px solid #e2e8f0",
-        color: "#0f172a",
-        badgeBg: "#f1f5f9",
-        badgeColor: "#334155",
-        shadow: "0 20px 48px rgba(15, 23, 42, 0.22)"
+        bg: "linear-gradient(135deg, rgba(241,245,249,0.40) 0%, rgba(226,232,240,0.26) 100%)",
+        border: "1.5px solid rgba(255,255,255,0.52)",
+        color: "#ffffff",
+        msgBg: "rgba(15,23,42,0.24)",
+        badgeBg: "rgba(255,255,255,0.22)",
+        badgeColor: "#ffffff",
+        shadow: "0 22px 54px rgba(15, 23, 42, 0.34)"
       }
     };
-    const th = flashCardThemes[cardStyleKey] || flashCardThemes["glass-card"];
+    const th = glassThemes[cardStyleKey] || glassThemes["glass-card"];
 
     let adCss = document.getElementById("rkLiveAdSlotCss");
     if (!adCss) {
@@ -2009,21 +2010,23 @@ function renderFooter(role) {
       adCss.id = "rkLiveAdSlotCss";
     }
     adCss.textContent = `
-      @keyframes rkFlashPopIn {
-        from { opacity: 0; transform: scale(0.92) translateY(14px); }
+      @keyframes rkGlassFlashPopIn {
+        from { opacity: 0; transform: scale(0.92) translateY(16px); }
         to   { opacity: 1; transform: scale(1) translateY(0); }
       }
       #rkPopupAdOverlay {
         position: fixed;
         inset: 0;
-        z-index: 99992;
-        background: rgba(5, 13, 30, 0.68);
-        backdrop-filter: blur(6px);
-        -webkit-backdrop-filter: blur(6px);
-        display: flex;
+        z-index: 99995;
+        background: rgba(8, 15, 32, 0.36);
+        backdrop-filter: blur(5px);
+        -webkit-backdrop-filter: blur(5px);
+        display: flex !important;
         align-items: center;
         justify-content: center;
         padding: 16px;
+        visibility: visible !important;
+        opacity: 1 !important;
       }
       #rkPopupAdModal {
         position: relative;
@@ -2031,14 +2034,14 @@ function renderFooter(role) {
         max-height: 88vh;
         overflow: auto;
         border-radius: 24px;
-        padding: 20px 20px 22px;
+        padding: 20px;
         background: ${th.bg};
         border: ${th.border};
         color: ${th.color};
-        box-shadow: ${th.shadow};
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
-        animation: rkFlashPopIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+        box-shadow: ${th.shadow}, inset 0 1px 0 rgba(255,255,255,0.45);
+        backdrop-filter: blur(18px) saturate(150%);
+        -webkit-backdrop-filter: blur(18px) saturate(150%);
+        animation: rkGlassFlashPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
       }
       #rkPopupAdTopBar {
         display: flex;
@@ -2062,22 +2065,24 @@ function renderFooter(role) {
         border-radius: 999px;
         background: ${th.badgeBg};
         color: ${th.badgeColor};
+        border: 1px solid rgba(255,255,255,0.32);
       }
       #rkPopupAdTimerBadge {
         font-size: 11.5px;
         font-weight: 800;
         padding: 4px 10px;
         border-radius: 999px;
-        background: rgba(15, 23, 42, 0.78);
+        background: rgba(15, 23, 42, 0.45);
+        border: 1px solid rgba(255,255,255,0.28);
         color: #ffffff;
       }
       #rkPopupAdClose {
         width: 34px;
         height: 34px;
         border-radius: 50%;
-        border: 0;
-        background: rgba(15, 23, 42, 0.82);
-        color: #fff;
+        border: 1px solid rgba(255,255,255,0.35);
+        background: rgba(15, 23, 42, 0.45);
+        color: #ffffff;
         font-size: 18px;
         line-height: 1;
         font-weight: 700;
@@ -2087,30 +2092,45 @@ function renderFooter(role) {
         justify-content: center;
         flex-shrink: 0;
       }
+      .rk-popup-ad-msg-box {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 16px;
+        background: ${th.msgBg};
+        border: 1px solid rgba(255,255,255,0.26);
+      }
       #rkPopupAdModal img, #rkPopupAdModal video {
         display: block;
         width: 100%;
-        max-height: 54vh;
+        max-height: 50vh;
         object-fit: cover;
         border-radius: 16px;
+        border: 1px solid rgba(255,255,255,0.35);
       }
       #rkPopupAdModal h4 {
-        margin: 12px 0 6px;
+        margin: 0 0 4px;
         font-size: 17px;
         font-weight: 800;
+      }
+      #rkPopupAdModal p {
+        margin: 0;
+        font-size: 13px;
+        opacity: 0.92;
       }
       #rkPopupAdCta {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        margin-top: 8px;
+        margin-top: 12px;
         padding: 10px 18px;
         border-radius: 12px;
-        background: linear-gradient(135deg, #2563eb, #4f46e5);
-        color: #fff;
+        background: rgba(255, 255, 255, 0.24);
+        border: 1px solid rgba(255, 255, 255, 0.45);
+        color: #ffffff;
         font-size: 13.5px;
         font-weight: 800;
         text-decoration: none;
+        backdrop-filter: blur(8px);
       }
     `;
     if (!adCss.parentNode) document.head.appendChild(adCss);
@@ -2129,7 +2149,9 @@ function renderFooter(role) {
         clearInterval(window.__rkAdCountdownInterval);
         window.__rkAdCountdownInterval = null;
       }
-      try { sessionStorage.setItem("rkb_popup_ad_closed_" + ad.id, "1"); } catch (_) {}
+      if (!opts.forcePreview) {
+        try { sessionStorage.setItem("rkb_popup_ad_closed_" + ad.id, "1"); } catch (_) {}
+      }
       overlay.remove();
     };
 
@@ -2141,7 +2163,7 @@ function renderFooter(role) {
 
     const badge = document.createElement("span");
     badge.id = "rkPopupAdBadge";
-    badge.textContent = "Sponsored Flash Card";
+    badge.textContent = "Glass Flash Card Ad";
     metaGroup.appendChild(badge);
 
     let timerBadge = null;
@@ -2183,9 +2205,9 @@ function renderFooter(role) {
       ins.setAttribute("data-full-width-responsive", "true");
       modal.appendChild(ins);
       try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (_) {}
-    } else if (/^https?:\/\//i.test(String(ad.image_url || "").trim())) {
+    } else if (/^https?:\/\//i.test(String(ad.image_url || "").trim()) || String(ad.image_url || "").trim()) {
       const img = document.createElement("img");
-      img.src = ad.image_url;
+      img.src = String(ad.image_url || "").trim();
       img.alt = ad.alt || ad.title || "Advertisement";
       if (safeTarget) {
         const imgLink = document.createElement("a");
@@ -2199,11 +2221,17 @@ function renderFooter(role) {
       }
     }
 
-    if (ad.title) {
-      const h4 = document.createElement("h4");
-      h4.textContent = ad.title;
-      modal.appendChild(h4);
+    const msgBox = document.createElement("div");
+    msgBox.className = "rk-popup-ad-msg-box";
+    const h4 = document.createElement("h4");
+    h4.textContent = ad.title || "Sponsored Message";
+    msgBox.appendChild(h4);
+    if (ad.alt) {
+      const pDesc = document.createElement("p");
+      pDesc.textContent = ad.alt;
+      msgBox.appendChild(pDesc);
     }
+    modal.appendChild(msgBox);
 
     if (safeTarget) {
       const cta = document.createElement("a");
@@ -2211,7 +2239,7 @@ function renderFooter(role) {
       cta.href = safeTarget;
       cta.target = "_blank";
       cta.rel = "noopener noreferrer sponsored";
-      cta.textContent = "Visit Sponsor ↗";
+      cta.textContent = "Open Offer ↗";
       modal.appendChild(cta);
     }
 
@@ -2234,8 +2262,6 @@ function renderFooter(role) {
       }, 1000);
     }
   }
-
-
   // Global Username/Email Login Helper + Automatic Read-Only Lock on Username Inputs
   window.RK_AUTH_LOGIN = async function(identifierInput, password) {
     const db = getClient();
