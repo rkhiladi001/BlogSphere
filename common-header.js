@@ -1889,21 +1889,21 @@ function renderFooter(role) {
   }
 
 
-  async function renderLiveSiteAds(rawAds) {
+  async function renderLiveSiteAds(rawAds, opts = {}) {
     document.querySelectorAll(".rk-live-ad-slot, #rkPopupAdOverlay").forEach(el => el.remove());
     if (window.__rkAdCountdownInterval) {
       clearInterval(window.__rkAdCountdownInterval);
       window.__rkAdCountdownInterval = null;
     }
 
-    if (activeHeaderContext?.session?.user || (activeHeaderContext?.role && activeHeaderContext.role !== "guest")) {
+    if (!opts.forcePreview && (activeHeaderContext?.session?.user || (activeHeaderContext?.role && activeHeaderContext.role !== "guest"))) {
       return;
     }
     const db = getClient();
     if (db?.auth?.getSession) {
       try {
         const { data: sData } = await db.auth.getSession();
-        if (sData?.session?.user) return;
+        if (!opts.forcePreview && sData?.session?.user) return;
       } catch (_) {}
     }
 
@@ -2449,7 +2449,10 @@ function renderFooter(role) {
       return;
     }
 
-    window.RK_HEADER = {
+    window.RK_ADS = {
+    preview: (adItem) => renderLiveSiteAds([adItem], { forcePreview: true })
+  };
+  window.RK_HEADER = {
       role: context.role,
       // Expose the exact auth context already verified by the shared header.
       // Dashboard and other modules can reuse this instead of creating a second
