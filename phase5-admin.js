@@ -1236,19 +1236,6 @@ function renderLogs() {
 
 /* SETTINGS */
 
-const uiThemes = [
-  { id: "classic", name: "Royal Classic", desc: "Clean daylight white & royal blue", bg: "#f7f8fc", surface: "#ffffff", primary: "#1d4ed8", text: "#172033" },
-  { id: "dark", name: "Midnight Obsidian", desc: "Sleek dark slate & luminous blue", bg: "#0f172a", surface: "#1e293b", primary: "#38bdf8", text: "#f1f5f9" },
-  { id: "ocean", name: "Ocean Breeze", desc: "Coastal aqua tint & deep teal", bg: "#e6f6fa", surface: "#ffffff", primary: "#0891b2", text: "#133447" },
-  { id: "forest", name: "Emerald Forest", desc: "Botanical mint & rich green", bg: "#ecf7ee", surface: "#ffffff", primary: "#15803d", text: "#143322" },
-  { id: "sunset", name: "Sunset Coral", desc: "Warm peach glow & coral orange", bg: "#fff3eb", surface: "#ffffff", primary: "#ea580c", text: "#431d12" },
-  { id: "royal", name: "Imperial Purple", desc: "Luxury lavender & deep violet", bg: "#f3efff", surface: "#ffffff", primary: "#6d28d9", text: "#271a45" },
-  { id: "rose", name: "Rose Velvet", desc: "Soft blush surface & crimson rose", bg: "#fff1f5", surface: "#ffffff", primary: "#be185d", text: "#48182e" },
-  { id: "minimal", name: "Nordic Minimal", desc: "Studio monochrome & crisp ink", bg: "#f4f4f5", surface: "#ffffff", primary: "#27272a", text: "#18181b" },
-  { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
-  { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
-];
-
 async function saveSiteSetting(key,value){
   const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
   if(error)throw error;
@@ -2863,6 +2850,32 @@ function downloadOpenedVaultMedia() {
   link.remove();
 }
 
+const uiThemes = [
+  { id: "classic", name: "Royal Classic", desc: "Clean daylight white & royal blue", bg: "#f7f8fc", surface: "#ffffff", primary: "#1d4ed8", text: "#172033" },
+  { id: "dark", name: "Midnight Obsidian", desc: "Sleek dark slate & luminous blue", bg: "#0f172a", surface: "#1e293b", primary: "#38bdf8", text: "#f1f5f9" },
+  { id: "ocean", name: "Ocean Breeze", desc: "Coastal aqua tint & deep teal", bg: "#e6f6fa", surface: "#ffffff", primary: "#0891b2", text: "#133447" },
+  { id: "forest", name: "Emerald Forest", desc: "Botanical mint & rich green", bg: "#ecf7ee", surface: "#ffffff", primary: "#15803d", text: "#143322" },
+  { id: "sunset", name: "Sunset Coral", desc: "Warm peach glow & coral orange", bg: "#fff3eb", surface: "#ffffff", primary: "#ea580c", text: "#431d12" },
+  { id: "royal", name: "Imperial Purple", desc: "Luxury lavender & deep violet", bg: "#f3efff", surface: "#ffffff", primary: "#6d28d9", text: "#271a45" },
+  { id: "rose", name: "Rose Velvet", desc: "Soft blush surface & crimson rose", bg: "#fff1f5", surface: "#ffffff", primary: "#be185d", text: "#48182e" },
+  { id: "minimal", name: "Nordic Minimal", desc: "Studio monochrome & crisp ink", bg: "#f4f4f5", surface: "#ffffff", primary: "#27272a", text: "#18181b" },
+  { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
+  { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
+];
+
+const homePosterThemes = [
+  { id: "royal-wave", name: "Royal Wave", desc: "Deep navy to electric royal blue", bg: "#0d2149", surface: "#1d4ed8", primary: "#60a5fa", text: "#ffffff" },
+  { id: "cosmic-aurora", name: "Cosmic Aurora", desc: "Indigo night & emerald aurora", bg: "#090d16", surface: "#312e81", primary: "#14b8a6", text: "#ffffff" },
+  { id: "sunset-horizon", name: "Sunset Horizon", desc: "Warm terracotta & amber glow", bg: "#7c2d12", surface: "#ea580c", primary: "#fbbf24", text: "#ffffff" },
+  { id: "emerald-pulse", name: "Emerald Pulse", desc: "Botanical emerald & mint radiance", bg: "#064e3b", surface: "#059669", primary: "#6ee7b7", text: "#ffffff" },
+  { id: "cyber-magenta", name: "Cyber Magenta", desc: "Ultraviolet & neon rose fusion", bg: "#1e1b4b", surface: "#7e22ce", primary: "#f472b6", text: "#ffffff" },
+  { id: "midnight-gold", name: "Midnight Gold", desc: "Obsidian black & warm bronze gold", bg: "#18181b", surface: "#422006", primary: "#f59e0b", text: "#fef3c7" },
+  { id: "ocean-depth", name: "Ocean Depth", desc: "Deep marine blue & cyan tide", bg: "#082f49", surface: "#0369a1", primary: "#22d3ee", text: "#ffffff" },
+  { id: "crimson-velvet", name: "Crimson Velvet", desc: "Rich burgundy & ruby highlights", bg: "#4c0519", surface: "#9f1239", primary: "#fda4af", text: "#ffffff" },
+  { id: "arctic-glass", name: "Arctic Glass", desc: "Cool slate steel & sky frost", bg: "#1e293b", surface: "#334155", primary: "#38bdf8", text: "#f8fafc" },
+  { id: "galaxy-indigo", name: "Galaxy Indigo", desc: "Deep space navy & starlight indigo", bg: "#0f172a", surface: "#4338ca", primary: "#a5b4fc", text: "#ffffff" }
+];
+
 function renderFaceThemeCards(containerId, inputName, selectedId) {
   const grid = $(containerId);
   if (!grid) return;
@@ -3598,6 +3611,8 @@ function lockAdminMpinNow() {
 
 window.saveHomePoster = saveHomePoster;
 window.setupVaultPinInputs = setupVaultPinInputs;
+window.uiThemes = uiThemes;
+window.homePosterThemes = homePosterThemes;
 initialize();
 
 })();
