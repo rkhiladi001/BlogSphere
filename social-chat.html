@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>Private Chats | RK BlogSphere</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="common-header.css?v=20261215-social-chat-v2">
+<link rel="stylesheet" href="ios-origin.css?v=20261215-social-chat-v2">
+<link rel="stylesheet" href="social-chat.css?v=20261215-phase2">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="index.html">RK BlogSphere</a>
+<nav><a href="index.html">Home</a><a href="phase2-articles.html">Articles</a><a href="gallery.html">Gallery</a><a href="social-connect.html">Social Connect</a><a href="social-chat.html" aria-current="page">Private Chats</a><a href="dashboard.html">Dashboard</a></nav>
+<div class="legacy-auth-area"></div>
+</header>
+<main class="sch-wrap">
+<section class="sch-hero"><div><span>RK BLOGSPHERE COMMUNITY</span><h1>Private Chats</h1><p>One-to-one messages with your accepted connections.</p></div><div class="sch-mark" aria-hidden="true">✉</div></section>
+<div id="sch-status" class="sch-status" role="status">Checking your login...</div>
+<section id="sch-app" class="sch-layout" hidden>
+<aside class="sch-panel sch-list-panel"><div class="sch-panel-head"><div><h2>Your chats</h2><p>Only accepted followers can start a chat.</p></div><button id="sch-refresh" type="button" class="sch-light-btn">Refresh</button></div>
+<form id="sch-new-form" class="sch-new-form"><label for="sch-username">Start a chat by username</label><div><input id="sch-username" placeholder="username" maxlength="30" required><button type="submit">Start</button></div><p id="sch-new-msg" aria-live="polite"></p></form>
+<div id="sch-conversations" class="sch-conversations"><p class="sch-empty">Loading chats...</p></div></aside>
+<section class="sch-panel sch-chat-panel"><div id="sch-chat-head" class="sch-chat-head"><div><h2>Select a conversation</h2><p>Your messages stay between the two participants.</p></div></div>
+<div id="sch-messages" class="sch-messages"><p class="sch-empty">Choose a chat from the list, or start one with a user who you follow.</p></div>
+<form id="sch-send-form" class="sch-send-form" hidden><textarea id="sch-message" maxlength="4000" rows="2" placeholder="Write a private message..." required></textarea><button type="submit">Send</button><p id="sch-send-msg" aria-live="polite"></p></form></section>
+</section>
+<section class="sch-note"><strong>Privacy & safety</strong><p>Chat is text-only. Audio and video calling are not included. Do not share passwords, OTPs, or sensitive personal information in messages.</p></section>
+</main>
+<script src="common-header.js?v=20261215-social-chat-v2"></script>
+<script src="social-chat.js?v=20261215-phase2"></script>
+</body></html>
