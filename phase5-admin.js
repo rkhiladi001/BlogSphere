@@ -1300,8 +1300,9 @@ function getWebsiteHostLabel(rawUrl) {
   }
 }
 
-function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22) {
-  const logoSrc = getWebsiteLogoUrl(rawUrl);
+function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22, customLogoUrl = "") {
+  const cleanCustom = String(customLogoUrl || "").trim();
+  const logoSrc = /^https?:\/\//i.test(cleanCustom) ? cleanCustom : getWebsiteLogoUrl(rawUrl);
   const hostTxt = getWebsiteHostLabel(rawUrl);
   const initial = (titleText || hostTxt || "W").trim().slice(0, 1).toUpperCase();
   if (!logoSrc) {
@@ -1320,24 +1321,59 @@ function renderPublicLinksEditor() {
   host.innerHTML = publicLinks.map((item, index) => `
     <article class="p5-public-link-row">
       <div class="p5-public-link-number">${index + 1}</div>
-      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 24)}
+      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 24, item.logo_url)}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
     </article>`).join("");
 }
 
-function addPublicLink() {
+async function uploadUsefulLinkLogo(file) {
+  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"];
+  if (!allowed.includes(file.type)) {
+    throw new Error("Unsupported logo format. Choose PNG, JPG, WEBP, GIF or SVG.");
+  }
+  if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
+    throw new Error("Logo file must be 2 MB or smaller.");
+  }
+  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
+  const path = `useful-links/logo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const up = await db.storage.from("rk-website-assets").upload(path, file, {
+    upsert: false,
+    contentType: file.type
+  });
+  if (up.error) throw up.error;
+  const pub = db.storage.from("rk-website-assets").getPublicUrl(path).data?.publicUrl;
+  if (!pub) throw new Error("Could not generate public URL for uploaded logo.");
+  return pub;
+}
+
+async function addPublicLink() {
   const title = $("p5PublicLinkTitle").value.trim();
   const urlText = $("p5PublicLinkUrl").value.trim();
+  const logoInput = $("p5PublicLinkLogoFile");
+  const logoFile = logoInput?.files?.[0] || null;
   if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-  publicLinks.push({ title, url: url.href });
+
+  let logoUrl = "";
+  if (logoFile) {
+    try {
+      message("Uploading website logo...");
+      logoUrl = await uploadUsefulLinkLogo(logoFile);
+    } catch (err) {
+      message("Logo upload failed: " + err.message);
+      return;
+    }
+  }
+
+  publicLinks.push({ title, url: url.href, logo_url: logoUrl });
   $("p5PublicLinkTitle").value = "";
   $("p5PublicLinkUrl").value = "";
+  if (logoInput) logoInput.value = "";
   renderPublicLinksEditor();
-  message("Link added to the list. Press Save Useful Links to publish it.");
+  message("Link & logo added to the list. Press Save Useful Links to publish it.");
 }
 
 async function savePublicLinks() {

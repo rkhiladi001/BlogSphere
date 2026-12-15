@@ -1391,7 +1391,10 @@ function renderFooter(role) {
         const iconWrap = document.createElement("span");
         iconWrap.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#ffffff;padding:1px;flex-shrink:0;overflow:hidden;";
         const img = document.createElement("img");
-        img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+        const uploadedLogo = String(item?.logo_url || "").trim();
+        img.src = /^https?:\/\//i.test(uploadedLogo)
+          ? uploadedLogo
+          : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
         img.alt = "";
         img.width = 16;
         img.height = 16;
