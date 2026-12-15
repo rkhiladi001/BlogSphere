@@ -1631,6 +1631,19 @@ function renderSiteAdsEditor() {
     </article>`).join("");
 }
 
+async function saveHomePoster() {
+  const chosen = document.querySelector('input[name="rkHomePoster"]:checked');
+  if (!chosen) { message("Choose a homepage poster design first."); return; }
+  try {
+    message("Saving homepage poster design...");
+    await saveSiteSetting("home_poster_design", chosen.value);
+    settings.home_poster_design = chosen.value;
+    message("Homepage poster design saved! Open index.html to see the poster and flipping logo.");
+  } catch (e) {
+    message("Poster save failed: " + e.message);
+  }
+}
+
 function normalizeFooterBlocks(raw) {
   let list = raw;
   if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
@@ -2322,6 +2335,7 @@ function lockAdminMpinNow() {
 
 /* START */
 
+window.saveHomePoster = saveHomePoster;
 initialize();
 
 })();
