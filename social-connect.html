@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>RK Social Connect | RK BlogSphere</title>
+<meta name="description" content="Connect with readers and creators on RK BlogSphere.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="common-header.css?v=20261215-social-connect-v1">
+<link rel="stylesheet" href="ios-origin.css?v=20261215-social-connect-v1">
+<link rel="stylesheet" href="social-connect.css?v=20261215-phase1">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="index.html">RK BlogSphere</a>
+<nav><a href="index.html">Home</a><a href="phase2-articles.html">Articles</a><a href="gallery.html">Gallery</a><a href="social-connect.html" aria-current="page">Social Connect</a><a href="dashboard.html">Dashboard</a></nav>
+<div class="legacy-auth-area"></div>
+</header>
+<main class="sc-wrap">
+<section class="sc-hero">
+<div><span class="sc-kicker">RK BLOGSPHERE COMMUNITY</span><h1>RK Social Connect</h1><p>Follow readers, discover creators and build your community.</p></div>
+<div class="sc-hero-mark" aria-hidden="true">✦</div>
+</section>
+<div id="sc-status" class="sc-status" role="status">Connecting to your account...</div>
+<div id="sc-app" hidden>
+<section class="sc-card sc-own-card">
+<div class="sc-card-head"><div><h2>My Social Profile</h2><p>Your social profile is separate from your BlogSphere account settings.</p></div><span class="sc-pill">Phase 1</span></div>
+<form id="sc-profile-form" class="sc-profile-form">
+<label>Display name<input id="sc-display-name" maxlength="80" required></label>
+<label>Username<input id="sc-username" maxlength="30" pattern="[A-Za-z0-9_.-]+" required></label>
+<label>Bio<textarea id="sc-bio" rows="3" maxlength="300" placeholder="Tell people about yourself"></textarea></label>
+<label>Profile visibility<select id="sc-visibility"><option value="public">Public</option><option value="private">Private</option></select></label>
+<button type="submit">Save Social Profile</button><p id="sc-profile-msg" class="sc-inline-msg" aria-live="polite"></p>
+</form>
+<div class="sc-stats"><div><strong id="sc-followers-count">0</strong><span>Followers</span></div><div><strong id="sc-following-count">0</strong><span>Following</span></div></div>
+</section>
+<section class="sc-card">
+<div class="sc-card-head"><div><h2>Discover People</h2><p>Search profiles and follow people to connect.</p></div></div>
+<form id="sc-search-form" class="sc-search"><input id="sc-search" type="search" placeholder="Search by name or @username" maxlength="80"><button type="submit">Search</button></form>
+<div id="sc-results" class="sc-people-list"><p class="sc-empty">Search for people to get started.</p></div>
+</section>
+<section class="sc-card">
+<div class="sc-card-head"><div><h2>Follow Requests</h2><p>Requests sent to your private profile.</p></div><button type="button" class="sc-secondary" id="sc-refresh-requests">Refresh</button></div>
+<div id="sc-requests" class="sc-people-list"><p class="sc-empty">No requests loaded.</p></div>
+</section>
+<section class="sc-card sc-note"><strong>Chat is coming in Phase 2.</strong><p>When enabled, only users you follow will be allowed to start a private chat with you. Audio and video calling are disabled.</p></section>
+</div>
+</main>
+<script src="common-header.js?v=20261215-social-connect-v1"></script>
+<script src="social-connect.js?v=20261215-phase1"></script>
+</body></html>
