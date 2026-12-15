@@ -10,8 +10,8 @@
   const MAX_BATCH_FILES = 30;
   // Smaller pages make mobile Gallery browsing much faster.
   const PAGE_SIZE = 24;
-  const ROLE_CAN_MANAGE = new Set(["super_admin"]);
-  const ROLE_CAN_UPLOAD = new Set(["super_admin"]);
+  const ROLE_CAN_MANAGE = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
+  const ROLE_CAN_UPLOAD = new Set(["contributor", "author", "editor", "admin", "super_admin"]);
 
   const ALLOWED = new Map([
     ["image/jpeg", "image"], ["image/png", "image"], ["image/webp", "image"],
@@ -130,11 +130,11 @@
       role = String(result.data?.role || "reader").trim().toLowerCase().replace(/[\s-]+/g, "_");
       if (["superadmin", "super_administrator"].includes(role)) role = "super_admin";
     }
-    const isSA = Boolean(user) && role === "super_admin";
-    if (ui.panel) ui.panel.hidden = !isSA;
-    if (ui.folderPanel) ui.folderPanel.hidden = !isSA;
-    if (ui.advancedPanel) ui.advancedPanel.hidden = !isSA;
-    return isSA;
+    const canEdit = Boolean(user) && (role === "super_admin" || ROLE_CAN_UPLOAD.has(role) || role === "user" || role === "reader");
+    if (ui.panel) ui.panel.hidden = !canEdit;
+    if (ui.folderPanel) ui.folderPanel.hidden = !canEdit;
+    if (ui.advancedPanel) ui.advancedPanel.hidden = !canEdit;
+    return canEdit;
   }
 
   function folderPath(folderId, seen = new Set()) {
@@ -438,6 +438,104 @@
     preview._rkgLoadPreview = load;
   }
 
+  function formatVideoDuration(seconds) {
+    if (!Number.isFinite(Number(seconds)) || Number(seconds) < 0) return "";
+    const total = Math.floor(Number(seconds));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const secs = total % 60;
+    return hours
+      ? `${hours}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`
+      : `${minutes}:${String(secs).padStart(2, "0")}`;
+  }
+
+  function attachLazyVideoPreview(preview, item) {
+    const placeholder = document.createElement("span");
+    placeholder.className = "rkg-media-icon rkg-video-placeholder";
+    placeholder.textContent = "▶";
+    const playMark = document.createElement("span");
+    playMark.className = "rkg-video-preview-play";
+    playMark.setAttribute("aria-hidden", "true");
+    playMark.textContent = "▶";
+    const duration = document.createElement("span");
+    duration.className = "rkg-video-duration";
+    duration.textContent = "VIDEO";
+    preview.append(placeholder, playMark, duration);
+
+    const load = async () => {
+      if (preview.dataset.previewLoaded === "true") return;
+      preview.dataset.previewLoaded = "true";
+      try {
+        const url = await signedUrl(item);
+        if (!preview.isConnected) return;
+        const thumb = document.createElement("video");
+        thumb.className = "rkg-video-thumb";
+        thumb.muted = true;
+        thumb.playsInline = true;
+        thumb.preload = "metadata";
+        thumb.crossOrigin = "anonymous";
+        thumb.setAttribute("aria-hidden", "true");
+        thumb.setAttribute("tabindex", "-1");
+        thumb.addEventListener("loadedmetadata", () => {
+          const label = formatVideoDuration(thumb.duration);
+          if (label) {
+            duration.textContent = label;
+            item._videoDurationLabel = label;
+          }
+          if (Number.isFinite(thumb.duration) && thumb.duration > 0) {
+            try { thumb.currentTime = Math.min(0.15, thumb.duration / 100); } catch (_) { /* metadata-only preview fallback */ }
+          }
+        }, { once: true });
+        const capturePoster = () => {
+          try {
+            const canvas = document.createElement("canvas");
+            canvas.width = thumb.videoWidth || 320;
+            canvas.height = thumb.videoHeight || 180;
+            const context = canvas.getContext("2d");
+            if (context && thumb.videoWidth && thumb.videoHeight) {
+              context.drawImage(thumb, 0, 0, canvas.width, canvas.height);
+              item._posterDataUrl = canvas.toDataURL("image/jpeg", 0.72);
+            }
+          } catch (_) {
+            // A CORS-restricted source still gets the playable card and gradient placeholder.
+          }
+        };
+        thumb.addEventListener("loadeddata", () => {
+          placeholder.remove();
+          preview.classList.add("has-video-thumbnail");
+          capturePoster();
+        }, { once: true });
+        thumb.addEventListener("seeked", () => {
+          thumb.pause();
+          capturePoster();
+        }, { once: true });
+        thumb.addEventListener("error", () => {
+          thumb.remove();
+          placeholder.textContent = "▶";
+          preview.classList.add("video-preview-fallback");
+        }, { once: true });
+        preview.insertBefore(thumb, playMark);
+        thumb.src = url;
+        thumb.load();
+      } catch (error) {
+        console.warn("Gallery video preview unavailable", item.id, error);
+        preview.classList.add("video-preview-fallback");
+      }
+    };
+
+    if (previewObserver) previewObserver.observe(preview);
+    else load();
+    preview.dataset.loadPreview = "true";
+    preview._rkgLoadPreview = load;
+  }
+
+  function openCardViewer(item, sourceLabel = "Gallery card") {
+    openViewer(item).catch((error) => {
+      console.error(`${sourceLabel} failed`, item?.id, error);
+      setMessage(`Could not open content: ${error.message || "Please refresh and try again."}`);
+    });
+  }
+
   function makeCard(item) {
     const card = document.createElement("article");
     const mediaKind = mediaKindOf(item);
@@ -445,11 +543,25 @@
     const preview = document.createElement("div");
     preview.className = "rkg-media-preview";
     if (mediaKind === "image") attachLazyImagePreview(preview, item);
+    else if (mediaKind === "video") attachLazyVideoPreview(preview, item);
     else {
       const icon = document.createElement("span");
       icon.className = "rkg-media-icon";
       icon.textContent = kindIcon(mediaKind);
       preview.append(icon);
+    }
+    if (mediaKind === "video") {
+      preview.classList.add("rkg-video-preview-trigger");
+      preview.setAttribute("role", "button");
+      preview.setAttribute("tabindex", "0");
+      preview.setAttribute("aria-label", `Play video ${item.title || item.file_name || "from Gallery"}`);
+      preview.addEventListener("click", () => openCardViewer(item, "Gallery video preview"));
+      preview.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openCardViewer(item, "Gallery video preview");
+        }
+      });
     }
     const badge = document.createElement("span");
     badge.className = "rkg-kind-badge";
@@ -462,7 +574,10 @@
     heading.textContent = item.title || item.file_name;
     heading.title = heading.textContent;
     const detail = document.createElement("p");
-    detail.textContent = `${folderPath(item.folder_id) || "Unsorted"} · ${bytesText(item.file_size)}`;
+    const uploadedLabel = mediaKind === "video" && item.created_at
+      ? `Uploaded ${new Date(item.created_at).toLocaleDateString()}`
+      : "";
+    detail.textContent = [folderPath(item.folder_id) || "Unsorted", uploadedLabel, bytesText(item.file_size)].filter(Boolean).join(" · ");
     info.append(heading, detail);
 
     const actions = document.createElement("div");
@@ -475,13 +590,10 @@
       button.addEventListener("click", (event) => fn(event));
       actions.append(button);
     };
-    add("View", "primary", (event) => {
+    add(mediaKind === "video" ? "▶ Play Video" : "View", "primary", (event) => {
       event?.preventDefault?.();
       event?.stopPropagation?.();
-      openViewer(item).catch((error) => {
-        console.error("Gallery View button failed", item?.id, error);
-        setMessage(`Could not open content: ${error.message || "Please refresh and try again."}`);
-      });
+      openCardViewer(item, mediaKind === "video" ? "Gallery Play Video button" : "Gallery View button");
     });
     const canManageItem = Boolean(user && (ROLE_CAN_MANAGE.has(role) || item.uploaded_by === user.id));
     if (canManageItem) add("Access", "", () => openAccessSettings(item));
@@ -597,7 +709,7 @@
     const kind = mediaKindOf(activeViewerItem);
     const heading = document.createElement("div");
     heading.className = "rkg-viewer-strip-heading";
-    heading.textContent = kind === "audio" ? "UP NEXT" : "PHOTO STRIP";
+    heading.textContent = ["audio", "video"].includes(kind) ? "UP NEXT" : "PHOTO STRIP";
     strip.append(heading);
     (list || []).slice(0, 80).forEach((entry, index) => {
       const button = document.createElement("button");
@@ -605,9 +717,11 @@
       if (entry.id === currentId) button.classList.add("is-active");
       button.title = entry.title || entry.file_name || "Open media";
       const thumb = document.createElement("span"); thumb.className = "rkg-viewer-strip-thumb";
-      if (mediaKindOf(entry) === "image") {
+      if (mediaKindOf(entry) === "image" || (mediaKindOf(entry) === "video" && entry._posterDataUrl)) {
         const img = document.createElement("img"); img.alt = ""; img.loading = "lazy";
-        signedUrl(entry).then(url => { if (button.isConnected) img.src = url; }).catch(()=>{}); thumb.append(img);
+        if (mediaKindOf(entry) === "video") img.src = entry._posterDataUrl;
+        else signedUrl(entry).then(url => { if (button.isConnected) img.src = url; }).catch(()=>{});
+        thumb.append(img);
       } else thumb.textContent = kindIcon(mediaKindOf(entry));
       const name = document.createElement("span"); name.className = "rkg-viewer-strip-name"; name.textContent = entry.title || entry.file_name || "Media";
       button.append(thumb, name);
@@ -763,8 +877,17 @@
         vid.controls = false;
         vid.playsInline = true;
         vid.preload = "metadata";
+        vid.crossOrigin = "anonymous";
+        if (item._posterDataUrl) vid.poster = item._posterDataUrl;
         vid.src = url;
         screen.appendChild(vid);
+
+        const startOverlay = document.createElement("button");
+        startOverlay.type = "button";
+        startOverlay.className = "rk-bs-video-start";
+        startOverlay.setAttribute("aria-label", `Play ${item.title || item.file_name || "video"}`);
+        startOverlay.innerHTML = '<span class="rk-bs-video-start-icon" aria-hidden="true">▶</span><span class="rk-bs-video-start-label">Play Video</span>';
+        screen.appendChild(startOverlay);
 
         const deck = document.createElement("div");
         deck.className = "rk-bs-video-deck";
@@ -784,6 +907,7 @@
             </div>
             <div class="rk-bs-ctrl-group">
               <select class="rk-bs-btn" data-rk-rate aria-label="Playback speed">
+                <option value="0.5">0.5x</option>
                 <option value="0.75">0.75x</option>
                 <option value="1" selected>1x</option>
                 <option value="1.25">1.25x</option>
@@ -792,6 +916,8 @@
               </select>
               <button type="button" class="rk-bs-btn" data-rk-loop title="Loop video">↻ Loop</button>
               <button type="button" class="rk-bs-btn" data-rk-pip title="Picture-in-Picture">⧉ PiP</button>
+              <span class="rk-bs-quality-note" title="This Gallery item uses the original uploaded file. Multiple quality choices require separately encoded video versions.">Quality: Original</span>
+              <button type="button" class="rk-bs-btn" data-rk-fullscreen title="Fullscreen video player">⛶ Fullscreen</button>
             </div>
           </div>
         `;
@@ -814,18 +940,44 @@
         const rateSel = deck.querySelector("[data-rk-rate]");
         const loopBtn = deck.querySelector("[data-rk-loop]");
         const pipBtn = deck.querySelector("[data-rk-pip]");
+        const fullBtn = deck.querySelector("[data-rk-fullscreen]");
 
+        const startVideo = () => {
+          if (vid.ended) vid.currentTime = 0;
+          vid.play().catch((error) => {
+            console.warn("Gallery video playback could not start", error);
+            setMessage("Tap Play again or check whether your browser supports this video format.");
+          });
+        };
+        startOverlay.addEventListener("click", startVideo);
         playBtn.addEventListener("click", () => {
-          if (vid.paused) vid.play().catch(() => {});
+          if (vid.paused) startVideo();
           else vid.pause();
         });
-        vid.addEventListener("play", () => { playBtn.textContent = "⏸ Pause"; });
-        vid.addEventListener("pause", () => { playBtn.textContent = "▶ Play"; });
+        vid.addEventListener("click", () => {
+          if (vid.paused) startVideo();
+          else vid.pause();
+        });
+        vid.addEventListener("play", () => {
+          playBtn.textContent = "⏸ Pause";
+          startOverlay.hidden = true;
+        });
+        vid.addEventListener("pause", () => {
+          playBtn.textContent = "▶ Play";
+          if (vid.currentTime === 0) startOverlay.hidden = false;
+        });
+        vid.addEventListener("ended", () => {
+          playBtn.textContent = "↻ Replay";
+          startOverlay.hidden = false;
+          startOverlay.querySelector(".rk-bs-video-start-label").textContent = "Replay Video";
+        });
         vid.addEventListener("loadedmetadata", () => {
           applyAdaptiveOrientation(vid, vid.videoWidth, vid.videoHeight);
           applyAdaptiveOrientation(shell, vid.videoWidth, vid.videoHeight);
           seek.max = vid.duration || 100;
           durEl.textContent = fmtT(vid.duration);
+          const meta = ui.viewerMeta;
+          if (meta && Number.isFinite(vid.duration)) meta.textContent = `${kindLabel(mediaKind)} · ${bytesText(item.file_size)} · ${fmtT(vid.duration)} · ${Math.max(0, activeViewerIndex + 1)} of ${currentList.length}`;
         });
         vid.addEventListener("timeupdate", () => {
           seek.value = vid.currentTime || 0;
@@ -860,8 +1012,11 @@
           try {
             if (document.pictureInPictureElement) await document.exitPictureInPicture();
             else if (vid.requestPictureInPicture) await vid.requestPictureInPicture();
-          } catch (_) {}
+          } catch (_) {
+            setMessage("Picture-in-Picture is not supported by this browser or device.");
+          }
         });
+        fullBtn.addEventListener("click", () => toggleViewerFullscreen());
         vid.addEventListener("error", () => {
           if (requestId === viewerRequestId) {
             ui.viewerStage.append(emptyState("Video could not be played", "This video may use an unsupported codec or the original file may be missing. MP4 (H.264) and WebM are recommended."));
@@ -1446,11 +1601,6 @@ async function toggleViewerFullscreen() {
     }
     try {
       await readUser();
-      if (!user) { requireLogin(); return; }
-      if (role !== "super_admin") {
-        location.replace("dashboard.html");
-        return;
-      }
       if (shell) shell.hidden = false;
       await Promise.all([loadFolders(), loadItems(true)]);
     } catch (error) {
