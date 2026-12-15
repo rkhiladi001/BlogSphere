@@ -1,0 +1,17 @@
+RK BLOGSPHERE — SOCIAL CONNECT PHASE 3 (GROUP CHAT)
+
+इस ZIP में केवल Phase 3 की नई/बदली हुई फाइलें हैं। Phase 1 Profile/Follow और Phase 2 Private Chat की मौजूदा फाइलें दोबारा शामिल नहीं हैं।
+
+फाइलें:
+- group-chat.html (नई Group Chat page)
+- group-chat.css (नई styling)
+- group-chat.js (नई group workflows)
+- social-connect.html (केवल Group Chats navigation link जोड़ने के लिए बदली गई)
+
+DATABASE: आपने पहले Phase 3 SQL सफलतापूर्वक चला लिया है, इसलिए इस ZIP में SQL migration शामिल नहीं है। यह page इन tables का उपयोग करता है: social_groups, social_group_members, social_group_messages.
+
+UPLOAD: ZIP extract करके चारों files को GitHub repository के website root में रखें; social-connect.html को replace करने से पहले backup/compare करें। फिर commit/push करें और Netlify deploy होने दें।
+
+TEST: दो अलग accounts से group create करें, दूसरे accepted follower को invite करें, दूसरे account से invitation accept करें, फिर दोनों accounts से messages भेजें। Admin member list देख सकेगा और member remove कर सकेगा (database RLS permissions के अधीन)।
+
+सीमा: इस चरण में text-only group chat और manual refresh है; audio/video calling, file sharing और realtime push शामिल नहीं हैं।
