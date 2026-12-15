@@ -36,8 +36,6 @@ let superAdminUserId = "";
 let overview = {};
 let settings = {};
 let publicLinks = [];
-let socialLinks = [];
-let editingSocialLinkIndex = -1;
 let headerTickerItems = [];
 let siteAds = [];
 let footerBlocks = [];
@@ -306,15 +304,29 @@ function setupEvents() {
   bind("p5AddPublicLink", "click", addPublicLink);
   bind("p5SavePublicLinks", "click", savePublicLinks);
   bind("p5PublicLinksList", "click", event => {
-    const button = event.target.closest("[data-public-link-remove]");
-    if (!button) return;
-    publicLinks.splice(Number(button.dataset.publicLinkRemove), 1);
+    const editButton = event.target.closest("[data-public-link-edit]");
+    if (editButton) { editPublicLink(Number(editButton.dataset.publicLinkEdit)); return; }
+    const removeButton = event.target.closest("[data-public-link-remove]");
+    if (!removeButton) return;
+    const index = Number(removeButton.dataset.publicLinkRemove);
+    publicLinks.splice(index, 1);
+    if (editingPublicLinkIndex === index) resetPublicLinkForm();
+    else if (editingPublicLinkIndex > index) editingPublicLinkIndex--;
     renderPublicLinksEditor();
   });
-  bind("p5AddSocialLink", "click", addOrUpdateSocialLink);
-  bind("p5CancelSocialEdit", "click", resetSocialLinkEditor);
-  bind("p5SaveSocialLinks", "click", saveSocialLinks);
-  bind("p5SocialLinksList", "click", handleSocialLinkAction);
+  bind("p5CancelPublicLinkEdit", "click", resetPublicLinkForm);
+  bind("p5PublicLinkLogoFile", "change", event => {
+    const file = event.target.files?.[0];
+    const preview = $("p5PublicLinkLogoPreview");
+    if (!preview) return;
+    if (!file) { preview.hidden = true; preview.innerHTML = ""; return; }
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || file.size > 2 * 1024 * 1024) {
+      message("Choose PNG, JPG, WEBP or SVG logo up to 2 MB."); event.target.value = ""; return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => { preview.hidden = false; preview.innerHTML = `<img src="${String(reader.result)}" alt="Selected logo preview"><span>Selected logo preview</span>`; };
+    reader.readAsDataURL(file);
+  });
   bind("p5AddTickerItem", "click", addTickerItem);
   bind("p5SaveTickerItems", "click", saveTickerItems);
   bind("p5AdType", "change", toggleAdTypeFields);
@@ -1725,7 +1737,63 @@ function normalizePublicLinks(value) {
   let list = value;
   if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
   if (!Array.isArray(list)) return [];
-  return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
+  return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string")
+    .map(item => ({ title: item.title, url: item.url, logo: typeof item.logo === "string" ? item.logo : "" }));
+}
+
+let editingPublicLinkIndex = -1;
+
+function resetPublicLinkForm() {
+  $("p5PublicLinkTitle").value = "";
+  $("p5PublicLinkUrl").value = "";
+  if ($("p5PublicLinkLogoFile")) $("p5PublicLinkLogoFile").value = "";
+  const preview = $("p5PublicLinkLogoPreview");
+  if (preview) { preview.hidden = true; preview.innerHTML = ""; }
+  const add = $("p5AddPublicLink");
+  if (add) add.textContent = "＋ Add Link";
+  const cancel = $("p5CancelPublicLinkEdit");
+  if (cancel) cancel.hidden = true;
+  editingPublicLinkIndex = -1;
+}
+
+function editPublicLink(index) {
+  const item = publicLinks[index];
+  if (!item) return;
+  editingPublicLinkIndex = index;
+  $("p5PublicLinkTitle").value = item.title;
+  $("p5PublicLinkUrl").value = item.url;
+  if ($("p5PublicLinkLogoFile")) $("p5PublicLinkLogoFile").value = "";
+  const preview = $("p5PublicLinkLogoPreview");
+  if (preview) {
+    preview.hidden = !item.logo;
+    preview.innerHTML = item.logo ? `<img src="${escapeHTML(item.logo)}" alt="Current link logo"><span>Current logo · choose another file to replace</span>` : "";
+  }
+  const add = $("p5AddPublicLink");
+  if (add) add.textContent = "Save Changes";
+  const cancel = $("p5CancelPublicLinkEdit");
+  if (cancel) cancel.hidden = false;
+  $("p5PublicLinkTitle").focus();
+}
+
+async function uploadPublicLinkLogo(file) {
+  if (!file) return "";
+  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml"];
+  if (!allowed.includes(file.type)) throw new Error("Choose PNG, JPG, WEBP or SVG logo file.");
+  if (file.size <= 0 || file.size > 2 * 1024 * 1024) throw new Error("Logo must be 2 MB or smaller.");
+  const { data: authData, error: authError } = await db.auth.getUser();
+  if (authError) throw authError;
+  const user = authData?.user;
+  if (!user) throw new Error("Please sign in again.");
+  const { data: profile, error: profileError } = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+  if (profileError) throw profileError;
+  if (String(profile?.role || "").toLowerCase() !== "super_admin") throw new Error("Only Super Admin can upload website link logos.");
+  const ext = ({"image/png":"png","image/jpeg":"jpg","image/webp":"webp","image/svg+xml":"svg"})[file.type];
+  const path = `useful-links/${user.id}/${Date.now()}-${crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2)}.${ext}`;
+  const { error } = await db.storage.from("rk-website-assets").upload(path, file, { upsert: false, contentType: file.type, cacheControl: "3600" });
+  if (error) throw new Error(/bucket.*not found|not found/i.test(error.message || "") ? "Storage bucket rk-website-assets is missing. Run the website logo storage setup SQL first." : error.message);
+  const url = db.storage.from("rk-website-assets").getPublicUrl(path).data?.publicUrl;
+  if (!url) throw new Error("Could not create public logo URL. Check rk-website-assets bucket settings.");
+  return `${url}${url.includes("?") ? "&" : "?"}v=${Date.now()}`;
 }
 
 function renderPublicLinksEditor() {
@@ -1736,25 +1804,43 @@ function renderPublicLinksEditor() {
     return;
   }
   host.innerHTML = publicLinks.map((item, index) => `
-    <article class="p5-public-link-row">
+    <article class="p5-public-link-row rk-useful-link-row">
       <div class="p5-public-link-number">${index + 1}</div>
+      ${item.logo ? `<img class="rk-useful-link-thumb" src="${escapeHTML(item.logo)}" alt="${escapeHTML(item.title)} logo">` : '<span class="rk-useful-link-thumb rk-useful-link-placeholder">◎</span>'}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
+      <button class="p5-edit-link" type="button" data-public-link-edit="${index}">Edit</button>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
     </article>`).join("");
 }
 
-function addPublicLink() {
+async function addPublicLink() {
   const title = $("p5PublicLinkTitle").value.trim();
   const urlText = $("p5PublicLinkUrl").value.trim();
   if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-  publicLinks.push({ title, url: url.href });
-  $("p5PublicLinkTitle").value = "";
-  $("p5PublicLinkUrl").value = "";
-  renderPublicLinksEditor();
-  message("Link added to the list. Press Save Useful Links to publish it.");
+  const file = $("p5PublicLinkLogoFile")?.files?.[0];
+  const index = editingPublicLinkIndex;
+  const previous = index >= 0 ? publicLinks[index] : null;
+  try {
+    const button = $("p5AddPublicLink");
+    if (button) { button.disabled = true; button.textContent = file ? "Uploading logo…" : (index >= 0 ? "Saving…" : "Adding…"); }
+    let logo = previous?.logo || "";
+    if (file) logo = await uploadPublicLinkLogo(file);
+    const next = { title, url: url.href, logo };
+    if (index >= 0 && publicLinks[index]) publicLinks[index] = next;
+    else publicLinks.push(next);
+    renderPublicLinksEditor();
+    resetPublicLinkForm();
+    message(index >= 0 ? "Link updated. Press Save Useful Links to publish changes." : "Link added. Press Save Useful Links to publish it.");
+  } catch (error) {
+    message("Useful link update failed: " + (error?.message || String(error)));
+  } finally {
+    const button = $("p5AddPublicLink");
+    if (button) button.disabled = false;
+    if (button && editingPublicLinkIndex < 0) button.textContent = "＋ Add Link";
+  }
 }
 
 async function savePublicLinks() {
@@ -1762,125 +1848,6 @@ async function savePublicLinks() {
     await saveSiteSetting("public_links", publicLinks);
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
-}
-
-const SOCIAL_PLATFORM_META = Object.freeze({
-  facebook:{name:"Facebook",slug:"facebook",short:"f"},
-  instagram:{name:"Instagram",slug:"instagram",short:"ig"},
-  youtube:{name:"YouTube",slug:"youtube",short:"yt"},
-  x:{name:"X",slug:"x",short:"X"},
-  whatsapp:{name:"WhatsApp",slug:"whatsapp",short:"wa"},
-  telegram:{name:"Telegram",slug:"telegram",short:"tg"},
-  linkedin:{name:"LinkedIn",slug:"linkedin",short:"in"},
-  pinterest:{name:"Pinterest",slug:"pinterest",short:"p"},
-  tiktok:{name:"TikTok",slug:"tiktok",short:"tk"},
-  threads:{name:"Threads",slug:"threads",short:"@"},
-  snapchat:{name:"Snapchat",slug:"snapchat",short:"sc"},
-  discord:{name:"Discord",slug:"discord",short:"dc"},
-  reddit:{name:"Reddit",slug:"reddit",short:"r"}
-});
-
-function normalizeSocialLinks(value) {
-  let rows = value;
-  if (typeof rows === "string") { try { rows = JSON.parse(rows || "[]"); } catch { rows = []; } }
-  if (!Array.isArray(rows)) return [];
-  return rows.map(item => {
-    const platform = String(item?.platform || "").toLowerCase();
-    if (!SOCIAL_PLATFORM_META[platform] || typeof item?.url !== "string") return null;
-    try {
-      const url = new URL(item.url.trim());
-      if (!["http:", "https:"].includes(url.protocol)) return null;
-      return { platform, url: url.href };
-    } catch { return null; }
-  }).filter(Boolean).slice(0, 30);
-}
-
-function renderSocialLinksEditor() {
-  const host = $("p5SocialLinksList");
-  if (!host) return;
-  if (!socialLinks.length) {
-    host.innerHTML = '<p class="p5-muted">No social media links added yet. Choose a platform and add its page URL.</p>';
-    return;
-  }
-  host.innerHTML = socialLinks.map((item, index) => {
-    const meta = SOCIAL_PLATFORM_META[item.platform];
-    return `<article class="p5-social-link-row">
-      <span class="p5-social-preview-icon"><img src="https://cdn.simpleicons.org/${meta.slug}" alt="" loading="lazy"><b hidden>${escapeHTML(meta.short)}</b></span>
-      <div class="p5-public-link-copy"><strong>${escapeHTML(meta.name)}</strong><span>${escapeHTML(item.url)}</span></div>
-      <div class="p5-social-row-actions"><button class="p5-remove-link p5-social-edit" type="button" data-social-edit="${index}">Edit</button><button class="p5-remove-link" type="button" data-social-remove="${index}">Remove</button></div>
-    </article>`;
-  }).join("");
-  host.querySelectorAll(".p5-social-preview-icon img").forEach(img => img.addEventListener("error", () => { img.hidden = true; if (img.nextElementSibling) img.nextElementSibling.hidden = false; }, { once:true }));
-}
-
-function resetSocialLinkEditor() {
-  editingSocialLinkIndex = -1;
-  const addButton = $("p5AddSocialLink");
-  if (addButton) addButton.textContent = "＋ Add Social Link";
-  const cancelButton = $("p5CancelSocialEdit");
-  if (cancelButton) cancelButton.hidden = true;
-  const url = $("p5SocialUrl");
-  if (url) url.value = "";
-  const platform = $("p5SocialPlatform");
-  if (platform) platform.disabled = false;
-}
-
-function addOrUpdateSocialLink() {
-  const platform = $("p5SocialPlatform")?.value || "";
-  const urlText = $("p5SocialUrl")?.value.trim() || "";
-  if (!SOCIAL_PLATFORM_META[platform]) { message("Choose a supported social media platform."); return; }
-  let url;
-  try { url = new URL(urlText); } catch { message("Enter a complete social media page URL beginning with https://."); return; }
-  if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS social media URLs are allowed."); return; }
-  const entry = { platform, url: url.href };
-  if (editingSocialLinkIndex >= 0) socialLinks[editingSocialLinkIndex] = entry;
-  else {
-    if (socialLinks.length >= 30) { message("Maximum 30 social media links allowed."); return; }
-    if (socialLinks.some(item => item.platform === platform)) { message("This platform is already in the list. Use Edit to change its URL."); return; }
-    socialLinks.push(entry);
-  }
-  resetSocialLinkEditor();
-  renderSocialLinksEditor();
-  message("Social media link added or updated. Press Save Social Media Links to publish it.");
-}
-
-function handleSocialLinkAction(event) {
-  const edit = event.target.closest("[data-social-edit]");
-  const remove = event.target.closest("[data-social-remove]");
-  if (edit) {
-    const index = Number(edit.dataset.socialEdit);
-    const item = socialLinks[index];
-    if (!item) return;
-    editingSocialLinkIndex = index;
-    $("p5SocialPlatform").value = item.platform;
-    $("p5SocialPlatform").disabled = true;
-    $("p5SocialUrl").value = item.url;
-    $("p5AddSocialLink").textContent = "Save Edited Link";
-    $("p5CancelSocialEdit").hidden = false;
-    $("p5SocialUrl").focus();
-    return;
-  }
-  if (remove) {
-    const index = Number(remove.dataset.socialRemove);
-    socialLinks.splice(index, 1);
-    if (editingSocialLinkIndex === index) resetSocialLinkEditor();
-    else if (editingSocialLinkIndex > index) editingSocialLinkIndex -= 1;
-    renderSocialLinksEditor();
-  }
-}
-
-async function saveSocialLinks() {
-  try {
-    const glassColor = $("p5SocialGlassColor")?.value || "#79bfff";
-    if (!/^#[0-9a-f]{6}$/i.test(glassColor)) throw new Error("Choose a valid glass background colour.");
-    await Promise.all([
-      saveSiteSetting("social_links", socialLinks),
-      saveSiteSetting("social_links_glass_color", glassColor)
-    ]);
-    settings.social_links = socialLinks;
-    settings.social_links_glass_color = glassColor;
-    message("Social media links saved. Original brand logos with glass backgrounds will show in the website footer.");
-  } catch (error) { message("Social media links save failed: " + error.message); }
 }
 
 function normalizeTickerItems(value) {
@@ -3767,11 +3734,6 @@ async function loadSettings() {
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
     publicLinks = normalizePublicLinks(settings.public_links || []);
     renderPublicLinksEditor();
-    socialLinks = normalizeSocialLinks(settings.social_links || []);
-    editingSocialLinkIndex = -1;
-    if ($("p5SocialGlassColor")) $("p5SocialGlassColor").value = /^#[0-9a-f]{6}$/i.test(String(settings.social_links_glass_color || "")) ? settings.social_links_glass_color : "#79bfff";
-    resetSocialLinkEditor();
-    renderSocialLinksEditor();
     headerTickerItems = normalizeTickerItems(settings.header_ticker_items || []);
     renderTickerItemsEditor();
     siteAds = normalizeSiteAds(settings.site_ads || []);

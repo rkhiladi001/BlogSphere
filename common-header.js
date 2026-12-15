@@ -1324,10 +1324,28 @@
         if (new URL(item.url, location.href).hostname === location.hostname) return;
       } catch { return; }
       const link = document.createElement("a");
-      link.textContent = item.title;
       link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.classList.add("rk-public-link-item");
+      link.style.display = "inline-flex";
+      link.style.alignItems = "center";
+      link.style.gap = "8px";
+      if (typeof item.logo === "string" && /^https?:\/\//i.test(item.logo)) {
+        const logo = document.createElement("img");
+        logo.src = item.logo;
+        logo.alt = "";
+        logo.loading = "lazy";
+        logo.className = "rk-public-link-logo";
+        logo.style.width = "30px";
+        logo.style.height = "30px";
+        logo.style.objectFit = "contain";
+        logo.style.borderRadius = "6px";
+        link.appendChild(logo);
+      }
+      const title = document.createElement("span");
+      title.textContent = item.title;
+      link.appendChild(title);
       section.appendChild(link);
     });
 
@@ -1340,90 +1358,6 @@
         document.body.appendChild(section);
       }
     }
-  }
-
-  const SOCIAL_BRANDS = Object.freeze({
-    facebook:{name:"Facebook",slug:"facebook",short:"f"},
-    instagram:{name:"Instagram",slug:"instagram",short:"ig"},
-    youtube:{name:"YouTube",slug:"youtube",short:"yt"},
-    x:{name:"X",slug:"x",short:"X"},
-    whatsapp:{name:"WhatsApp",slug:"whatsapp",short:"wa"},
-    telegram:{name:"Telegram",slug:"telegram",short:"tg"},
-    linkedin:{name:"LinkedIn",slug:"linkedin",short:"in"},
-    pinterest:{name:"Pinterest",slug:"pinterest",short:"p"},
-    tiktok:{name:"TikTok",slug:"tiktok",short:"tk"},
-    threads:{name:"Threads",slug:"threads",short:"@"},
-    snapchat:{name:"Snapchat",slug:"snapchat",short:"sc"},
-    discord:{name:"Discord",slug:"discord",short:"dc"},
-    reddit:{name:"Reddit",slug:"reddit",short:"r"}
-  });
-
-  function socialGlassRgb(hex) {
-    const value = /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? String(hex).slice(1) : "79bfff";
-    return [0,2,4].map(i => parseInt(value.slice(i, i + 2), 16)).join(", ");
-  }
-
-  function renderSocialLinks(raw, glassColor) {
-    const old = document.getElementById("rkSocialLinks");
-    if (old) old.remove();
-    let links = raw;
-    if (typeof links === "string") {
-      try { links = JSON.parse(links || "[]"); } catch { links = []; }
-    }
-    if (!Array.isArray(links)) return;
-    const valid = links.map(item => {
-      const platform = String(item?.platform || "").toLowerCase();
-      const brand = SOCIAL_BRANDS[platform];
-      if (!brand || typeof item?.url !== "string") return null;
-      try {
-        const url = new URL(item.url.trim());
-        if (!["http:", "https:"].includes(url.protocol)) return null;
-        return { platform, brand, url: url.href };
-      } catch { return null; }
-    }).filter(Boolean).slice(0, 30);
-    if (!valid.length) return;
-
-    const section = document.createElement("section");
-    section.id = "rkSocialLinks";
-    section.className = "rk-footer-social";
-    section.setAttribute("aria-label", "Official social media pages");
-    section.style.setProperty("--rk-social-glass-rgb", socialGlassRgb(glassColor));
-    const heading = document.createElement("h3");
-    heading.textContent = "Follow Us";
-    section.appendChild(heading);
-    const grid = document.createElement("div");
-    grid.className = "rk-footer-social-grid";
-    valid.forEach(item => {
-      const link = document.createElement("a");
-      link.className = `rk-footer-social-link rk-social-${item.platform}`;
-      link.href = item.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", `Visit RK BlogSphere on ${item.brand.name}`);
-      link.title = item.brand.name;
-      const img = document.createElement("img");
-      img.src = `https://cdn.simpleicons.org/${item.brand.slug}`;
-      img.alt = "";
-      img.loading = "lazy";
-      img.width = 26;
-      img.height = 26;
-      const fallback = document.createElement("span");
-      fallback.className = "rk-footer-social-fallback";
-      fallback.textContent = item.brand.short;
-      fallback.hidden = true;
-      img.addEventListener("error", () => { img.hidden = true; fallback.hidden = false; }, { once: true });
-      const label = document.createElement("span");
-      label.className = "rk-footer-social-label";
-      label.textContent = item.brand.name;
-      link.append(img, fallback, label);
-      grid.appendChild(link);
-    });
-    section.appendChild(grid);
-    const footerInner = document.querySelector("#rkSiteFooter .rk-footer-inner");
-    if (!footerInner) return;
-    const legal = footerInner.querySelector(".rk-footer-legal-links");
-    if (legal) footerInner.insertBefore(section, legal);
-    else footerInner.appendChild(section);
   }
 
   async function loadPublicRunningMessages(db) {
@@ -1536,7 +1470,7 @@
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
-      "text_color", "background_color", "primary_color", "public_links", "social_links", "social_links_glass_color", "header_appearance",
+      "text_color", "background_color", "primary_color", "public_links", "header_appearance",
       "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
@@ -1670,7 +1604,6 @@
     if (textColor) document.body.style.color = textColor;
 
     renderPublicLinks(settings.public_links || []);
-    renderSocialLinks(settings.social_links || [], settingValue(settings.social_links_glass_color).trim() || "#79bfff");
     applyHeaderAppearance(settings.header_appearance || {});
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
