@@ -791,6 +791,45 @@ Refresh Logs
       </div>
     </article>
 
+
+    <!-- FC 14: WEBSITE SOCIAL MEDIA PAGES WITH ORIGINAL LOGOS -->
+    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0ea5e9;--fc-tint:#f0f9ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 14 · Social Media Pages</span>
+          <span class="p5-fc-state" id="rkFcStateSocial">Footer Badges</span>
+          <span class="p5-fc-icon">🌐</span>
+        </div>
+        <h3>Website Social Media Pages (Original Brand Logos)</h3>
+        <p class="rk-fc-desc">Website ke footer mein show hone wale social media pages add, edit ya remove karein — har platform ke original logo ke saath.</p>
+        <div class="p5-ads-editor-grid">
+          <label>Platform
+            <select id="p5SocialPlatform">
+              <option value="facebook">Facebook (Original Blue Logo)</option>
+              <option value="instagram">Instagram (Original Gradient Logo)</option>
+              <option value="youtube">YouTube (Original Red Play Logo)</option>
+              <option value="x">X / Twitter (Original Logo)</option>
+              <option value="linkedin">LinkedIn (Original Blue IN Logo)</option>
+              <option value="telegram">Telegram (Original Sky Plane Logo)</option>
+              <option value="whatsapp">WhatsApp (Original Green Logo)</option>
+              <option value="github">GitHub (Original Mark Logo)</option>
+            </select>
+          </label>
+          <label>Page Title / Handle<input id="p5SocialLabel" maxlength="60" placeholder="e.g. RK BlogSphere Official"></label>
+          <label>Social Page URL<input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://instagram.com/rkblogsphere"></label>
+          <div style="display:flex;align-items:flex-end;">
+            <button class="btn" id="p5AddSocialPage" type="button" style="width:100%;">＋ Add Social Page</button>
+          </div>
+        </div>
+        <div id="p5SocialPagesList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No social media pages added yet.</p></div>
+      </div>
+      <div class="p5-link-save-row">
+        <small>Displays with original platform SVG logos in the footer across all pages.</small>
+        <button class="btn" id="p5SaveSocialPages" type="button">Save Social Media Pages</button>
+        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
+      </div>
+    </article>
+
   </div>
 </section>
 
@@ -1085,8 +1124,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="phase5-admin.js?v=20261215-footer-social-logos-v17"></script>
 
-<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="common-header.js?v=20261215-footer-social-logos-v17"></script>
 </body>
 </html>
