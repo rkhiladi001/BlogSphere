@@ -10,6 +10,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
+<link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
 <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
@@ -77,6 +78,10 @@ Admin Management
 
 <button data-section="logs" class="p5-nav">
 Audit Logs
+</button>
+
+<button data-section="website-builder" class="p5-nav">
+🧩 Website Builder
 </button>
 
 <button data-section="settings" class="p5-nav">
@@ -371,6 +376,98 @@ Refresh Logs
 
 </div>
 
+</section>
+
+<!-- WEBSITE MANAGEMENT BUILDER -->
+<section id="p5-website-builder" class="p5-section" hidden>
+  <div class="wm-builder-hero">
+    <div>
+      <span class="wm-eyebrow">SUPER ADMIN · WEBSITE MANAGEMENT</span>
+      <h2>Website Builder Studio</h2>
+      <p>Create and manage custom pages, homepage sections, drafts, publishing and version history without editing source files.</p>
+    </div>
+    <button class="btn secondary" id="wmRefreshAll" type="button">↻ Refresh Builder</button>
+  </div>
+
+  <div class="wm-tabs" role="tablist" aria-label="Website builder modules">
+    <button type="button" class="wm-tab-btn is-active" data-wm-tab="pages" role="tab" aria-selected="true">📄 Pages</button>
+    <button type="button" class="wm-tab-btn" data-wm-tab="home" role="tab" aria-selected="false">🏠 Homepage Sections</button>
+    <button type="button" class="wm-tab-btn" data-wm-tab="history" role="tab" aria-selected="false">🕘 Version History</button>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabPages">
+    <div class="wm-builder-grid">
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">PAGE EDITOR</span><h3 id="wmPageEditorHeading">Create a Page</h3></div><span class="wm-chip" id="wmPageDraftState">New draft</span></div>
+        <input type="hidden" id="wmPageId">
+        <label>Page title<input id="wmPageTitle" maxlength="160" placeholder="Example: About RK BlogSphere"></label>
+        <label>Page URL slug<input id="wmPageSlug" maxlength="120" placeholder="about-rk-blogsphere" autocomplete="off"></label>
+        <p class="wm-help">Public page address: <code>custom-page.html?slug=your-page-slug</code></p>
+        <label>SEO title<input id="wmPageSeoTitle" maxlength="160" placeholder="Search engine title"></label>
+        <label>SEO description<textarea id="wmPageSeoDescription" rows="2" maxlength="320" placeholder="Short description for search engines"></textarea></label>
+        <label>Page content<textarea id="wmPageContent" rows="10" placeholder="Write your page content here. Paragraph breaks are preserved on the published page."></textarea></label>
+        <div class="wm-actions">
+          <button class="btn" id="wmSavePageDraft" type="button">Save Draft</button>
+          <button class="btn secondary" id="wmPreviewPage" type="button">Preview Draft</button>
+          <button class="btn secondary" id="wmNewPage" type="button">＋ New Page</button>
+        </div>
+        <div class="wm-feedback" id="wmPageFeedback" role="status" aria-live="polite"></div>
+        <div class="wm-preview" id="wmPagePreview" hidden>
+          <div class="wm-preview-label">LOCAL DRAFT PREVIEW</div>
+          <h3 id="wmPreviewTitle"></h3>
+          <div id="wmPreviewBody" class="wm-preview-body"></div>
+        </div>
+      </section>
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">CONTENT LIBRARY</span><h3>Website Pages</h3></div><span class="wm-count" id="wmPagesCount">0</span></div>
+        <div class="wm-list-toolbar"><input id="wmPageSearch" type="search" placeholder="Search pages by title or URL"></div>
+        <div id="wmPagesList" class="wm-entity-list"><p class="p5-muted">Loading pages…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabHome" hidden>
+    <div class="wm-builder-grid">
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE SECTION EDITOR</span><h3 id="wmHomeEditorHeading">Create a Section</h3></div><span class="wm-chip" id="wmHomeDraftState">New draft</span></div>
+        <input type="hidden" id="wmHomeSectionId">
+        <label>Section type<select id="wmHomeSectionType"><option value="hero">Hero / Feature</option><option value="content">Text / Information</option><option value="image">Image Feature</option><option value="cta">Call to Action</option><option value="announcement">Announcement</option></select></label>
+        <label>Section title<input id="wmHomeTitle" maxlength="160" placeholder="Section heading"></label>
+        <label>Section text<textarea id="wmHomeBody" rows="5" maxlength="5000" placeholder="Describe this homepage section"></textarea></label>
+        <label>Image URL (optional)<input id="wmHomeImage" type="url" placeholder="https://example.com/image.webp"></label>
+        <div class="wm-two-col">
+          <label>Button label<input id="wmHomeButtonLabel" maxlength="60" placeholder="Read more"></label>
+          <label>Button URL<input id="wmHomeButtonUrl" type="url" placeholder="https://... or custom-page.html?slug=..."></label>
+        </div>
+        <label>Display order<input id="wmHomeOrder" type="number" min="0" max="9999" value="10"></label>
+        <div class="wm-actions">
+          <button class="btn" id="wmSaveHomeDraft" type="button">Save Section Draft</button>
+          <button class="btn secondary" id="wmPreviewHome" type="button">Preview Section</button>
+          <button class="btn secondary" id="wmNewHomeSection" type="button">＋ New Section</button>
+        </div>
+        <div class="wm-feedback" id="wmHomeFeedback" role="status" aria-live="polite"></div>
+        <div class="wm-preview" id="wmHomePreview" hidden><div class="wm-preview-label">SECTION PREVIEW</div><div id="wmHomePreviewContent"></div></div>
+      </section>
+      <section class="wm-card">
+        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE LAYOUT</span><h3>Homepage Sections</h3></div><span class="wm-count" id="wmHomeCount">0</span></div>
+        <p class="wm-help">Only sections marked Published are shown on the public homepage. Change order numbers to arrange them.</p>
+        <div id="wmHomeSectionsList" class="wm-entity-list"><p class="p5-muted">Loading sections…</p></div>
+      </section>
+    </div>
+  </div>
+
+  <div class="wm-tab-panel" id="wmTabHistory" hidden>
+    <section class="wm-card">
+      <div class="wm-card-head"><div><span class="wm-eyebrow">RECOVERY & AUDIT</span><h3>Website Version History</h3></div><button type="button" class="btn secondary" id="wmRefreshHistory">Refresh History</button></div>
+      <p class="wm-help">Load a saved version back into the editor, review it, then save or publish it. Loading a version does not overwrite the live site.</p>
+      <div id="wmVersionsList" class="wm-entity-list"><p class="p5-muted">Loading versions…</p></div>
+    </section>
+    <section class="wm-card">
+      <div class="wm-card-head"><div><span class="wm-eyebrow">ADMIN ACTIVITY</span><h3>Website Management Activity</h3></div></div>
+      <div id="wmActivityList" class="wm-entity-list"><p class="p5-muted">Loading activity…</p></div>
+    </section>
+  </div>
+  <div class="wm-disclaimer">Changes are stored in Supabase. A draft is not public until it is published. Existing Website Settings and Logo Manager remain in the Website Settings section.</div>
 </section>
 
 <!-- SETTINGS -->
@@ -718,13 +815,12 @@ Refresh Logs
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
         <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
-        <div class="p5-link-entry-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+        <div class="p5-link-entry-grid">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <label>Upload Website Logo (Optional)<input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"></label>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn" id="p5AddPublicLink" type="button" style="width:100%;">＋ Add Link</button>
-          </div>
+          <label>Website Logo (optional)<input id="p5PublicLinkLogo" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><span class="p5-link-logo-help">PNG, JPG, WEBP or SVG · max 500 KB</span></label>
+          <div class="p5-link-logo-preview" id="p5PublicLinkLogoPreview" aria-live="polite"><span>No logo selected</span></div>
+          <div class="p5-link-form-actions"><button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button><button class="btn secondary" id="p5CancelPublicLinkEdit" type="button" hidden>Cancel Edit</button></div>
         </div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>
@@ -791,45 +887,6 @@ Refresh Logs
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
         <div class="rk-fc-feedback" id="rkFcFbFooter" style="margin-top:0;"></div>
-      </div>
-    </article>
-
-
-    <!-- FC 14: WEBSITE SOCIAL MEDIA PAGES WITH ORIGINAL LOGOS -->
-    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0ea5e9;--fc-tint:#f0f9ff;">
-      <div>
-        <div class="p5-fc-head">
-          <span class="p5-fc-badge">Card 14 · Social Media Pages</span>
-          <span class="p5-fc-state" id="rkFcStateSocial">Footer Badges</span>
-          <span class="p5-fc-icon">🌐</span>
-        </div>
-        <h3>Website Social Media Pages (Original Brand Logos)</h3>
-        <p class="rk-fc-desc">Website ke footer mein show hone wale social media pages add, edit ya remove karein — har platform ke original logo ke saath.</p>
-        <div class="p5-ads-editor-grid">
-          <label>Platform
-            <select id="p5SocialPlatform">
-              <option value="facebook">Facebook (Original Blue Logo)</option>
-              <option value="instagram">Instagram (Original Gradient Logo)</option>
-              <option value="youtube">YouTube (Original Red Play Logo)</option>
-              <option value="x">X / Twitter (Original Logo)</option>
-              <option value="linkedin">LinkedIn (Original Blue IN Logo)</option>
-              <option value="telegram">Telegram (Original Sky Plane Logo)</option>
-              <option value="whatsapp">WhatsApp (Original Green Logo)</option>
-              <option value="github">GitHub (Original Mark Logo)</option>
-            </select>
-          </label>
-          <label>Page Title / Handle<input id="p5SocialLabel" maxlength="60" placeholder="e.g. RK BlogSphere Official"></label>
-          <label>Social Page URL<input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://instagram.com/rkblogsphere"></label>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn" id="p5AddSocialPage" type="button" style="width:100%;">＋ Add Social Page</button>
-          </div>
-        </div>
-        <div id="p5SocialPagesList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No social media pages added yet.</p></div>
-      </div>
-      <div class="p5-link-save-row">
-        <small>Displays with original platform SVG logos in the footer across all pages.</small>
-        <button class="btn" id="p5SaveSocialPages" type="button">Save Social Media Pages</button>
-        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
       </div>
     </article>
 
@@ -1127,8 +1184,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-footer-social-logos-v17"></script>
+<script src="phase5-admin.js?v=20261214-website-builder-v1"></script>
 
-<script src="common-header.js?v=20261215-footer-social-logos-v17"></script>
+<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
 </html>
