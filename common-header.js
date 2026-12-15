@@ -1,5 +1,5 @@
 /* RK BlogSphere - Shared website header with compact utility bar
-   Utility bar: notifications, English/Hindi language, display mode, logout
+   Utility bar: notifications, display mode, logout
    Main header: brand and profile/sign-in; QR card is launched only beside page share controls
 */
 (() => {
@@ -276,13 +276,6 @@
                 <div id="rkNotificationList" class="rk-notification-list"><p class="rk-notification-empty">Loading notifications…</p></div>
               </section>
             </div>
-            <label class="rk-language-wrap" for="rkLanguageSelect" title="Website language">
-              <span aria-hidden="true">🌐</span>
-              <select id="rkLanguageSelect" class="rk-language-select" aria-label="Website language">
-                <option value="en">English</option><option value="hi">हिन्दी</option>
-              </select>
-            </label>
-            <span id="rkLanguageStatus" class="rk-language-status" role="status" aria-live="polite" hidden></span>
             <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
               <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark mode</span>
             </button>
