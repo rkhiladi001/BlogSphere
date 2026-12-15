@@ -19,7 +19,6 @@
     ["Home", "index.html", ["*"]],
     ["Articles", "phase2-articles.html", ["*"]],
     ["Gallery", "gallery.html", ["*"]],
-    ["Social Connect", "social-connect.html", ["user", "contributor", "author", "editor", "admin", "super_admin"]],
     ["Write Article", "write.html", ["contributor", "author", "editor", "admin", "super_admin"]],
     // Every authenticated role has a dashboard. The dashboard renders a role-specific
     // workspace; writing, moderation and administration tools remain separately gated.
