@@ -26,8 +26,15 @@
   $("p3-year").textContent =
     new Date().getFullYear();
 
-  const params = new URLSearchParams(location.search);
-  let postId = params.get("id") || params.get("article");
+  const postId = new URLSearchParams(
+    location.search
+  ).get("id");
+
+  if (!postId) {
+    $("p3-status").textContent =
+      "Article ID is missing.";
+    return;
+  }
 
   function safeContent(html) {
     const doc = new DOMParser().parseFromString(
@@ -145,28 +152,20 @@
   }
 
   async function loadPost() {
-    let query = db
+    const result = await db
       .from("posts")
       .select("*")
-      .eq("status", "published");
-
-    if (postId) {
-      query = query.eq("id", postId);
-    } else {
-      query = query.order("created_at", { ascending: false }).limit(1);
-    }
-
-    const result = await query.maybeSingle();
+      .eq("id", postId)
+      .eq("status", "published")
+      .maybeSingle();
 
     if (result.error || !result.data) {
-      $("p3-status").textContent = postId
-        ? "Article not found or unavailable."
-        : "No published articles are available yet.";
+      $("p3-status").textContent =
+        "Article not found or unavailable.";
       return false;
     }
 
     post = result.data;
-    postId = post.id;
 
     return true;
   }
@@ -214,6 +213,7 @@
 
     $("p3-content").innerHTML =
       safeContent(post.content);
+    window.RK_ARTICLE_ANIMATION?.run?.();
 
     $("p3-status").textContent = "";
 
