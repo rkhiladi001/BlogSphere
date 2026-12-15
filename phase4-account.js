@@ -781,83 +781,8 @@
   }
 
   // ---------------- ACCOUNT SECURITY: PASSWORD CHANGE ----------------
-
-  async function loadMpinStatus() {
-    const statusEl = $("p4-mpin-status");
-    const disableBtn = $("p4-mpin-disable");
-    if (!statusEl || !user) return;
-    try {
-      const { data, error } = await db
-        .from("user_mpin_security")
-        .select("is_enabled, updated_at")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (error) throw error;
-      if (data?.is_enabled) {
-        statusEl.textContent = "4-Digit MPIN is ENABLED. Your session and sensitive actions are protected.";
-        if (disableBtn) disableBtn.hidden = false;
-      } else {
-        statusEl.textContent = "4-Digit MPIN is currently NOT SET. Set a 4-digit PIN below to lock your app session and protect sensitive actions.";
-        if (disableBtn) disableBtn.hidden = true;
-      }
-    } catch (err) {
-      statusEl.textContent = "Run RK_BlogSphere_MPIN_Setup.sql in Supabase to activate 4-digit MPIN.";
-      if (disableBtn) disableBtn.hidden = true;
-    }
-  }
-
-  async function saveUserMpin(event) {
-    event.preventDefault();
-    const pin1 = ($("p4-mpin-new")?.value || "").trim();
-    const pin2 = ($("p4-mpin-confirm")?.value || "").trim();
-    if (!/^\d{4}$/.test(pin1)) {
-      securityMessage("p4-mpin-message", "MPIN must be exactly 4 numeric digits.", true);
-      return;
-    }
-    if (pin1 !== pin2) {
-      securityMessage("p4-mpin-message", "Both 4-digit MPIN entries must match.", true);
-      return;
-    }
-    if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
-      const ok = await window.RK_MPIN.confirmAction("updating your 4-digit MPIN");
-      if (!ok) return;
-    }
-    const btn = $("p4-mpin-save");
-    if (btn) btn.disabled = true;
-    try {
-      const { error } = await db.rpc("rkb_set_user_mpin", { p_mpin: pin1 });
-      if (error) throw error;
-      if (window.RK_MPIN && user?.id) window.RK_MPIN.markUnlocked(user.id);
-      $("p4-mpin-form")?.reset();
-      securityMessage("p4-mpin-message", "4-Digit MPIN saved and activated.");
-      await loadMpinStatus();
-    } catch (err) {
-      securityMessage("p4-mpin-message", "Could not save MPIN: " + (err.message || err), true);
-    } finally {
-      if (btn) btn.disabled = false;
-    }
-  }
-
-  async function disableUserMpin() {
-    if (window.RK_MPIN && typeof window.RK_MPIN.confirmAction === "function") {
-      const ok = await window.RK_MPIN.confirmAction("disabling your 4-digit MPIN");
-      if (!ok) return;
-    }
-    if (!confirm("Disable 4-digit MPIN app lock and action verification?")) return;
-    try {
-      const { error } = await db.rpc("rkb_disable_user_mpin");
-      if (error) throw error;
-      if (window.RK_MPIN) window.RK_MPIN.clearUnlock();
-      securityMessage("p4-mpin-message", "4-Digit MPIN disabled.");
-      await loadMpinStatus();
-    } catch (err) {
-      securityMessage("p4-mpin-message", "Could not disable MPIN: " + (err.message || err), true);
-    }
-  }
-
   async function changePassword(event) {
     event.preventDefault();
-    if (window.RK_MPIN && !(await window.RK_MPIN.confirmAction("changing your account password"))) return;
     const currentPassword = $("p4-current-password").value;
     const newPassword = $("p4-new-password").value;
     const confirmPassword = $("p4-confirm-password").value;
@@ -887,7 +812,6 @@
 
   // ---------------- ACCOUNT SECURITY: SELF-SERVICE DELETION ----------------
   async function deleteMyAccount() {
-    if (window.RK_MPIN && !(await window.RK_MPIN.confirmAction("permanently deleting your account"))) return;
     const phrase = $("p4-delete-confirm").value.trim();
     if (phrase !== "DELETE MY ACCOUNT") {
       securityMessage("p4-delete-message", 'Type exactly "DELETE MY ACCOUNT" to continue.', true);
@@ -970,8 +894,7 @@
         loadBookmarks(),
         loadComments(),
         loadNotifications(),
-        loadMfaFactors(),
-        loadMpinStatus()
+        loadMfaFactors()
       ]);
 
     } catch (error) {
@@ -991,8 +914,6 @@
   $("p4-mfa-enable")?.addEventListener("click", beginMfaEnrollment);
   $("p4-mfa-verify")?.addEventListener("click", verifyMfaEnrollment);
   $("p4-mfa-cancel")?.addEventListener("click", cancelMfaEnrollment);
-  $("p4-mpin-form")?.addEventListener("submit", saveUserMpin);
-  $("p4-mpin-disable")?.addEventListener("click", disableUserMpin);
   $("p4-password-form")?.addEventListener("submit", changePassword);
   $("p4-delete-account")?.addEventListener("click", deleteMyAccount);
 

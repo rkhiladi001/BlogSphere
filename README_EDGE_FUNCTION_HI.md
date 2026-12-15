@@ -28,20 +28,3 @@ Function पहले Supabase द्वारा उपलब्ध `SUPABASE_U
 4. यदि ठीक है, banner में Edge Function deployment की चेतावनी हटेगी; email, Auth verification, last sign-in और account status Auth response से भरेंगे।
 
 यदि deploy के बाद भी error हो, Supabase Edge Functions → `rk-user-admin` → Logs में सबसे नया error देखें। Secret values कभी screenshot या chat में न भेजें; केवल error text भेजें।
-================================================================================
-FINAL UPDATE SUMMARY (HINDI)
-================================================================================
-- Website Logo Sync Fix: Logo upload aur save karne par header, footer, favicon,
-  aur brand images par naya logo turant apply hota hai aur localStorage cache ke
-  zariye page navigation par bhi barkarar rehta hai.
-- Super Admin Dedicated Sections: Verified Ticks (sabhi users ki list + alag-alag
-  animated tick logos + Super Admin permanent Gold Tick) aur Website
-  Maintenance Mode (ON/OFF controls + custom notice + Super Admin bypass)
-  alag-alag isolated sections mein kaam karte hain.
-- Media Gallery & Viewer: Super Admin role lock ke saath folder-only content
-  view, custom RK BlogSphere video player, swipe-gesture PDF book flip reader,
-  working fullscreen, aur landscape/portrait orientation support shamil hai.
-- Article Writing Studio & Permanent Username: Article aur cover page dono mein
-  photo/video upload, non-changeable unique username, aur username login
-  support shamil hai.
-================================================================================

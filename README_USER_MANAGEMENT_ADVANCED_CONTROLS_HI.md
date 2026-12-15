@@ -56,20 +56,3 @@ GitHub commit के बाद Netlify deployment complete होने दे�
 ## Validation status
 
 Local JavaScript syntax checks, login inline-script syntax, selected HTML parsing, TypeScript transpile syntax and ZIP integrity checks are included in this build process. Live Supabase Auth, Storage cleanup, RLS and actual email delivery have not been tested against your account from this environment. Supabase SQL and the Edge Function must be deployed in your project before the features become active.
-================================================================================
-FINAL UPDATE SUMMARY (HINDI)
-================================================================================
-- Website Logo Sync Fix: Logo upload aur save karne par header, footer, favicon,
-  aur brand images par naya logo turant apply hota hai aur localStorage cache ke
-  zariye page navigation par bhi barkarar rehta hai.
-- Super Admin Dedicated Sections: Verified Ticks (sabhi users ki list + alag-alag
-  animated tick logos + Super Admin permanent Gold Tick) aur Website
-  Maintenance Mode (ON/OFF controls + custom notice + Super Admin bypass)
-  alag-alag isolated sections mein kaam karte hain.
-- Media Gallery & Viewer: Super Admin role lock ke saath folder-only content
-  view, custom RK BlogSphere video player, swipe-gesture PDF book flip reader,
-  working fullscreen, aur landscape/portrait orientation support shamil hai.
-- Article Writing Studio & Permanent Username: Article aur cover page dono mein
-  photo/video upload, non-changeable unique username, aur username login
-  support shamil hai.
-================================================================================

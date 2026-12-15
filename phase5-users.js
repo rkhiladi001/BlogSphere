@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const cfg = window.BLOGSPHERE_CONFIG || {};
   const roles = ["reader", "contributor", "author", "editor", "admin", "super_admin"];
-  const state = { db: null, users: [], activities: [], actorId: "", busy: false, profileFallback: false };
+  const state = { db: null, users: [], activities: [], actorId: "", busy: false, profileFallback: false, edgeError: "" };
 
   function setText(id, value) { const el = $(id); if (el) el.textContent = String(value ?? ""); return el; }
   function bind(id, eventName, handler) { const el = $(id); if (el) el.addEventListener(eventName, handler); return el; }
@@ -76,7 +76,7 @@
         state.activities = [];
         const activityBody = $("umActivityRows");
         if (activityBody) activityBody.innerHTML = '<tr><td colspan="4">Activity history is available after the rk-user-admin Edge Function is deployed.</td></tr>';
-        notify(`${state.users.length} profile(s) loaded. Auth status and management actions need the Supabase Edge Function deployment.`, "warning");
+        notify(`${state.users.length} profile(s) loaded. Secure actions are unavailable. Edge Function response: ${state.edgeError || "unknown deployment error"}`, "warning");
       } else {
         await loadActivity();
         notify(`${state.users.length} user account(s) loaded.`, "success");
@@ -90,8 +90,10 @@
     try {
       const result = await callAdmin("list_users");
       state.profileFallback = false;
+      state.edgeError = "";
       state.users = Array.isArray(result.users) ? result.users : [];
     } catch (edgeError) {
+      state.edgeError = edgeError?.message || String(edgeError);
       // Safe fallback: profiles RLS grants directory access only to Super Admin.
       // It deliberately does not invent Auth-only facts such as sign-in/verification/ban status.
       const { data, error } = await state.db.from("profiles")
@@ -152,7 +154,7 @@
           <button class="um-mini-btn ${isSuspended ? "" : "danger"}" type="button" data-status="${escapeHTML(user.id)}" ${isSelf || role === "super_admin" || state.profileFallback ? "disabled" : ""}>${isSuspended ? "Activate" : "Suspend"}</button>
           <button class="um-mini-btn" type="button" data-enabled="${escapeHTML(user.id)}" ${isSelf || role === "super_admin" || state.profileFallback ? "disabled" : ""}>${isEnabled ? "Disable" : "Enable"}</button>
           ${authKnown && !verified ? `<button class="um-mini-btn" type="button" data-verify="${escapeHTML(user.id)}">Verify email</button>` : ""}
-          <button class="um-mini-btn" type="button" data-reset="${escapeHTML(user.id)}" ${!user.email || state.profileFallback ? "disabled" : ""}>Reset password</button>
+          <button class="um-mini-btn" type="button" data-reset="${escapeHTML(user.id)}" ${!user.email ? "disabled" : ""}>Reset password</button>
           <button class="um-mini-btn danger" type="button" data-delete="${escapeHTML(user.id)}" ${isSelf || state.profileFallback ? "disabled" : ""}>Delete account</button>
         </div></td>
       </tr>`;
@@ -277,7 +279,12 @@ Type exactly: ${expected}`);
     try {
       const { error } = await state.db.auth.resetPasswordForEmail(user.email, { redirectTo:`${location.origin}/reset-password.html` });
       if (error) throw error;
-      await callAdmin("record_activity", { activity_action:"password_reset_requested", target_user_id:userId, details:{email:user.email} });
+      // Password reset is a Supabase Auth client action and remains available
+      // even while the privileged Edge Function is offline. Audit is best-effort.
+      if (!state.profileFallback) {
+        try { await callAdmin("record_activity", { activity_action:"password_reset_requested", target_user_id:userId, details:{email:user.email} }); }
+        catch (auditError) { console.warn("Password reset audit could not be saved:", auditError); }
+      }
       notify(`Password reset email request submitted for ${user.email}.`, "success");
     } catch (error) { notify("Password reset request failed: " + error.message, "error"); }
   }

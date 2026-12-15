@@ -213,7 +213,6 @@
 
     $("p3-content").innerHTML =
       safeContent(post.content);
-    window.RK_ARTICLE_ANIMATION?.run?.();
 
     $("p3-status").textContent = "";
 
