@@ -1,0 +1,24 @@
+RK BLOGSPHERE — SOCIAL CONNECT INTEGRATION (PHASE 1–2)
+
+This package is based on RK_BlogSphere_Complete_Source_Maintenance_Separate_Section.zip.
+It adds the Phase 1 Profile/Follow and Phase 2 one-to-one Private Chat frontend files,
+adds navigation links, and preserves the dedicated Gallery Video Player update.
+
+IMPORTANT
+- Existing website files are retained; this is a merged full-source archive.
+- Phase 1–6 SQL was run separately by the site owner in Supabase.
+- This package includes frontend pages for Phase 1 and Phase 2 only.
+- Group Chat, Social Feed, Notifications UI, Admin/Moderation UI, block enforcement,
+  private-profile RLS hardening, and Storage policies still require implementation/testing.
+- The Phase 3–6 SQL previously run does not by itself create those frontend screens.
+- Back up the current GitHub repository before replacing files. Compare/merge before upload.
+
+FILES ADDED
+- social-connect.html / .css / .js
+- social-chat.html / .css / .js
+- Phase 1 and Phase 2 SQL setup files and Hindi installation guides
+
+PRESERVED
+- All files from the base complete source archive
+- Latest dedicated Gallery Video Player files
+- Existing Articles, Gallery, Login/Signup, Admin and site management modules
