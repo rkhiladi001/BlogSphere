@@ -1644,6 +1644,29 @@ async function saveHomePoster() {
   }
 }
 
+function setupVaultPinInputs() {
+  const inputs = Array.from(document.querySelectorAll(".p5-vault-pin-digit"));
+  inputs.forEach((input, index) => {
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(-1);
+      if (input.value && inputs[index + 1]) inputs[index + 1].focus();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Backspace" && !input.value && inputs[index - 1]) inputs[index - 1].focus();
+      if (event.key === "ArrowLeft" && inputs[index - 1]) { event.preventDefault(); inputs[index - 1].focus(); }
+      if (event.key === "ArrowRight" && inputs[index + 1]) { event.preventDefault(); inputs[index + 1].focus(); }
+    });
+    input.addEventListener("paste", event => {
+      const pasted = (event.clipboardData || window.clipboardData)?.getData("text") || "";
+      const digits = pasted.replace(/\D/g, "").slice(0, VAULT_PIN_LENGTH);
+      if (!digits) return;
+      event.preventDefault();
+      inputs.forEach((field, i) => { field.value = digits[i] || ""; });
+      inputs[Math.min(digits.length, VAULT_PIN_LENGTH) - 1]?.focus();
+    });
+  });
+}
+
 function normalizeFooterBlocks(raw) {
   let list = raw;
   if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
@@ -2336,6 +2359,7 @@ function lockAdminMpinNow() {
 /* START */
 
 window.saveHomePoster = saveHomePoster;
+window.setupVaultPinInputs = setupVaultPinInputs;
 initialize();
 
 })();
