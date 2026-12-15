@@ -791,6 +791,45 @@ Refresh Logs
       </div>
     </article>
 
+
+    <!-- FC 14: WEBSITE SOCIAL MEDIA PAGES WITH ORIGINAL LOGOS -->
+    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0ea5e9;--fc-tint:#f0f9ff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 14 · Social Media Pages</span>
+          <span class="p5-fc-state" id="rkFcStateSocial">Footer Badges</span>
+          <span class="p5-fc-icon">🌐</span>
+        </div>
+        <h3>Website Social Media Pages (Original Brand Logos)</h3>
+        <p class="rk-fc-desc">Website ke footer mein show hone wale social media pages add, edit ya remove karein — har platform ke original logo ke saath.</p>
+        <div class="p5-ads-editor-grid">
+          <label>Platform
+            <select id="p5SocialPlatform">
+              <option value="facebook">Facebook (Original Blue Logo)</option>
+              <option value="instagram">Instagram (Original Gradient Logo)</option>
+              <option value="youtube">YouTube (Original Red Play Logo)</option>
+              <option value="x">X / Twitter (Original Logo)</option>
+              <option value="linkedin">LinkedIn (Original Blue IN Logo)</option>
+              <option value="telegram">Telegram (Original Sky Plane Logo)</option>
+              <option value="whatsapp">WhatsApp (Original Green Logo)</option>
+              <option value="github">GitHub (Original Mark Logo)</option>
+            </select>
+          </label>
+          <label>Page Title / Handle<input id="p5SocialLabel" maxlength="60" placeholder="e.g. RK BlogSphere Official"></label>
+          <label>Social Page URL<input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://instagram.com/rkblogsphere"></label>
+          <div style="display:flex;align-items:flex-end;">
+            <button class="btn" id="p5AddSocialPage" type="button" style="width:100%;">＋ Add Social Page</button>
+          </div>
+        </div>
+        <div id="p5SocialPagesList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No social media pages added yet.</p></div>
+      </div>
+      <div class="p5-link-save-row">
+        <small>Displays with original platform SVG logos in the footer across all pages.</small>
+        <button class="btn" id="p5SaveSocialPages" type="button">Save Social Media Pages</button>
+        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
+      </div>
+    </article>
+
   </div>
 </section>
 
@@ -963,34 +1002,17 @@ Refresh Logs
       </div>
     </form>
     <p id="p5MpinMessage" role="status" aria-live="polite" style="margin-top:10px;font-weight:600;"></p>
-
-    <details style="margin-top:16px;padding:14px;border-radius:14px;background:#f8fbff;border:1px solid #dbe6f8;">
-      <summary style="cursor:pointer;font-weight:800;color:#1d4ed8;font-size:13.5px;">🔑 Forgot 4-Digit MPIN? Change MPIN Using Account Password</summary>
-      <div style="max-width:440px;margin-top:12px;">
-        <label for="p5ForgotMpinPassword">Confirm Your Account Password</label>
-        <input id="p5ForgotMpinPassword" type="password" autocomplete="current-password" placeholder="Enter login password">
-        <label for="p5ForgotMpinNew" style="margin-top:10px;display:block;">New 4-Digit MPIN</label>
-        <input id="p5ForgotMpinNew" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Enter new 4 digits">
-        <label for="p5ForgotMpinConfirm" style="margin-top:10px;display:block;">Confirm New 4-Digit MPIN</label>
-        <input id="p5ForgotMpinConfirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter new 4 digits">
-        <button id="p5ForgotMpinSubmit" class="btn" type="button" style="margin-top:12px;">Change Forgotten MPIN</button>
-        <p id="p5ForgotMpinMsg" role="status" aria-live="polite" style="margin-top:8px;font-weight:700;"></p>
-      </div>
-    </details>
   </div>
 </section>
 
 <!-- ADVERTISEMENT STUDIO (DEDICATED SECTION) -->
 <section id="p5-ads" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#2e1065 0%,#6d28d9 55%,#c026d3 100%);">
+  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#3b0764 0%,#7e22ce 55%,#c026d3 100%);">
     <div>
-      <h2>📢 Rebuilt Advertisement Flash Card Studio</h2>
-      <p>Create, preview, upload, and publish popup flash card ads with custom card themes and auto-close countdown timers.</p>
+      <h2>📢 Advertisement &amp; Monetization Studio</h2>
+      <p>Create, preview, upload, and publish image banners, video promos, or Google AdSense units across all website placements.</p>
     </div>
-    <div style="display:flex;gap:10px;flex-wrap:wrap;">
-      <button id="p5PreviewAdPopupBtn" class="btn" style="background:#fef08a;color:#1e1b4b;font-weight:800;" type="button">▶ Test Popup Preview</button>
-      <button id="p5RefreshAdsBtn" class="btn" style="background:#ffffff;color:#2e1065;font-weight:800;" type="button">↻ Refresh Ads</button>
-    </div>
+    <button id="p5RefreshAdsBtn" class="btn" style="background:#fff;color:#3b0764;font-weight:800;" type="button">↻ Refresh Ads</button>
   </div>
 
   <div class="p5-stats" style="margin-bottom:18px;">
@@ -1000,95 +1022,70 @@ Refresh Logs
   </div>
 
   <div class="p5-flash-grid">
-    <article class="p5-flash-card is-wide" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
-      <div>
-        <div class="p5-fc-head">
-          <span class="p5-fc-badge">Flash Card Builder</span>
-          <span class="p5-fc-state" id="rkFcStateAdBuilder">Popup + Timer</span>
-          <span class="p5-fc-icon">📣</span>
-        </div>
-        <h3 id="p5AdsTitle">Create / Configure Popup Flash Card Ad</h3>
-        <p class="rk-fc-desc">Ad title, media (image, video, ya AdSense), flash card design, aur auto-close timer (seconds) set karein.</p>
+    <article class="p5-flash-card is-wide" style="--fc-accent:#9333ea;--fc-tint:#faf5ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Create New Ad</span><span class="p5-fc-icon">➕</span></div>
+      <h3 id="p5AdsTitle">Configure Advertisement Unit</h3>
+      <p>Choose ad format and placement slot. Upload media directly or paste an HTTPS URL.</p>
 
-        <div class="p5-ads-editor-grid">
-          <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="e.g. Special Launch Offer"></label>
-          <label>Ad Format
-            <select id="p5AdType">
-              <option value="image">Image / Banner Ad</option>
-              <option value="video">Video Advertisement</option>
-              <option value="adsense">Google AdSense</option>
-            </select>
-          </label>
-          <label>Page Placement
-            <select id="p5AdPlacement">
-              <option value="all">All Pages</option>
-              <option value="home">Homepage Only</option>
-              <option value="header">Header / Top Flow</option>
-              <option value="article">Articles &amp; Reader</option>
-              <option value="footer">Footer Flow</option>
-            </select>
-          </label>
-          <label>Flash Card Style
-            <select id="p5AdCardStyle">
-              <option value="glass-card">Glass Frost Flash Card</option>
-              <option value="royal-card">Royal Blue Flash Card</option>
-              <option value="neon-flash">Cyber Neon Flash Card</option>
-              <option value="gold-flash">Champagne Gold Flash Card</option>
-              <option value="minimal-card">Clean Light Flash Card</option>
-            </select>
-          </label>
-          <label>Auto-Close Timer (Seconds)
-            <input id="p5AdTimerSec" type="number" min="0" max="120" step="1" value="8" placeholder="8 (0 = manual close)">
-          </label>
-          <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish immediately</label>
-        </div>
-
-        <div id="p5ImageAdFields" class="p5-ads-detail-grid" style="margin-top:12px;">
-          <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
-          <label>Upload Image File<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
-          <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF · Max 10 MB</small></div>
-          <label>Image Alt Text<input id="p5AdAlt" maxlength="140" placeholder="Short description"></label>
-        </div>
-
-        <div id="p5VideoAdFields" class="p5-ads-detail-grid" style="margin-top:12px;" hidden>
-          <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
-          <label>Upload Video File<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
-          <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM, MOV · Max 50 MB</small></div>
-          <label>Video Description<input id="p5AdVideoAlt" maxlength="140" placeholder="Short video caption"></label>
-        </div>
-
-        <div id="p5AdSenseFields" class="p5-ads-detail-grid" style="margin-top:12px;" hidden>
-          <label>AdSense Client ID<input id="p5AdsenseClient" maxlength="50" placeholder="ca-pub-1234567890123456"></label>
-          <label>AdSense Slot ID<input id="p5AdsenseSlot" maxlength="30" placeholder="1234567890"></label>
-        </div>
-
-        <div id="p5AdTargetFields" style="margin-top:12px;">
-          <label>Sponsor / Destination Link (Optional HTTPS)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-        </div>
+      <div class="p5-ads-editor-grid">
+        <label>Ad Title<input id="p5AdTitle" maxlength="100" placeholder="Example: Partner Banner"></label>
+        <label>Ad Type
+          <select id="p5AdType">
+            <option value="image">Image / Banner Ad</option>
+            <option value="video">Video Advertisement</option>
+            <option value="adsense">Google AdSense</option>
+          </select>
+        </label>
+        <label>Placement Slot
+          <select id="p5AdPlacement">
+            <option value="header">Below Header / Ticker Bar</option>
+            <option value="home">Homepage (After Hero Poster)</option>
+            <option value="article">Articles &amp; Reader Page</option>
+            <option value="footer">Above Website Footer</option>
+          </select>
+        </label>
+        <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish immediately</label>
       </div>
 
-      <div class="p5-link-save-row" style="margin-top:14px;">
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button class="btn" id="p5AddAd" type="button">＋ Add to Flash Card Queue</button>
-          <button class="btn" id="p5SaveAds" type="button">Save &amp; Publish Advertisements</button>
-        </div>
-        <p id="p5AdsStatusMsg" role="status" aria-live="polite" style="font-weight:700;margin:0;"></p>
+      <div id="p5ImageAdFields" class="p5-ads-detail-grid">
+        <label>Image URL (HTTPS)<input id="p5AdImageUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
+        <label>Upload Image File<input id="p5AdImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdImage" type="button">Upload Image</button><small>PNG, JPG, WEBP, GIF, AVIF · Max 10 MB</small></div>
+        <label>Banner Alt / Description<input id="p5AdAlt" maxlength="140" placeholder="Describe the banner"></label>
       </div>
+
+      <div id="p5VideoAdFields" class="p5-ads-detail-grid" hidden>
+        <label>Video URL (HTTPS)<input id="p5AdVideoUrl" type="url" inputmode="url" placeholder="https://... or upload below"></label>
+        <label>Upload Video File<input id="p5AdVideoFile" type="file" accept="video/mp4,video/webm,video/quicktime"></label>
+        <div class="p5-ads-upload-action"><button class="btn secondary" id="p5UploadAdVideo" type="button">Upload Video</button><small>MP4, WEBM, MOV · Max 50 MB</small></div>
+        <label>Video Description<input id="p5AdVideoAlt" maxlength="140" placeholder="Describe the video ad"></label>
+      </div>
+
+      <div id="p5AdTargetFields" class="p5-ads-detail-grid">
+        <label>Click-Through Destination URL (optional)<input id="p5AdTargetUrl" type="url" inputmode="url" placeholder="https://advertiser.example"></label>
+      </div>
+
+      <div id="p5AdSenseFields" class="p5-ads-detail-grid" hidden>
+        <label>AdSense Publisher ID<input id="p5AdsenseClient" placeholder="ca-pub-1234567890123456"></label>
+        <label>AdSense Ad Slot ID<input id="p5AdsenseSlot" placeholder="1234567890" inputmode="numeric"></label>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <button class="btn" id="p5AddAd" type="button">＋ Add to Queue</button>
+        <button class="btn" id="p5SaveAds" type="button" style="background:linear-gradient(135deg,#16a34a,#15803d);">✓ Publish &amp; Save All Ads</button>
+      </div>
+      <p id="p5AdsStatusMsg" role="status" aria-live="polite" style="margin-top:10px;font-weight:700;"></p>
     </article>
 
-    <article class="p5-flash-card is-wide" style="--fc-accent:#0284c7;--fc-tint:#f0f9ff;">
-      <div>
-        <div class="p5-fc-head">
-          <span class="p5-fc-badge">Configured Flash Cards</span>
-          <span class="p5-fc-icon">🗂️</span>
-        </div>
-        <h3>Active &amp; Saved Advertisement Cards</h3>
-        <p class="rk-fc-desc">Yahan sabhi configured ads unke card design aur auto-close timer ke saath dikhte hain.</p>
-        <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
-      </div>
+    <article class="p5-flash-card is-wide" style="--fc-accent:#7c3aed;--fc-tint:#f5f3ff;">
+      <div class="p5-fc-head"><span class="p5-fc-badge">Active &amp; Queued Campaigns</span><span class="p5-fc-icon">📋</span></div>
+      <h3>Configured Advertisements</h3>
+      <div id="p5AdsList" class="p5-ads-list"><p class="p5-muted">No advertisements configured yet.</p></div>
     </article>
   </div>
 </section>
+
+<!-- SYSTEM -->
 
 <section id="p5-system" class="p5-section" hidden>
 
@@ -1127,8 +1124,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-final-complete-v18"></script>
+<script src="phase5-admin.js?v=20261215-footer-social-logos-v17"></script>
 
-<script src="common-header.js?v=20261215-final-complete-v18"></script>
+<script src="common-header.js?v=20261215-footer-social-logos-v17"></script>
 </body>
 </html>

@@ -264,7 +264,6 @@ function setupEvents() {
   bind("p5MpinForm", "submit", saveAdminMpin);
   bind("p5MpinDisable", "click", disableAdminMpin);
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
-  bind("p5ForgotMpinSubmit", "click", changeForgotAdminMpin);
   bind("p5LoadSettings", "click", loadSettings);
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
@@ -272,6 +271,14 @@ function setupEvents() {
   bind("p5SaveHomePoster", "click", saveHomePoster);
   bind("p5AddFooterBlock", "click", addFooterBlock);
   bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
+  bind("p5AddSocialPage", "click", addSocialPage);
+  bind("p5SaveSocialPages", "click", saveSocialPages);
+  $("p5SocialPagesList")?.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-social-remove]");
+    if (!btn) return;
+    footerSocialPages.splice(Number(btn.dataset.socialRemove), 1);
+    renderSocialPagesEditor();
+  });
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
@@ -296,21 +303,6 @@ function setupEvents() {
   bind("p5UploadAdVideo", "click", () => uploadAdMedia("video"));
   bind("p5AddAd", "click", addSiteAd);
   bind("p5SaveAds", "click", saveSiteAds);
-  bind("p5PreviewAdPopupBtn", "click", () => {
-    const sample = siteAds.find(a => a.enabled !== false) || siteAds[0] || {
-      id: "preview-sample",
-      title: "RK BlogSphere Flash Card Offer",
-      type: "image",
-      placement: "all",
-      card_style: $("p5AdCardStyle")?.value || "glass-card",
-      auto_close_sec: Number($("p5AdTimerSec")?.value ?? 8) || 8,
-      enabled: true,
-      image_url: "rk-blogspheere-logo.png",
-      target_url: "https://rkblogsphere.netlify.app"
-    };
-    try { sessionStorage.removeItem("rkb_popup_ad_closed_" + sample.id); } catch (_) {}
-    if (window.RK_ADS?.preview) window.RK_ADS.preview(sample);
-  });
   bind("p5RefreshAdsBtn", "click", async () => { await loadSettings(); const st = $("p5AdsStatusMsg"); if (st) { st.style.color = "#15803d"; st.textContent = "Advertisements reloaded."; } });
   bind("p5AdsList", "click", handleSiteAdListAction);
   bind("p5TickerItemsList", "click", event => {
@@ -1236,6 +1228,19 @@ function renderLogs() {
 
 /* SETTINGS */
 
+const uiThemes = [
+  { id: "classic", name: "Royal Classic", desc: "Clean daylight white & royal blue", bg: "#f7f8fc", surface: "#ffffff", primary: "#1d4ed8", text: "#172033" },
+  { id: "dark", name: "Midnight Obsidian", desc: "Sleek dark slate & luminous blue", bg: "#0f172a", surface: "#1e293b", primary: "#38bdf8", text: "#f1f5f9" },
+  { id: "ocean", name: "Ocean Breeze", desc: "Coastal aqua tint & deep teal", bg: "#e6f6fa", surface: "#ffffff", primary: "#0891b2", text: "#133447" },
+  { id: "forest", name: "Emerald Forest", desc: "Botanical mint & rich green", bg: "#ecf7ee", surface: "#ffffff", primary: "#15803d", text: "#143322" },
+  { id: "sunset", name: "Sunset Coral", desc: "Warm peach glow & coral orange", bg: "#fff3eb", surface: "#ffffff", primary: "#ea580c", text: "#431d12" },
+  { id: "royal", name: "Imperial Purple", desc: "Luxury lavender & deep violet", bg: "#f3efff", surface: "#ffffff", primary: "#6d28d9", text: "#271a45" },
+  { id: "rose", name: "Rose Velvet", desc: "Soft blush surface & crimson rose", bg: "#fff1f5", surface: "#ffffff", primary: "#be185d", text: "#48182e" },
+  { id: "minimal", name: "Nordic Minimal", desc: "Studio monochrome & crisp ink", bg: "#f4f4f5", surface: "#ffffff", primary: "#27272a", text: "#18181b" },
+  { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
+  { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
+];
+
 async function saveSiteSetting(key,value){
   const {error}=await db.from("site_settings").upsert({key,value},{onConflict:"key"});
   if(error)throw error;
@@ -1308,10 +1313,6 @@ function addPublicLink() {
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
-    settings.public_links = publicLinks;
-    try { localStorage.setItem("rkb_cached_public_links", JSON.stringify(publicLinks)); } catch (_) {}
-    if ($("rkFcFbLinks")) $("rkFcFbLinks").textContent = "Useful links saved & published to footer ✓";
-    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
 }
@@ -1398,191 +1399,32 @@ function normalizeSiteAds(value) {
   let rows = value;
   if (typeof rows === "string") { try { rows = JSON.parse(rows || "[]"); } catch { rows = []; } }
   if (!Array.isArray(rows)) return [];
-  const validCards = ["glass-card", "royal-card", "neon-flash", "gold-flash", "minimal-card"];
-  const validPlaces = ["all", "header", "home", "article", "footer"];
   return rows.filter(item => item && typeof item === "object" && typeof item.title === "string")
     .slice(0, 20)
-    .map(item => {
-      const rawSec = Number(item.auto_close_sec ?? 8);
-      return {
-        id: String(item.id || `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80),
-        title: item.title.trim().slice(0, 100),
-        type: ["image", "video", "adsense"].includes(item.type) ? item.type : "image",
-        placement: validPlaces.includes(item.placement) ? item.placement : "all",
-        card_style: validCards.includes(item.card_style) ? item.card_style : "glass-card",
-        auto_close_sec: Number.isFinite(rawSec) ? Math.max(0, Math.min(120, Math.floor(rawSec))) : 8,
-        enabled: item.enabled !== false,
-        image_url: String(item.image_url || "").slice(0, 2000),
-        media_url: String(item.media_url || "").slice(0, 2000),
-        target_url: String(item.target_url || "").slice(0, 2000),
-        alt: String(item.alt || "").slice(0, 140),
-        adsense_client: String(item.adsense_client || "").slice(0, 50),
-        adsense_slot: String(item.adsense_slot || "").slice(0, 30)
-      };
-    });
+    .map(item => ({
+      id: String(item.id || `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).slice(0, 80),
+      title: item.title.trim().slice(0, 100),
+      type: ["image", "video", "adsense"].includes(item.type) ? item.type : "image",
+      placement: ["header", "home", "article", "footer"].includes(item.placement) ? item.placement : "header",
+      enabled: item.enabled !== false,
+      image_url: String(item.image_url || "").slice(0, 2000),
+      media_url: String(item.media_url || "").slice(0, 2000),
+      target_url: String(item.target_url || "").slice(0, 2000),
+      alt: String(item.alt || "").slice(0, 140),
+      adsense_client: String(item.adsense_client || "").slice(0, 50),
+      adsense_slot: String(item.adsense_slot || "").slice(0, 30)
+    }));
 }
 
 function toggleAdTypeFields() {
   const type = $("p5AdType")?.value || "image";
-  if ($("p5ImageAdFields")) $("p5ImageAdFields").hidden = type !== "image";
-  if ($("p5VideoAdFields")) $("p5VideoAdFields").hidden = type !== "video";
-  if ($("p5AdSenseFields")) $("p5AdSenseFields").hidden = type !== "adsense";
-  if ($("p5AdTargetFields")) $("p5AdTargetFields").hidden = type === "adsense";
-}
-
-function validateAdUrl(raw, required) {
-  const clean = String(raw || "").trim();
-  if (!clean) {
-    if (required) throw new Error("Provide a valid HTTPS media URL or upload a file first.");
-    return "";
-  }
-  let parsed;
-  try { parsed = new URL(clean); } catch { throw new Error("Enter a valid URL starting with https://."); }
-  if (!["http:", "https:"].includes(parsed.protocol)) {
-    throw new Error("Only HTTP and HTTPS URLs are allowed.");
-  }
-  return parsed.href;
-}
-
-async function uploadAdMedia(kind) {
-  const isImage = kind === "image";
-  const fileInput = $(isImage ? "p5AdImageFile" : "p5AdVideoFile");
-  const urlInput = $(isImage ? "p5AdImageUrl" : "p5AdVideoUrl");
-  const file = fileInput?.files?.[0];
-  if (!file) {
-    message(`Select a ${isImage ? "banner image" : "promo video"} file first.`);
-    return;
-  }
-  const maxBytes = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
-  if (file.size <= 0 || file.size > maxBytes) {
-    message(`File size exceeds limit (${isImage ? "10 MB" : "50 MB"}).`);
-    return;
-  }
-  const ext = (file.name.split(".").pop() || (isImage ? "png" : "mp4")).toLowerCase().replace(/[^a-z0-9]/g, "") || (isImage ? "png" : "mp4");
-  const path = `ads/${kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  try {
-    message(`Uploading ${isImage ? "image" : "video"} advertisement...`);
-    const { error } = await db.storage.from("rk-ad-media").upload(path, file, { upsert: false, contentType: file.type });
-    if (error) throw error;
-    const pubUrl = db.storage.from("rk-ad-media").getPublicUrl(path).data?.publicUrl;
-    if (!pubUrl) throw new Error("Public URL could not be resolved.");
-    if (urlInput) urlInput.value = pubUrl;
-    message(`${isImage ? "Image" : "Video"} uploaded successfully! Click Add to Flash Card Queue.`);
-  } catch (err) {
-    message("Ad media upload failed: " + (err.message || err));
-  }
-}
-
-function buildAdFromForm() {
-  if (siteAds.length >= 20) throw new Error("Maximum 20 advertisements allowed.");
-  const title = ($("p5AdTitle")?.value || "").trim();
-  const type = $("p5AdType")?.value || "image";
-  const placement = $("p5AdPlacement")?.value || "all";
-  const cardStyle = $("p5AdCardStyle")?.value || "glass-card";
-  const rawTimer = Number($("p5AdTimerSec")?.value ?? 8);
-  const timerSec = Number.isFinite(rawTimer) ? Math.max(0, Math.min(120, Math.floor(rawTimer))) : 8;
-  const enabled = Boolean($("p5AdEnabled")?.checked ?? true);
-
-  if (!title) throw new Error("Enter an advertisement title.");
-  const ad = {
-    id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-    title,
-    type,
-    placement,
-    card_style: cardStyle,
-    auto_close_sec: timerSec,
-    enabled
-  };
-  if (type === "image") {
-    ad.image_url = validateAdUrl($("p5AdImageUrl")?.value, true);
-    ad.target_url = validateAdUrl($("p5AdTargetUrl")?.value, false);
-    ad.alt = ($("p5AdAlt")?.value || "").trim().slice(0, 140) || title;
-  } else if (type === "video") {
-    ad.media_url = validateAdUrl($("p5AdVideoUrl")?.value, true);
-    ad.target_url = validateAdUrl($("p5AdTargetUrl")?.value, false);
-    ad.alt = ($("p5AdVideoAlt")?.value || "").trim().slice(0, 140) || title;
-  } else if (type === "adsense") {
-    ad.adsense_client = ($("p5AdsenseClient")?.value || "").trim();
-    ad.adsense_slot = ($("p5AdsenseSlot")?.value || "").trim();
-    if (!/^ca-pub-\d{10,30}$/.test(ad.adsense_client)) throw new Error("Enter a valid AdSense Publisher ID (ca-pub-...).");
-    if (!/^\d{5,20}$/.test(ad.adsense_slot)) throw new Error("Enter a valid numeric AdSense Slot ID.");
-  }
-  return ad;
-}
-
-function addSiteAd() {
-  try {
-    const ad = buildAdFromForm();
-    siteAds.push(ad);
-    if ($("p5AdTitle")) $("p5AdTitle").value = "";
-    if ($("p5AdImageFile")) $("p5AdImageFile").value = "";
-    if ($("p5AdVideoFile")) $("p5AdVideoFile").value = "";
-    if ($("p5AdImageUrl")) $("p5AdImageUrl").value = "";
-    if ($("p5AdVideoUrl")) $("p5AdVideoUrl").value = "";
-    if ($("p5AdTargetUrl")) $("p5AdTargetUrl").value = "";
-    if ($("p5AdAlt")) $("p5AdAlt").value = "";
-    if ($("p5AdVideoAlt")) $("p5AdVideoAlt").value = "";
-    if ($("p5AdsenseClient")) $("p5AdsenseClient").value = "";
-    if ($("p5AdsenseSlot")) $("p5AdsenseSlot").value = "";
-    renderSiteAdsEditor();
-    const st = $("p5AdsStatusMsg");
-    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Flash card ad added to queue. Click Save & Publish Advertisements."; }
-  } catch (err) {
-    message("Ad validation: " + err.message);
-  }
-}
-
-async function handleSiteAdListAction(event) {
-  const toggleBtn = event.target.closest("[data-ad-toggle]");
-  const removeBtn = event.target.closest("[data-ad-remove]");
-  const previewBtn = event.target.closest("[data-ad-preview]");
-  if (previewBtn) {
-    const idx = Number(previewBtn.dataset.adPreview);
-    const targetAd = siteAds[idx];
-    if (targetAd && window.RK_ADS?.preview) {
-      try { sessionStorage.removeItem("rkb_popup_ad_closed_" + targetAd.id); } catch (_) {}
-      window.RK_ADS.preview(targetAd);
-    }
-    return;
-  }
-  if (toggleBtn) {
-    const idx = Number(toggleBtn.dataset.adToggle);
-    if (siteAds[idx]) {
-      siteAds[idx].enabled = !siteAds[idx].enabled;
-      renderSiteAdsEditor();
-      await saveSiteAds();
-    }
-  } else if (removeBtn) {
-    const idx = Number(removeBtn.dataset.adRemove);
-    siteAds.splice(idx, 1);
-    renderSiteAdsEditor();
-    await saveSiteAds();
-  }
-}
-
-async function saveSiteAds() {
-  const st = $("p5AdsStatusMsg");
-  try {
-    const pendingTitle = ($("p5AdTitle")?.value || "").trim();
-    if (pendingTitle) {
-      try {
-        const autoAd = buildAdFromForm();
-        siteAds.push(autoAd);
-        if ($("p5AdTitle")) $("p5AdTitle").value = "";
-      } catch (_) {}
-    }
-    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving popup flash card advertisements..."; }
-    await saveSiteSetting("site_ads", siteAds);
-    settings.site_ads = siteAds;
-    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(siteAds)); } catch (_) {}
-    renderSiteAdsEditor();
-    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
-    if (st) { st.style.color = "#15803d"; st.textContent = `Saved ${siteAds.length} popup flash card ad(s) successfully!`; }
-    message("Advertisements saved and published.");
-  } catch (err) {
-    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + err.message; }
-    message("Ad save error: " + err.message);
-  }
+  const isImage = type === "image";
+  const isVideo = type === "video";
+  const isAdsense = type === "adsense";
+  if ($("p5ImageAdFields")) $("p5ImageAdFields").hidden = !isImage;
+  if ($("p5VideoAdFields")) $("p5VideoAdFields").hidden = !isVideo;
+  if ($("p5AdSenseFields")) $("p5AdSenseFields").hidden = !isAdsense;
+  if ($("p5AdTargetFields")) $("p5AdTargetFields").hidden = isAdsense;
 }
 
 function renderSiteAdsEditor() {
@@ -1592,66 +1434,176 @@ function renderSiteAdsEditor() {
   setText("p5AdsPausedCount", siteAds.filter(a => !a.enabled).length);
   if (!host) return;
   if (!siteAds.length) {
-    host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add a popup flash card ad above.</p>';
+    host.innerHTML = '<p class="p5-muted">No advertisements configured yet. Add an image, video or AdSense unit above.</p>';
     return;
   }
-  const cardLabels = {
-    "glass-card": "Glass Frost",
-    "royal-card": "Royal Blue",
-    "neon-flash": "Cyber Neon",
-    "gold-flash": "Champagne Gold",
-    "minimal-card": "Clean Light"
-  };
-  const placeLabels = { all: "All Pages", header: "Header", home: "Homepage", article: "Articles", footer: "Footer" };
+  const placementNames = { header: "Below header", home: "Homepage", article: "Articles page", footer: "Above footer" };
+  const typeNames = { image: "Image banner", video: "Video advertisement", adsense: "Google AdSense" };
   host.innerHTML = siteAds.map((ad, index) => `
     <article class="p5-ad-row">
       <div class="p5-ad-row-main">
         <strong>${escapeHTML(ad.title)}</strong>
-        <span>${escapeHTML(ad.type.toUpperCase())} · ${escapeHTML(placeLabels[ad.placement] || ad.placement)} · Card: ${escapeHTML(cardLabels[ad.card_style] || ad.card_style)} · Timer: ${Number(ad.auto_close_sec) > 0 ? `${Number(ad.auto_close_sec)}s auto-close` : "Manual close"}</span>
+        <span>${escapeHTML(typeNames[ad.type] || "Image banner")} · ${escapeHTML(placementNames[ad.placement] || ad.placement)}</span>
       </div>
-      <span class="p5-ad-status ${ad.enabled ? "is-enabled" : "is-disabled"}">${ad.enabled ? "Active" : "Paused"}</span>
+      <span class="p5-ad-status ${ad.enabled ? "is-enabled" : "is-disabled"}">${ad.enabled ? "Enabled" : "Paused"}</span>
       <div class="p5-ad-row-actions">
-        <button type="button" class="btn secondary" data-ad-preview="${index}">Preview</button>
         <button type="button" class="btn secondary" data-ad-toggle="${index}">${ad.enabled ? "Pause" : "Enable"}</button>
         <button type="button" class="p5-remove-link" data-ad-remove="${index}">Remove</button>
       </div>
     </article>`).join("");
 }
 
-async function saveHomePoster() {
-  const chosen = document.querySelector('input[name="rkHomePoster"]:checked');
-  if (!chosen) { message("Choose a homepage poster design first."); return; }
+function validateAdUrl(value, required = false) {
+  const raw = String(value || "").trim();
+  if (!raw && !required) return "";
   try {
-    message("Saving homepage poster design...");
-    await saveSiteSetting("home_poster_design", chosen.value);
-    settings.home_poster_design = chosen.value;
-    message("Homepage poster design saved! Open index.html to see the poster and flipping logo.");
-  } catch (e) {
-    message("Poster save failed: " + e.message);
+    const url = new URL(raw);
+    if (url.protocol !== "https:") throw new Error();
+    return url.href;
+  } catch {
+    throw new Error("Enter a valid HTTPS URL.");
   }
 }
 
-function setupVaultPinInputs() {
-  const inputs = Array.from(document.querySelectorAll(".p5-vault-pin-digit"));
-  inputs.forEach((input, index) => {
-    input.addEventListener("input", () => {
-      input.value = input.value.replace(/\D/g, "").slice(-1);
-      if (input.value && inputs[index + 1]) inputs[index + 1].focus();
+async function uploadAdMedia(kind) {
+  const isImage = kind === "image";
+  const fileInput = $(isImage ? "p5AdImageFile" : "p5AdVideoFile");
+  const urlInput = $(isImage ? "p5AdImageUrl" : "p5AdVideoUrl");
+  const file = fileInput?.files?.[0];
+  if (!file) { message(`Choose an ${isImage ? "image" : "video"} file first.`); return; }
+
+  const allowed = isImage
+    ? { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "image/gif": "gif", "image/avif": "avif" }
+    : { "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" };
+  const maxBytes = isImage ? 10 * 1024 * 1024 : 50 * 1024 * 1024;
+  if (!allowed[file.type]) {
+    message(`Unsupported ${isImage ? "image" : "video"} format. Please choose ${isImage ? "PNG, JPG, WEBP, GIF or AVIF" : "MP4, WEBM or MOV"}.`);
+    return;
+  }
+  if (file.size <= 0 || file.size > maxBytes) {
+    message(`${isImage ? "Image" : "Video"} file must be smaller than ${isImage ? "10 MB" : "50 MB"}.`);
+    return;
+  }
+
+  try {
+    message(`Uploading ${isImage ? "image" : "video"}...`);
+    const { data: userData, error: userError } = await db.auth.getUser();
+    if (userError) throw userError;
+    const user = userData?.user;
+    if (!user) throw new Error("Please sign in again.");
+
+    let role = "";
+    const roleResult = await db.rpc("current_user_role");
+    if (!roleResult.error) role = String(roleResult.data || "").toLowerCase();
+    if (!role) {
+      const profileResult = await db.from("profiles").select("role").eq("id", user.id).maybeSingle();
+      if (profileResult.error) throw profileResult.error;
+      role = String(profileResult.data?.role || "").toLowerCase();
+    }
+    if (role !== "super_admin") throw new Error("Only Super Admin can upload advertisement media.");
+
+    const extension = allowed[file.type];
+    const path = `ads/${user.id}/${crypto.randomUUID()}.${extension}`;
+    const { error: uploadError } = await db.storage.from("rk-ad-media").upload(path, file, {
+      cacheControl: "3600",
+      upsert: false,
+      contentType: file.type
     });
-    input.addEventListener("keydown", event => {
-      if (event.key === "Backspace" && !input.value && inputs[index - 1]) inputs[index - 1].focus();
-      if (event.key === "ArrowLeft" && inputs[index - 1]) { event.preventDefault(); inputs[index - 1].focus(); }
-      if (event.key === "ArrowRight" && inputs[index + 1]) { event.preventDefault(); inputs[index + 1].focus(); }
-    });
-    input.addEventListener("paste", event => {
-      const pasted = (event.clipboardData || window.clipboardData)?.getData("text") || "";
-      const digits = pasted.replace(/\D/g, "").slice(0, VAULT_PIN_LENGTH);
-      if (!digits) return;
-      event.preventDefault();
-      inputs.forEach((field, i) => { field.value = digits[i] || ""; });
-      inputs[Math.min(digits.length, VAULT_PIN_LENGTH) - 1]?.focus();
-    });
-  });
+    if (uploadError) throw uploadError;
+
+    const publicUrl = db.storage.from("rk-ad-media").getPublicUrl(path).data?.publicUrl;
+    if (!publicUrl) throw new Error("Upload completed but public media URL could not be created.");
+    urlInput.value = publicUrl;
+    fileInput.value = "";
+    message(`${isImage ? "Image" : "Video"} uploaded. Its URL has been added to the advertisement form. Now press Add Advertisement and then Save Advertisements.`);
+  } catch (error) {
+    message(`${isImage ? "Image" : "Video"} upload failed: ${error.message}. Run the rk-ad-media bucket and policy section in RK_BlogSphere_Notifications_Running_Message_Ads_Setup.sql, then try again.`);
+  }
+}
+
+function addSiteAd() {
+  try {
+    if (siteAds.length >= 20) throw new Error("You can configure up to 20 advertisements.");
+    const title = $("p5AdTitle").value.trim();
+    const type = $("p5AdType").value;
+    const placement = $("p5AdPlacement").value;
+    if (!title) throw new Error("Enter an advertisement title.");
+    if (!["header", "home", "article", "footer"].includes(placement)) throw new Error("Choose a valid ad placement.");
+    const ad = {
+      id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      title,
+      type,
+      placement,
+      enabled: $("p5AdEnabled").checked
+    };
+    if (type === "image") {
+      ad.image_url = validateAdUrl($("p5AdImageUrl").value, true);
+      ad.target_url = validateAdUrl($("p5AdTargetUrl").value, false);
+      ad.alt = $("p5AdAlt").value.trim().slice(0, 140) || title;
+    } else if (type === "video") {
+      ad.media_url = validateAdUrl($("p5AdVideoUrl").value, true);
+      ad.target_url = validateAdUrl($("p5AdTargetUrl").value, false);
+      ad.alt = $("p5AdVideoAlt").value.trim().slice(0, 140) || title;
+    } else if (type === "adsense") {
+      ad.adsense_client = $("p5AdsenseClient").value.trim();
+      ad.adsense_slot = $("p5AdsenseSlot").value.trim();
+      if (!/^ca-pub-\d{10,30}$/.test(ad.adsense_client)) throw new Error("Enter a valid AdSense Publisher ID, for example ca-pub-1234567890123456.");
+      if (!/^\d{5,20}$/.test(ad.adsense_slot)) throw new Error("Enter a valid numeric AdSense Ad Slot ID.");
+    } else {
+      throw new Error("Choose a supported advertisement type.");
+    }
+    siteAds.push(ad);
+    $("p5AdTitle").value = "";
+    $("p5AdImageFile").value = "";
+    $("p5AdVideoFile").value = "";
+    $("p5AdImageUrl").value = "";
+    $("p5AdVideoUrl").value = "";
+    $("p5AdTargetUrl").value = "";
+    $("p5AdAlt").value = "";
+    $("p5AdVideoAlt").value = "";
+    $("p5AdsenseClient").value = "";
+    $("p5AdsenseSlot").value = "";
+    renderSiteAdsEditor();
+    message("Advertisement added. Press Save Advertisements to publish it.");
+  } catch (error) {
+    message("Ad validation: " + error.message);
+  }
+}
+
+async function handleSiteAdListAction(event) {
+  const toggle = event.target.closest("[data-ad-toggle]");
+  const remove = event.target.closest("[data-ad-remove]");
+  if (toggle) {
+    const index = Number(toggle.dataset.adToggle);
+    if (siteAds[index]) siteAds[index].enabled = !siteAds[index].enabled;
+    renderSiteAdsEditor();
+    await saveSiteAds();
+  } else if (remove) {
+    siteAds.splice(Number(remove.dataset.adRemove), 1);
+    renderSiteAdsEditor();
+    await saveSiteAds();
+  }
+}
+
+async function saveSiteAds() {
+  const st = $("p5AdsStatusMsg");
+  try {
+    // If user filled Ad Title & media URL/AdSense but forgot to click "+ Add to Queue", add it automatically!
+    const pendingTitle = $("p5AdTitle")?.value.trim();
+    if (pendingTitle) {
+      addSiteAd();
+    }
+    if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving advertisements..."; }
+    await saveSiteSetting("site_ads", siteAds);
+    settings.site_ads = siteAds;
+    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(siteAds)); } catch (_) {}
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    if (st) { st.style.color = "#15803d"; st.textContent = `Saved ${siteAds.length} advertisement(s) successfully! Active ads are now live on the website.`; }
+    message("Advertisements saved and published across the website!");
+  } catch (error) {
+    if (st) { st.style.color = "#dc2626"; st.textContent = "Save failed: " + error.message; }
+    message("Advertisement save failed: " + error.message);
+  }
 }
 
 function randomBytes(length) {
@@ -1800,6 +1752,29 @@ function getVaultPin() {
 
 function clearVaultPin() {
   document.querySelectorAll(".p5-vault-pin-digit").forEach(input => { input.value = ""; });
+}
+
+function setupVaultPinInputs() {
+  const inputs = Array.from(document.querySelectorAll(".p5-vault-pin-digit"));
+  inputs.forEach((input, index) => {
+    input.addEventListener("input", () => {
+      input.value = input.value.replace(/\D/g, "").slice(-1);
+      if (input.value && inputs[index + 1]) inputs[index + 1].focus();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key === "Backspace" && !input.value && inputs[index - 1]) inputs[index - 1].focus();
+      if (event.key === "ArrowLeft" && inputs[index - 1]) { event.preventDefault(); inputs[index - 1].focus(); }
+      if (event.key === "ArrowRight" && inputs[index + 1]) { event.preventDefault(); inputs[index + 1].focus(); }
+    });
+    input.addEventListener("paste", event => {
+      const pasted = (event.clipboardData || window.clipboardData)?.getData("text") || "";
+      const digits = pasted.replace(/\D/g, "").slice(0, VAULT_PIN_LENGTH);
+      if (!digits) return;
+      event.preventDefault();
+      inputs.forEach((field, i) => { field.value = digits[i] || ""; });
+      inputs[Math.min(digits.length, VAULT_PIN_LENGTH) - 1]?.focus();
+    });
+  });
 }
 
 function isMissingVaultSchema(error) {
@@ -2123,6 +2098,7 @@ async function handleVaultRecordAction(event) {
   }
 }
 
+
 function safeVaultExportName(value, fallback = "file") {
   const cleaned = String(value || fallback)
     .normalize("NFKC")
@@ -2421,6 +2397,13 @@ async function handleVaultFileAction(event) {
     else { vaultStatus("Source ZIP deleted."); await loadVaultFiles(); }
   }
 }
+
+
+const VAULT_MEDIA_MIME_BY_EXTENSION = {
+  jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp",
+  gif: "image/gif", avif: "image/avif", mp4: "video/mp4", webm: "video/webm",
+  mov: "video/quicktime", pdf: "application/pdf"
+};
 
 function getVaultMediaMime(file) {
   const supplied = String(file?.type || "").toLowerCase();
@@ -2850,32 +2833,6 @@ function downloadOpenedVaultMedia() {
   link.remove();
 }
 
-const uiThemes = [
-  { id: "classic", name: "Royal Classic", desc: "Clean daylight white & royal blue", bg: "#f7f8fc", surface: "#ffffff", primary: "#1d4ed8", text: "#172033" },
-  { id: "dark", name: "Midnight Obsidian", desc: "Sleek dark slate & luminous blue", bg: "#0f172a", surface: "#1e293b", primary: "#38bdf8", text: "#f1f5f9" },
-  { id: "ocean", name: "Ocean Breeze", desc: "Coastal aqua tint & deep teal", bg: "#e6f6fa", surface: "#ffffff", primary: "#0891b2", text: "#133447" },
-  { id: "forest", name: "Emerald Forest", desc: "Botanical mint & rich green", bg: "#ecf7ee", surface: "#ffffff", primary: "#15803d", text: "#143322" },
-  { id: "sunset", name: "Sunset Coral", desc: "Warm peach glow & coral orange", bg: "#fff3eb", surface: "#ffffff", primary: "#ea580c", text: "#431d12" },
-  { id: "royal", name: "Imperial Purple", desc: "Luxury lavender & deep violet", bg: "#f3efff", surface: "#ffffff", primary: "#6d28d9", text: "#271a45" },
-  { id: "rose", name: "Rose Velvet", desc: "Soft blush surface & crimson rose", bg: "#fff1f5", surface: "#ffffff", primary: "#be185d", text: "#48182e" },
-  { id: "minimal", name: "Nordic Minimal", desc: "Studio monochrome & crisp ink", bg: "#f4f4f5", surface: "#ffffff", primary: "#27272a", text: "#18181b" },
-  { id: "gold", name: "Champagne Gold", desc: "Warm ivory & metallic bronze", bg: "#fbf7ea", surface: "#ffffff", primary: "#a16207", text: "#3b2f14" },
-  { id: "neon", name: "Cyber Neon", desc: "Ultra-dark cyber & electric purple", bg: "#0d0e1a", surface: "#1a1c30", primary: "#a855f7", text: "#f8fafc" }
-];
-
-const homePosterThemes = [
-  { id: "royal-wave", name: "Royal Wave", desc: "Deep navy to electric royal blue", bg: "#0d2149", surface: "#1d4ed8", primary: "#60a5fa", text: "#ffffff" },
-  { id: "cosmic-aurora", name: "Cosmic Aurora", desc: "Indigo night & emerald aurora", bg: "#090d16", surface: "#312e81", primary: "#14b8a6", text: "#ffffff" },
-  { id: "sunset-horizon", name: "Sunset Horizon", desc: "Warm terracotta & amber glow", bg: "#7c2d12", surface: "#ea580c", primary: "#fbbf24", text: "#ffffff" },
-  { id: "emerald-pulse", name: "Emerald Pulse", desc: "Botanical emerald & mint radiance", bg: "#064e3b", surface: "#059669", primary: "#6ee7b7", text: "#ffffff" },
-  { id: "cyber-magenta", name: "Cyber Magenta", desc: "Ultraviolet & neon rose fusion", bg: "#1e1b4b", surface: "#7e22ce", primary: "#f472b6", text: "#ffffff" },
-  { id: "midnight-gold", name: "Midnight Gold", desc: "Obsidian black & warm bronze gold", bg: "#18181b", surface: "#422006", primary: "#f59e0b", text: "#fef3c7" },
-  { id: "ocean-depth", name: "Ocean Depth", desc: "Deep marine blue & cyan tide", bg: "#082f49", surface: "#0369a1", primary: "#22d3ee", text: "#ffffff" },
-  { id: "crimson-velvet", name: "Crimson Velvet", desc: "Rich burgundy & ruby highlights", bg: "#4c0519", surface: "#9f1239", primary: "#fda4af", text: "#ffffff" },
-  { id: "arctic-glass", name: "Arctic Glass", desc: "Cool slate steel & sky frost", bg: "#1e293b", surface: "#334155", primary: "#38bdf8", text: "#f8fafc" },
-  { id: "galaxy-indigo", name: "Galaxy Indigo", desc: "Deep space navy & starlight indigo", bg: "#0f172a", surface: "#4338ca", primary: "#a5b4fc", text: "#ffffff" }
-];
-
 function renderFaceThemeCards(containerId, inputName, selectedId) {
   const grid = $(containerId);
   if (!grid) return;
@@ -2894,6 +2851,19 @@ function renderFaceThemeCards(containerId, inputName, selectedId) {
     </label>
   `).join("");
 }
+
+const homePosterThemes = [
+  { id: "royal-wave", name: "Royal Wave", desc: "Deep navy to electric royal blue", bg: "#0d2149", surface: "#1d4ed8", primary: "#60a5fa", text: "#ffffff" },
+  { id: "cosmic-aurora", name: "Cosmic Aurora", desc: "Indigo night & emerald aurora", bg: "#090d16", surface: "#312e81", primary: "#14b8a6", text: "#ffffff" },
+  { id: "sunset-horizon", name: "Sunset Horizon", desc: "Warm terracotta & amber glow", bg: "#7c2d12", surface: "#ea580c", primary: "#fbbf24", text: "#ffffff" },
+  { id: "emerald-pulse", name: "Emerald Pulse", desc: "Botanical emerald & mint radiance", bg: "#064e3b", surface: "#059669", primary: "#6ee7b7", text: "#ffffff" },
+  { id: "cyber-magenta", name: "Cyber Magenta", desc: "Ultraviolet & neon rose fusion", bg: "#1e1b4b", surface: "#7e22ce", primary: "#f472b6", text: "#ffffff" },
+  { id: "midnight-gold", name: "Midnight Gold", desc: "Obsidian black & warm bronze gold", bg: "#18181b", surface: "#422006", primary: "#f59e0b", text: "#fef3c7" },
+  { id: "ocean-depth", name: "Ocean Depth", desc: "Deep marine blue & cyan tide", bg: "#082f49", surface: "#0369a1", primary: "#22d3ee", text: "#ffffff" },
+  { id: "crimson-velvet", name: "Crimson Velvet", desc: "Rich burgundy & ruby highlights", bg: "#4c0519", surface: "#9f1239", primary: "#fda4af", text: "#ffffff" },
+  { id: "arctic-glass", name: "Arctic Glass", desc: "Cool slate steel & sky frost", bg: "#1e293b", surface: "#334155", primary: "#38bdf8", text: "#f8fafc" },
+  { id: "galaxy-indigo", name: "Galaxy Indigo", desc: "Deep space navy & starlight indigo", bg: "#0f172a", surface: "#4338ca", primary: "#a5b4fc", text: "#ffffff" }
+];
 
 function setupThemePicker() {
   renderFaceThemeCards("p5ThemeGrid", "rkTheme", settings.ui_theme || "classic");
@@ -2915,6 +2885,19 @@ function setupThemePicker() {
         <span class="p5-face-desc">${escapeHTML(t.desc)}</span>
       </label>
     `).join("");
+  }
+}
+
+async function saveHomePoster() {
+  const chosen = document.querySelector('input[name="rkHomePoster"]:checked');
+  if (!chosen) { message("Choose a homepage poster design first."); return; }
+  try {
+    message("Saving homepage poster design...");
+    await saveSiteSetting("home_poster_design", chosen.value);
+    settings.home_poster_design = chosen.value;
+    message("Homepage poster design saved! Open index.html to see the poster and flipping logo.");
+  } catch (e) {
+    message("Poster save failed: " + e.message);
   }
 }
 
@@ -3200,6 +3183,109 @@ async function resetHeaderAppearance() {
   } catch (error) { message("Could not reset header design: " + error.message); }
 }
 
+
+let footerSocialPages = [];
+
+const RK_SOCIAL_META = {
+  facebook:  { name: "Facebook",  color: "#1877F2" },
+  instagram: { name: "Instagram", color: "#E1306C" },
+  youtube:   { name: "YouTube",   color: "#FF0000" },
+  x:         { name: "X",         color: "#0F172A" },
+  linkedin:  { name: "LinkedIn",  color: "#0A66C2" },
+  telegram:  { name: "Telegram",  color: "#26A5E4" },
+  whatsapp:  { name: "WhatsApp",  color: "#25D366" },
+  github:    { name: "GitHub",    color: "#181717" }
+};
+
+function rkOriginalSocialIconSvg(platform, size = 20) {
+  const p = String(platform || "facebook").toLowerCase();
+  if (p === "facebook") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M15.1 13.4l.4-2.7h-2.6V9c0-.7.4-1.5 1.5-1.5h1.2V5.2s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2H7.9v2.7h2.4V20h2.9v-6.6h1.9z" fill="#fff"/></svg>`;
+  }
+  if (p === "instagram") {
+    const gid = "rkIgGrad_" + Math.random().toString(36).slice(2, 7);
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gid}" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F58529"/><stop offset="50%" stop-color="#DD2A7B"/><stop offset="100%" stop-color="#8134AF"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#${gid})"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15.8" cy="8.2" r="1.1" fill="#fff"/></svg>`;
+  }
+  if (p === "youtube") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path d="M10 8.8l5.8 3.2L10 15.2V8.8z" fill="#fff"/></svg>`;
+  }
+  if (p === "linkedin") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.6 10.2v6.6H5.4v-6.6h2.2zm-1.1-3.1c.8 0 1.3.5 1.3 1.2 0 .7-.5 1.2-1.3 1.2-.8 0-1.3-.5-1.3-1.2 0-.7.5-1.2 1.3-1.2zm11.1 9.7v-3.7c0-2-1.1-2.9-2.5-2.9-1.1 0-1.7.6-2 1v-.9h-2.1c.1.6 0 6.6 0 6.6h2.1v-3.7c0-.2 0-.4.1-.5.2-.4.5-.8 1.2-.8.8 0 1.2.6 1.2 1.5v3.5h2.1z" fill="#fff"/></svg>`;
+  }
+  if (p === "telegram") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#26A5E4"/><path d="M17.4 7.3L5.6 11.8c-.8.3-.8.8-.1 1l3 1 7-4.4c.3-.2.6-.1.4.1l-5.7 5.1-.2 3c.3 0 .5-.1.7-.3l1.5-1.4 3.1 2.3c.6.3 1 .1 1.1-.5l2-9.4c.2-.8-.3-1.2-.9-.9z" fill="#fff"/></svg>`;
+  }
+  if (p === "whatsapp") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.6 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.4-3-2.8-.1-.2 0-.4.1-.5.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z" fill="#fff"/></svg>`;
+  }
+  if (p === "github") {
+    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#181717"/><path d="M12 6.2a6 6 0 0 0-1.9 11.7c.3.1.4-.1.4-.3v-1.2c-1.7.4-2.1-.6-2.2-1.1-.1-.2-.4-.8-.7-.9-.2-.1-.6-.5 0-.5.5 0 .9.5 1 .7.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.9.7.5-.1 1.1-.2 1.7-.2s1.2.1 1.7.2c1.3-.9 1.9-.7 1.9-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.5.6.5 1.3v1.9c0 .2.1.4.4.3A6 6 0 0 0 12 6.2z" fill="#fff"/></svg>`;
+  }
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
+}
+
+function normalizeSocialPages(raw) {
+  if (!Array.isArray(raw)) return [];
+  return raw.map(item => ({
+    platform: String(item?.platform || "facebook").toLowerCase(),
+    label: String(item?.label || RK_SOCIAL_META[String(item?.platform || "").toLowerCase()]?.name || "Social Page").trim().slice(0, 60),
+    url: String(item?.url || "").trim()
+  })).filter(item => /^https?:\/\//i.test(item.url)).slice(0, 12);
+}
+
+function renderSocialPagesEditor() {
+  const host = $("p5SocialPagesList");
+  if (!host) return;
+  if (!footerSocialPages.length) {
+    host.innerHTML = '<p class="p5-muted">No social media pages added yet.</p>';
+    return;
+  }
+  host.innerHTML = footerSocialPages.map((sp, idx) => {
+    const meta = RK_SOCIAL_META[sp.platform] || { name: sp.platform };
+    return `
+      <article class="p5-ad-row">
+        <div class="p5-ad-row-main" style="display:flex;align-items:center;gap:10px;">
+          ${rkOriginalSocialIconSvg(sp.platform, 24)}
+          <div>
+            <strong>${escapeHTML(sp.label || meta.name)}</strong>
+            <span>${escapeHTML(meta.name)} · ${escapeHTML(sp.url)}</span>
+          </div>
+        </div>
+        <button type="button" class="p5-remove-link" data-social-remove="${idx}">Remove</button>
+      </article>
+    `;
+  }).join("");
+}
+
+function addSocialPage() {
+  if (footerSocialPages.length >= 12) { message("Maximum 12 social media pages allowed."); return; }
+  const platform = ($("p5SocialPlatform")?.value || "facebook").toLowerCase();
+  const rawLabel = ($("p5SocialLabel")?.value || "").trim();
+  const url = ($("p5SocialUrl")?.value || "").trim();
+  if (!/^https?:\/\/.+/i.test(url)) {
+    message("Enter a valid social media page URL starting with https://");
+    return;
+  }
+  const meta = RK_SOCIAL_META[platform] || { name: "Social Page" };
+  footerSocialPages.push({ platform, label: rawLabel || meta.name, url });
+  if ($("p5SocialLabel")) $("p5SocialLabel").value = "";
+  if ($("p5SocialUrl")) $("p5SocialUrl").value = "";
+  renderSocialPagesEditor();
+}
+
+async function saveSocialPages() {
+  try {
+    message("Saving social media pages...");
+    await saveSiteSetting("footer_social_pages", footerSocialPages);
+    settings.footer_social_pages = footerSocialPages;
+    if ($("rkFcFbSocial")) $("rkFcFbSocial").textContent = "Social pages saved & live in footer ✓";
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    message("Footer social media pages saved!");
+  } catch (e) {
+    message("Social pages save failed: " + e.message);
+  }
+}
+
 async function loadSettings() {
   try {
     const {data:rows,error}=await db.from("site_settings").select("key,value");
@@ -3224,6 +3310,8 @@ async function loadSettings() {
     renderSiteAdsEditor();
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
+    footerSocialPages = normalizeSocialPages(settings.footer_social_pages || []);
+    renderSocialPagesEditor();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
@@ -3505,53 +3593,6 @@ async function loadAdminMpin() {
   }
 }
 
-
-async function changeForgotAdminMpin() {
-  const pw = $("p5ForgotMpinPassword")?.value || "";
-  const pin1 = ($("p5ForgotMpinNew")?.value || "").trim();
-  const pin2 = ($("p5ForgotMpinConfirm")?.value || "").trim();
-  if (!pw) {
-    p5SecMsg("p5ForgotMpinMsg", "Please enter your account password.", true);
-    return;
-  }
-  if (!/^\d{4}$/.test(pin1)) {
-    p5SecMsg("p5ForgotMpinMsg", "New MPIN must be exactly 4 digits.", true);
-    return;
-  }
-  if (pin1 !== pin2) {
-    p5SecMsg("p5ForgotMpinMsg", "New MPIN and Confirm MPIN must match.", true);
-    return;
-  }
-  const btn = $("p5ForgotMpinSubmit");
-  if (btn) btn.disabled = true;
-  try {
-    const { data: sessData, error: sessErr } = await db.auth.getSession();
-    if (sessErr) throw sessErr;
-    const email = sessData?.session?.user?.email;
-    const uid = sessData?.session?.user?.id;
-    if (!email || !uid) throw new Error("Signed-in account email not found.");
-
-    const { error: authErr } = await db.auth.signInWithPassword({ email, password: pw });
-    if (authErr) throw new Error("Invalid account password.");
-
-    const { error: rpcErr } = await db.rpc("rkb_set_user_mpin", { p_mpin: pin1 });
-    if (rpcErr) throw rpcErr;
-
-    if (window.RK_MPIN && typeof window.RK_MPIN.markUnlocked === "function") {
-      window.RK_MPIN.markUnlocked(uid);
-    }
-    if ($("p5ForgotMpinPassword")) $("p5ForgotMpinPassword").value = "";
-    if ($("p5ForgotMpinNew")) $("p5ForgotMpinNew").value = "";
-    if ($("p5ForgotMpinConfirm")) $("p5ForgotMpinConfirm").value = "";
-    p5SecMsg("p5ForgotMpinMsg", "Forgotten 4-Digit MPIN changed and activated!");
-    await loadAdminMpin();
-  } catch (err) {
-    p5SecMsg("p5ForgotMpinMsg", "Could not change MPIN: " + (err.message || err), true);
-  } finally {
-    if (btn) btn.disabled = false;
-  }
-}
-
 async function saveAdminMpin(e) {
   e.preventDefault();
   const pin1 = ($("p5MpinNew")?.value || "").trim();
@@ -3609,10 +3650,6 @@ function lockAdminMpinNow() {
 
 /* START */
 
-window.saveHomePoster = saveHomePoster;
-window.setupVaultPinInputs = setupVaultPinInputs;
-window.uiThemes = uiThemes;
-window.homePosterThemes = homePosterThemes;
 initialize();
 
 })();
