@@ -282,3 +282,13 @@ html[data-rk-mode="dark"] .p5-header-design-grid select{background:#111c30;borde
 .p5-social-edit-actions [hidden]{display:none!important}
 @media(max-width:560px){.p5-social-entry-grid{grid-template-columns:1fr}.p5-social-entry-grid .btn{width:100%}.p5-social-link-row{align-items:flex-start;flex-wrap:wrap}.p5-social-row-actions{width:100%;padding-left:54px}.p5-social-glass-control{align-items:flex-start;flex-direction:column}}
 
+
+/* Card 15 - Advanced Website Maintenance */
+.rk-maint-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0}
+.rk-maint-grid label{display:flex;flex-direction:column;gap:7px;color:#344967;font-size:13px;font-weight:750}
+.rk-maint-grid input:not([type=checkbox]),.rk-maint-grid select,.rk-maint-grid textarea{width:100%;box-sizing:border-box;padding:10px 12px;border:1px solid #d5dfef;border-radius:10px;background:#fff;color:#1b2f51;font:inherit}
+.rk-maint-grid .rk-maint-toggle{flex-direction:row;align-items:center;gap:10px;padding:12px;border:1px solid #fed7aa;border-radius:12px;background:#fff7ed}
+.rk-maint-note{padding:10px 12px;border-left:3px solid #d97706;background:#fffbeb;color:#854d0e;font-size:12px;line-height:1.6}
+.rk-maint-actions{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-top:14px}.rk-maint-actions label.btn{display:inline-flex;align-items:center;cursor:pointer}
+.rk-maint-status{min-height:20px;color:#17603a;font-size:13px;font-weight:700}
+@media(max-width:560px){.rk-maint-actions>*{width:100%;text-align:center;justify-content:center}}

@@ -1568,7 +1568,7 @@
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "social_links", "social_links_glass_color", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
+      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "maintenance_config"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1707,6 +1707,28 @@
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
+    applyMaintenanceGate(settings.maintenance_config || {});
+  }
+
+  function applyMaintenanceGate(raw) {
+    const cfg = raw && typeof raw === "object" ? raw : {};
+    const page = currentPage();
+    if (!cfg.enabled || page === "phase5-admin.html" || page === "maintenance.html" || activeHeaderContext?.role === "super_admin") return;
+    const now = Date.now();
+    if (cfg.start && Number.isFinite(Date.parse(cfg.start)) && now < Date.parse(cfg.start)) return;
+    if (cfg.end && Number.isFinite(Date.parse(cfg.end)) && now > Date.parse(cfg.end)) return;
+    if (document.getElementById("rkMaintenanceGate")) return;
+    const overlay = document.createElement("div");
+    overlay.id = "rkMaintenanceGate";
+    overlay.setAttribute("role", "alert");
+    overlay.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#071b3d,#123d73 55%,#5b21b6);color:#fff;text-align:center;overflow:auto";
+    const panel = document.createElement("div");
+    panel.style.cssText = "width:min(620px,100%);padding:clamp(24px,6vw,48px);border:1px solid rgba(255,255,255,.24);border-radius:26px;background:rgba(255,255,255,.12);box-shadow:0 24px 70px rgba(0,0,0,.28);backdrop-filter:blur(16px)";
+    const icon = document.createElement("div"); icon.textContent = cfg.mode === "emergency" ? "⚠️" : "🛠️"; icon.style.fontSize = "48px";
+    const heading = document.createElement("h1"); heading.textContent = String(cfg.title || (cfg.mode === "emergency" ? "Temporary Service Notice" : "We’ll be back soon")).slice(0,120); heading.style.cssText = "color:#fff;margin:16px 0;font-size:clamp(26px,5vw,40px)";
+    const msg = document.createElement("p"); msg.textContent = String(cfg.message || "RK BlogSphere is temporarily undergoing maintenance. Please check back soon.").slice(0,1000); msg.style.cssText = "color:#eaf2ff;font-size:16px;line-height:1.7;white-space:pre-wrap";
+    const brand = document.createElement("small"); brand.textContent = "RK BlogSphere · Thank you for your patience"; brand.style.cssText = "display:block;margin-top:26px;color:#dbeafe";
+    panel.append(icon,heading,msg,brand); overlay.append(panel); document.body.append(overlay);
   }
 
 

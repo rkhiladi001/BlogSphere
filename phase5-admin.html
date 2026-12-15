@@ -9,7 +9,7 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261215-social-useful-glass-v2">
+<link rel="stylesheet" href="phase5-admin.css?v=20261215-maintenance-section-v2">
 <link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
 <link rel="stylesheet" href="common-header.css?v=20261215-social-useful-glass-v2">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
@@ -102,6 +102,10 @@ Website Settings
 
 <button data-section="system" class="p5-nav">
 System Status
+</button>
+
+<button data-section="maintenance" class="p5-nav" type="button">
+🛠️ Website Maintenance
 </button>
 
 <a class="p5-gallery-nav" href="gallery.html"><span aria-hidden="true">▦</span> Media Gallery</a>
@@ -1121,6 +1125,38 @@ Refresh Logs
   </div>
 </section>
 
+<!-- WEBSITE MAINTENANCE (DEDICATED SECTION) -->
+<section id="p5-maintenance" class="p5-section" hidden>
+  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#78350f 0%,#b45309 55%,#f59e0b 100%);">
+    <div>
+      <h2>🛠️ Advanced Website Maintenance</h2>
+      <p>Manage maintenance notices, scheduled maintenance, emergency messages, site settings backup and connection health. Existing website sections and features remain unchanged.</p>
+    </div>
+    <span class="p5-fc-state" style="background:rgba(255,255,255,.18);color:#fff;">Site Operations</span>
+  </div>
+  <div class="p5-flash-grid">
+    <!-- FC 15: ADVANCED WEBSITE MAINTENANCE (additive; existing cards untouched) -->
+    <article class="p5-flash-card is-wide" data-fc-group="security" style="--fc-accent:#b45309;--fc-tint:#fff7ed;">
+      <div><div class="p5-fc-head"><span class="p5-fc-badge">Card 15 · Maintenance</span><span class="p5-fc-state">Site Operations</span><span class="p5-fc-icon">🛠️</span></div>
+      <h3>Advanced Website Maintenance Management</h3>
+      <p class="rk-fc-desc">Maintenance notice, scheduled window, emergency notice, settings backup/restore aur basic service health check. Existing website features aur content ko delete/reset nahi karta.</p>
+      <div class="rk-maint-grid">
+        <label class="rk-maint-toggle"><input type="checkbox" id="p5MaintenanceEnabled"> Enable Maintenance Mode</label>
+        <label>Mode<select id="p5MaintenanceMode"><option value="maintenance">Planned Maintenance</option><option value="emergency">Emergency Notice</option></select></label>
+        <label>Public heading<input id="p5MaintenanceTitle" maxlength="120" value="We’ll be back soon"></label>
+        <label>Visitor message<textarea id="p5MaintenanceMessage" rows="3" maxlength="1000">RK BlogSphere is temporarily undergoing maintenance. Please check back soon.</textarea></label>
+        <label>Start time (optional)<input type="datetime-local" id="p5MaintenanceStart"></label>
+        <label>End time (optional)<input type="datetime-local" id="p5MaintenanceEnd"></label>
+      </div>
+      <p class="rk-maint-note">Super Admin bypass enabled. Scheduled times use the visitor’s device clock. This is a public-site notice/gate, not an API/database security boundary.</p>
+      <div class="rk-maint-actions"><button class="btn" id="p5SaveMaintenance" type="button">Save Maintenance Settings</button><button class="btn secondary" id="p5MaintenanceHealth" type="button">Check Site Settings Connection</button><button class="btn secondary" id="p5ExportSettingsBackup" type="button">Export Settings Backup</button><label class="btn secondary" for="p5ImportSettingsBackup">Restore Settings Backup</label><input id="p5ImportSettingsBackup" type="file" accept="application/json" hidden></div>
+      <p id="p5MaintenanceStatus" class="rk-maint-status" role="status" aria-live="polite"></p>
+      </div>
+    </article>
+
+  </div>
+</section>
+
 <!-- ADVERTISEMENT STUDIO (DEDICATED SECTION) -->
 <section id="p5-ads" class="p5-section" hidden>
   <div class="p5-settings-hero" style="background:linear-gradient(135deg,#3b0764 0%,#7e22ce 55%,#c026d3 100%);">
@@ -1240,8 +1276,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-social-useful-glass-v2"></script>
+<script src="phase5-admin.js?v=20261215-maintenance-section-v2"></script>
 
-<script src="common-header.js?v=20261215-social-useful-glass-v2"></script>
+<script src="common-header.js?v=20261215-maintenance-section-v2"></script>
 </body>
 </html>

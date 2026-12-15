@@ -196,7 +196,7 @@ async function initialize() {
     await loadUserActivity();
     await loadLogs();
     await loadSettings();
-    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : ""));
+    const requestedSection = location.hash === "#p5-vault" ? "vault" : (location.hash === "#p5-users" ? "users" : (location.hash === "#p5-security" ? "security" : (location.hash === "#p5-maintenance" ? "maintenance" : "")));
     if (requestedSection) document.querySelector(`[data-section="${requestedSection}"]`)?.click();
 
   } catch (error) {
@@ -275,6 +275,10 @@ function setupEvents() {
   bind("p5MpinDisable", "click", disableAdminMpin);
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
+  bind("p5SaveMaintenance", "click", saveMaintenanceSettings);
+  bind("p5MaintenanceHealth", "click", checkMaintenanceHealth);
+  bind("p5ExportSettingsBackup", "click", exportSettingsBackup);
+  bind("p5ImportSettingsBackup", "change", importSettingsBackup);
   bind("wmRefreshAll", "click", loadWebsiteBuilder);
   bind("wmRefreshHistory", "click", loadWebsiteBuilderHistory);
   bind("wmSavePageDraft", "click", saveWebsitePageDraft);
@@ -3889,6 +3893,13 @@ async function loadSettings() {
     const {data:rows,error}=await db.from("site_settings").select("key,value");
     if(error)throw error;
     settings = Object.fromEntries((rows||[]).map(row=>[row.key,row.value]));
+    const maintenance = settings.maintenance_config && typeof settings.maintenance_config === "object" ? settings.maintenance_config : {};
+    if ($("p5MaintenanceEnabled")) $("p5MaintenanceEnabled").checked = maintenance.enabled === true;
+    if ($("p5MaintenanceMode")) $("p5MaintenanceMode").value = maintenance.mode === "emergency" ? "emergency" : "maintenance";
+    if ($("p5MaintenanceTitle")) $("p5MaintenanceTitle").value = maintenance.title || "We’ll be back soon";
+    if ($("p5MaintenanceMessage")) $("p5MaintenanceMessage").value = maintenance.message || "RK BlogSphere is temporarily undergoing maintenance. Please check back soon.";
+    if ($("p5MaintenanceStart")) $("p5MaintenanceStart").value = maintenance.start || "";
+    if ($("p5MaintenanceEnd")) $("p5MaintenanceEnd").value = maintenance.end || "";
     const registrationToggle = $("p5RegistrationEnabled");
     if (registrationToggle) registrationToggle.checked = settings.registration_enabled === undefined ? true : !(settings.registration_enabled === false || String(settings.registration_enabled).toLowerCase() === "false");
     const registrationStatus = $("p5RegistrationStatus");
@@ -4255,3 +4266,48 @@ initialize();
 
 })();
   
+
+
+/* ADDITIVE ADVANCED MAINTENANCE MANAGEMENT */
+async function saveMaintenanceSettings() {
+  const status = $("p5MaintenanceStatus");
+  const config = {
+    enabled: Boolean($("p5MaintenanceEnabled")?.checked),
+    mode: $("p5MaintenanceMode")?.value === "emergency" ? "emergency" : "maintenance",
+    title: String($("p5MaintenanceTitle")?.value || "We’ll be back soon").trim().slice(0,120),
+    message: String($("p5MaintenanceMessage")?.value || "").trim().slice(0,1000),
+    start: $("p5MaintenanceStart")?.value || "",
+    end: $("p5MaintenanceEnd")?.value || "",
+    updated_at: new Date().toISOString()
+  };
+  if (config.start && config.end && new Date(config.end) <= new Date(config.start)) { if(status) status.textContent = "End time must be later than start time."; return; }
+  try {
+    await saveSiteSetting("maintenance_config", config);
+    settings.maintenance_config = config;
+    if(status) status.textContent = config.enabled ? "Maintenance settings saved. Public notice/gate will apply on page refresh." : "Maintenance mode is OFF. Normal public pages remain available.";
+    message("Maintenance settings saved successfully.");
+  } catch (error) { if(status) status.textContent = "Save failed: " + error.message; message("Maintenance save error: " + error.message); }
+}
+async function checkMaintenanceHealth() {
+  const status = $("p5MaintenanceStatus");
+  try { const {error} = await db.from("site_settings").select("key").limit(1); if(error) throw error; if(status) status.textContent = "Connected: Supabase site_settings table is responding."; }
+  catch(error) { if(status) status.textContent = "Connection check failed: " + error.message; }
+}
+function exportSettingsBackup() {
+  const rows = Object.entries(settings || {}).map(([key,value]) => ({key,value}));
+  const blob = new Blob([JSON.stringify({format:"rk-blogsphere-site-settings-backup-v1",created_at:new Date().toISOString(),settings:rows},null,2)],{type:"application/json"});
+  const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="rk-blogsphere-site-settings-backup.json"; a.click(); URL.revokeObjectURL(url);
+  if($("p5MaintenanceStatus")) $("p5MaintenanceStatus").textContent = "Site settings backup exported. This does not include articles, users, media files or the full database.";
+}
+async function importSettingsBackup(event) {
+  const file = event.target.files?.[0]; if(!file) return;
+  const status = $("p5MaintenanceStatus");
+  try {
+    const payload = JSON.parse(await file.text());
+    if(payload.format !== "rk-blogsphere-site-settings-backup-v1" || !Array.isArray(payload.settings)) throw new Error("Unsupported backup file.");
+    if(!confirm("Restore site settings from this backup? Existing settings with matching keys will be updated; other records are not deleted.")) return;
+    for(const row of payload.settings) { if(typeof row?.key !== "string" || !row.key.trim()) continue; await saveSiteSetting(row.key,row.value); }
+    await loadSettings(); if(status) status.textContent = "Settings restored. Refresh public pages to apply the restored design/settings.";
+  } catch(error) { if(status) status.textContent = "Restore failed: " + error.message; }
+  finally { event.target.value = ""; }
+}
