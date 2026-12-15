@@ -1380,10 +1380,36 @@ function renderFooter(role) {
         if (new URL(item.url, location.href).hostname === location.hostname) return;
       } catch { return; }
       const link = document.createElement("a");
-      link.textContent = item.title;
       link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.style.display = "inline-flex";
+      link.style.alignItems = "center";
+      link.style.gap = "7px";
+      try {
+        const parsed = new URL(item.url);
+        const iconWrap = document.createElement("span");
+        iconWrap.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#ffffff;padding:1px;flex-shrink:0;overflow:hidden;";
+        const img = document.createElement("img");
+        img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+        img.alt = "";
+        img.width = 16;
+        img.height = 16;
+        img.loading = "lazy";
+        img.referrerPolicy = "no-referrer";
+        img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
+        img.addEventListener("error", () => {
+          iconWrap.textContent = (item.title || parsed.hostname || "W").trim().slice(0, 1).toUpperCase();
+          iconWrap.style.fontSize = "10px";
+          iconWrap.style.fontWeight = "800";
+          iconWrap.style.color = "#0f2347";
+        }, { once: true });
+        iconWrap.appendChild(img);
+        link.appendChild(iconWrap);
+      } catch (_) {}
+      const labelSpan = document.createElement("span");
+      labelSpan.textContent = item.title;
+      link.appendChild(labelSpan);
       section.appendChild(link);
     });
 

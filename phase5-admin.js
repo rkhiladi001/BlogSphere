@@ -1281,6 +1281,35 @@ function normalizePublicLinks(value) {
   return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
 }
 
+
+function getWebsiteLogoUrl(rawUrl) {
+  try {
+    const u = new URL(String(rawUrl || "").trim());
+    if (!["http:", "https:"].includes(u.protocol)) return "";
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`;
+  } catch {
+    return "";
+  }
+}
+
+function getWebsiteHostLabel(rawUrl) {
+  try {
+    return new URL(String(rawUrl || "").trim()).hostname.replace(/^www\./i, "");
+  } catch {
+    return String(rawUrl || "");
+  }
+}
+
+function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22) {
+  const logoSrc = getWebsiteLogoUrl(rawUrl);
+  const hostTxt = getWebsiteHostLabel(rawUrl);
+  const initial = (titleText || hostTxt || "W").trim().slice(0, 1).toUpperCase();
+  if (!logoSrc) {
+    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:6px;background:#e0e7ff;color:#1d4ed8;font-size:11px;font-weight:800;flex-shrink:0;">${escapeHTML(initial)}</span>`;
+  }
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:6px;background:#ffffff;border:1px solid #dbe6f8;overflow:hidden;flex-shrink:0;"><img src="${escapeHTML(logoSrc)}" alt="${escapeHTML(hostTxt || titleText || "Site logo")}" width="${sizePx}" height="${sizePx}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;display:block;" onerror="this.parentElement.textContent='${escapeHTML(initial)}'"></span>`;
+}
+
 function renderPublicLinksEditor() {
   const host = $("p5PublicLinksList");
   if (!host) return;
@@ -1291,6 +1320,7 @@ function renderPublicLinksEditor() {
   host.innerHTML = publicLinks.map((item, index) => `
     <article class="p5-public-link-row">
       <div class="p5-public-link-number">${index + 1}</div>
+      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 24)}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
     </article>`).join("");
