@@ -9,9 +9,9 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
+<link rel="stylesheet" href="phase5-admin.css?v=20261215-social-footer-v1">
 <link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
-<link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
+<link rel="stylesheet" href="common-header.css?v=20261215-social-footer-v1">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
 
@@ -815,13 +815,11 @@ Refresh Logs
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
         <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
-        <div class="p5-link-entry-grid rk-useful-link-entry">
+        <div class="p5-link-entry-grid">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <label class="rk-link-logo-field">Website Logo (PNG/JPG/WEBP/SVG)<input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small id="p5PublicLinkLogoHint">Optional logo · max 2 MB</small></label>
-          <div class="rk-link-entry-actions"><button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button><button class="btn rk-link-cancel" id="p5CancelPublicLinkEdit" type="button" hidden>Cancel Edit</button></div>
+          <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
         </div>
-        <div id="p5PublicLinkLogoPreview" class="rk-public-link-logo-preview" hidden></div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>
       <div class="p5-link-save-row">
@@ -887,6 +885,55 @@ Refresh Logs
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
         <div class="rk-fc-feedback" id="rkFcFbFooter" style="margin-top:0;"></div>
+      </div>
+    </article>
+
+    <!-- FC 14: SOCIAL MEDIA LINKS IN WEBSITE FOOTER -->
+    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0f766e;--fc-tint:#ecfeff;">
+      <div>
+        <div class="p5-fc-head">
+          <span class="p5-fc-badge">Card 14 · Social Media</span>
+          <span class="p5-fc-state">Footer Icons</span>
+          <span class="p5-fc-icon">◎</span>
+        </div>
+        <h3>Website Social Media Pages</h3>
+        <p class="rk-fc-desc">Facebook, Instagram, YouTube aur doosre social pages ke links add karein. Footer mein platform ke original brand-logo icons glass-effect background ke saath dikhenge.</p>
+        <div class="p5-social-entry-grid">
+          <label>Social Media Platform
+            <select id="p5SocialPlatform">
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+              <option value="x">X</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="telegram">Telegram</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="pinterest">Pinterest</option>
+              <option value="tiktok">TikTok</option>
+              <option value="threads">Threads</option>
+              <option value="snapchat">Snapchat</option>
+              <option value="discord">Discord</option>
+              <option value="reddit">Reddit</option>
+            </select>
+          </label>
+          <label>Social Media Page URL
+            <input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/yourpage/">
+          </label>
+          <button class="btn" id="p5AddSocialLink" type="button">＋ Add Social Link</button>
+        </div>
+        <div class="p5-social-glass-control">
+          <label>Glass Background Colour <input id="p5SocialGlassColor" type="color" value="#79bfff"></label>
+          <small>Icon ke peeche translucent glass tint aur blur effect lagega.</small>
+        </div>
+        <div id="p5SocialLinksList" class="p5-social-links-list"><p class="p5-muted">No social media links added yet.</p></div>
+        <div class="p5-social-edit-actions">
+          <button class="btn secondary" id="p5CancelSocialEdit" type="button" hidden>Cancel Edit</button>
+        </div>
+      </div>
+      <div class="p5-link-save-row">
+        <small>Original brand logo icons · Glass background · Opens in a new tab.</small>
+        <button class="btn" id="p5SaveSocialLinks" type="button">Save Social Media Links</button>
+        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
       </div>
     </article>
 
@@ -1184,8 +1231,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261214-website-builder-v1"></script>
+<script src="phase5-admin.js?v=20261215-social-footer-v1"></script>
 
-<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="common-header.js?v=20261215-social-footer-v1"></script>
 </body>
 </html>

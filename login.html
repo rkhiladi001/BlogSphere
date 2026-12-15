@@ -9,7 +9,7 @@
   <meta name="robots" content="noindex,nofollow">
   <title>Sign In | RK BlogSphere</title>
   <link rel="icon" href="rk-blogsphere-header-logo.png">
-  <link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
+  <link rel="stylesheet" href="common-header.css?v=20261215-social-footer-v1">
   <style>
     :root{color-scheme:light;--navy:#17153d;--purple:#6339d6;--violet:#8a5cf6;--ink:#1b2440;--muted:#64708a;--line:#e4e8f2;--paper:#f6f7fc}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 10% 5%,#d9d0ff 0,transparent 32%),radial-gradient(circle at 95% 95%,#ccecff 0,transparent 34%),linear-gradient(135deg,#f7f2ff,#eef7ff 58%,#fff1f7);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color:var(--ink);display:block;padding:0}
@@ -26,36 +26,6 @@
     .auth-visual .brand img{background:#fff;padding:7px;border:1px solid #e5e7eb;border-radius:12px;object-fit:contain;box-shadow:0 3px 12px rgba(0,0,0,.12)}
     @media(max-width:720px){body{padding:0;display:block}.auth-layout{width:calc(100% - 24px);display:block;min-height:0;max-width:520px;margin:22px auto 36px;border-radius:22px}.auth-visual{display:none}.auth-panel{padding:28px 22px 26px}.mobile-brand{display:flex;align-items:center;gap:10px;margin-bottom:28px}.mobile-brand img{width:44px;height:44px;border-radius:12px;background:#fff;padding:3px;object-fit:contain;box-shadow:0 2px 8px rgba(20,30,60,.12)}.mobile-brand strong{display:block}.mobile-brand small{display:block;color:#7a849b;font-size:10px;letter-spacing:1.5px;margin-top:2px}.auth-panel h2{font-size:30px}.subtitle{margin-bottom:22px}.back-home{margin-top:24px}}
   </style>
-
-  <style id="rkColourfulLoginCss">
-    @keyframes rkAuroraShift {
-      0%   { background-position: 0% 50%; }
-      50%  { background-position: 100% 50%; }
-      100% { background-position: 0% 50%; }
-    }
-    html body {
-      background: linear-gradient(125deg, #ff6b6b 0%, #7c3aed 28%, #06b6d4 56%, #f59e0b 82%, #ec4899 100%) !important;
-      background-size: 300% 300% !important;
-      animation: rkAuroraShift 14s ease infinite !important;
-      min-height: 100vh !important;
-    }
-    .auth-layout {
-      background: rgba(255, 255, 255, 0.96) !important;
-      backdrop-filter: blur(14px) !important;
-      border: 2px solid rgba(255, 255, 255, 0.7) !important;
-      box-shadow: 0 30px 90px rgba(15, 23, 42, 0.35), 0 0 0 1px rgba(124, 58, 237, 0.15) !important;
-    }
-    .auth-visual {
-      background: linear-gradient(150deg, #4f46e5 0%, #9333ea 45%, #ec4899 78%, #f97316 100%) !important;
-    }
-    button[type="submit"], .btn-primary, .auth-submit {
-      background: linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #db2777 100%) !important;
-      color: #ffffff !important;
-      border: 0 !important;
-      box-shadow: 0 12px 26px rgba(124, 58, 237, 0.35) !important;
-    }
-  </style>
-
 </head>
 <body>
 
@@ -101,7 +71,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="config.js"></script>
-  <script src="common-header.js?v=20261213-tick-controls-colourful-login-v16"></script>
+  <script src="common-header.js?v=20261215-social-footer-v1"></script>
   <script>
   (() => {
     'use strict';
