@@ -1,0 +1,23 @@
+RK BLOGSPHERE – SOCIAL CONNECT PHASE 4 (SOCIAL FEED)
+
+इस अपडेट में केवल नई/बदली हुई फाइलें हैं। पुराने Login, Profile, Private Chat, Group Chat और BlogSphere features की फाइलें शामिल नहीं हैं।
+
+UPLOAD FILES
+1. social-feed.html
+2. social-feed.css
+3. social-feed.js
+
+SUPABASE SETUP (एक बार)
+1. Supabase Dashboard खोलें → SQL Editor → New query.
+2. RK_BlogSphere_Social_Connect_Phase4_Social_Feed_Setup.sql की पूरी SQL चलाएँ।
+3. SQL में सफल परिणाम आने के बाद GitHub में ऊपर की 3 नई फाइलें root folder में upload करें।
+4. Netlify deploy पूरा होने पर https://YOUR-SITE/social-feed.html खोलें।
+
+FEATURES
+- Text post publish और latest feed
+- Profile privacy / followers visibility का सम्मान
+- Like / unlike
+- Comments
+- अपने पोस्ट को delete करना
+
+ध्यान दें: यह Phase 4 text-only feed है। Image/video post upload, realtime feed, report/moderation और admin controls इस चरण में शामिल नहीं हैं। Phase 1-3 की SQL setup पहले से चल चुकी होनी चाहिए।
