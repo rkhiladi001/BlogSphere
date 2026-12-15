@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#172554">
+<title>Notifications | RK BlogSphere</title>
+<meta name="description" content="Your RK Social Connect notifications.">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="common-header.css">
+<link rel="stylesheet" href="ios-origin.css">
+<link rel="stylesheet" href="social-notifications.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+</head>
+<body>
+<header class="topbar">
+<a class="brand" href="index.html">RK BlogSphere</a>
+<nav><a href="index.html">Home</a><a href="phase2-articles.html">Articles</a><a href="gallery.html">Gallery</a><a href="social-connect.html">Social Connect</a><a href="social-chat.html">Private Chats</a><a href="social-notifications.html" aria-current="page">Notifications</a><a href="dashboard.html">Dashboard</a></nav>
+<div class="legacy-auth-area"></div>
+</header>
+<main class="sn-wrap">
+<section class="sn-hero"><div><span>RK BLOGSPHERE COMMUNITY</span><h1>Notifications</h1><p>Follow activity, messages and community updates in one place.</p></div><div class="sn-mark" aria-hidden="true">♢</div></section>
+<div id="sn-status" class="sn-status" role="status">Checking your account...</div>
+<section id="sn-app" class="sn-panel" hidden>
+<div class="sn-toolbar"><div><h2>Your activity</h2><p id="sn-summary">Loading notifications...</p></div><div class="sn-actions"><button id="sn-refresh" type="button" class="sn-secondary">Refresh</button><button id="sn-read-all" type="button">Mark all as read</button></div></div>
+<div id="sn-list" class="sn-list" aria-live="polite"><p class="sn-empty">Loading...</p></div>
+</section>
+</main>
+<script src="common-header.js"></script>
+<script src="social-notifications.js"></script>
+</body>
+</html>
