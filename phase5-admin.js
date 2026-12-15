@@ -1300,15 +1300,14 @@ function getWebsiteHostLabel(rawUrl) {
   }
 }
 
-function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22, customLogoUrl = "") {
-  const cleanCustom = String(customLogoUrl || "").trim();
-  const logoSrc = /^https?:\/\//i.test(cleanCustom) ? cleanCustom : getWebsiteLogoUrl(rawUrl);
+function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22) {
+  const logoSrc = getWebsiteLogoUrl(rawUrl);
   const hostTxt = getWebsiteHostLabel(rawUrl);
   const initial = (titleText || hostTxt || "W").trim().slice(0, 1).toUpperCase();
   if (!logoSrc) {
     return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:6px;background:#e0e7ff;color:#1d4ed8;font-size:11px;font-weight:800;flex-shrink:0;">${escapeHTML(initial)}</span>`;
   }
-  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:6px;background:#ffffff;border:1px solid #dbe6f8;overflow:hidden;flex-shrink:0;"><img src="${escapeHTML(logoSrc)}" alt="${escapeHTML(hostTxt || titleText || "Site logo")}" width="${sizePx}" height="${sizePx}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:contain;display:block;" onerror="this.parentElement.textContent='${escapeHTML(initial)}'"></span>`;
+  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:8px;background:rgba(255,255,255,0.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.65);box-shadow:0 4px 12px rgba(15,35,71,0.12);overflow:hidden;flex-shrink:0;"><img src="${escapeHTML(logoSrc)}" alt="${escapeHTML(hostTxt || titleText || "Site logo")}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;" onerror="this.parentElement.textContent='${escapeHTML(initial)}'"></span>`;
 }
 
 function renderPublicLinksEditor() {
@@ -1319,9 +1318,9 @@ function renderPublicLinksEditor() {
     return;
   }
   host.innerHTML = publicLinks.map((item, index) => `
-    <article class="p5-public-link-row">
+    <article class="p5-public-link-row" style="background:linear-gradient(135deg,rgba(255,255,255,0.72),rgba(239,246,255,0.52));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.8);box-shadow:0 8px 20px rgba(15,35,71,0.08);border-radius:14px;">
       <div class="p5-public-link-number">${index + 1}</div>
-      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 24, item.logo_url)}
+      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 34, item.logo_url)}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
     </article>`).join("");

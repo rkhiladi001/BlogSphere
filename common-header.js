@@ -1383,29 +1383,25 @@ function renderFooter(role) {
       link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.style.display = "inline-flex";
-      link.style.alignItems = "center";
-      link.style.gap = "7px";
+      link.style.cssText = "display:inline-flex;align-items:center;gap:9px;padding:8px 14px;border-radius:14px;background:linear-gradient(135deg,rgba(255,255,255,0.20),rgba(255,255,255,0.08));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.28);box-shadow:0 6px 18px rgba(2,6,23,0.18);";
       try {
         const parsed = new URL(item.url);
         const iconWrap = document.createElement("span");
-        iconWrap.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:5px;background:#ffffff;padding:1px;flex-shrink:0;overflow:hidden;";
+        iconWrap.style.cssText = "display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:7px;background:rgba(255,255,255,0.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,0.45);flex-shrink:0;overflow:hidden;";
         const img = document.createElement("img");
         const uploadedLogo = String(item?.logo_url || "").trim();
         img.src = /^https?:\/\//i.test(uploadedLogo)
           ? uploadedLogo
-          : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+          : `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=128`;
         img.alt = "";
-        img.width = 16;
-        img.height = 16;
         img.loading = "lazy";
         img.referrerPolicy = "no-referrer";
-        img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block;";
+        img.style.cssText = "width:100%;height:100%;object-fit:cover;object-position:center;display:block;";
         img.addEventListener("error", () => {
           iconWrap.textContent = (item.title || parsed.hostname || "W").trim().slice(0, 1).toUpperCase();
-          iconWrap.style.fontSize = "10px";
+          iconWrap.style.fontSize = "11px";
           iconWrap.style.fontWeight = "800";
-          iconWrap.style.color = "#0f2347";
+          iconWrap.style.color = "#ffffff";
         }, { once: true });
         iconWrap.appendChild(img);
         link.appendChild(iconWrap);
