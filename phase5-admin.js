@@ -1597,6 +1597,7 @@ async function saveSiteAds() {
     }
     if (st) { st.style.color = "#1d4ed8"; st.textContent = "Saving advertisements..."; }
     await saveSiteSetting("site_ads", siteAds);
+    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(siteAds)); } catch (_) {}
     settings.site_ads = siteAds;
     try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(siteAds)); } catch (_) {}
     if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();

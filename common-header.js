@@ -1684,7 +1684,7 @@ function renderFooter(role) {
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
-    renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
+    await renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
   }
 
 
@@ -1923,8 +1923,22 @@ function renderFooter(role) {
       } catch (_) {}
     }
 
+    if (!Array.isArray(ads) || !ads.length) {
+      try {
+        const cachedRaw = localStorage.getItem("rkb_cached_site_ads");
+        if (cachedRaw) {
+          const parsedCached = JSON.parse(cachedRaw);
+          if (Array.isArray(parsedCached) && parsedCached.length) {
+            ads = parsedCached;
+          }
+        }
+      } catch (_) {}
+    }
+
     if (!Array.isArray(ads)) ads = [];
-    try { localStorage.setItem("rkb_cached_site_ads", JSON.stringify(ads)); } catch (_) {}
+    try {
+      if (ads.length) localStorage.setItem("rkb_cached_site_ads", JSON.stringify(ads));
+    } catch (_) {}
 
     const active = ads.filter(a => a && a.enabled !== false);
     if (!active.length) return;
