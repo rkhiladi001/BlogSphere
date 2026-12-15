@@ -1319,31 +1319,44 @@
 
     links.forEach(item => {
       if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
+      let destination;
       try {
+        destination = new URL(item.url, location.href);
         // Do not turn internal site pages into footer navigation buttons.
-        if (new URL(item.url, location.href).hostname === location.hostname) return;
+        if (destination.hostname === location.hostname) return;
       } catch { return; }
       const link = document.createElement("a");
-      link.href = item.url;
+      link.className = "rk-public-link-card";
+      link.href = destination.href;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
-      link.classList.add("rk-public-link-item");
-      link.style.display = "inline-flex";
-      link.style.alignItems = "center";
-      link.style.gap = "8px";
-      if (typeof item.logo === "string" && /^https?:\/\//i.test(item.logo)) {
-        const logo = document.createElement("img");
-        logo.src = item.logo;
-        logo.alt = "";
-        logo.loading = "lazy";
-        logo.className = "rk-public-link-logo";
-        logo.style.width = "30px";
-        logo.style.height = "30px";
-        logo.style.objectFit = "contain";
-        logo.style.borderRadius = "6px";
-        link.appendChild(logo);
+
+      const rawLogo = typeof item.logo === "string" ? item.logo : (typeof item.logo_url === "string" ? item.logo_url : "");
+      let logoURL = "";
+      if (rawLogo) {
+        try {
+          const candidate = new URL(rawLogo, location.href);
+          if (["http:", "https:"].includes(candidate.protocol)) logoURL = candidate.href;
+        } catch { /* Ignore invalid saved logo values. */ }
       }
+      if (logoURL) {
+        const image = document.createElement("img");
+        image.className = "rk-public-link-logo";
+        image.src = logoURL;
+        image.alt = `${item.title} logo`;
+        image.loading = "lazy";
+        image.referrerPolicy = "no-referrer";
+        link.appendChild(image);
+      } else {
+        const fallback = document.createElement("span");
+        fallback.className = "rk-public-link-logo-fallback";
+        fallback.setAttribute("aria-hidden", "true");
+        fallback.textContent = String(item.title).trim().charAt(0).toUpperCase() || "↗";
+        link.appendChild(fallback);
+      }
+
       const title = document.createElement("span");
+      title.className = "rk-public-link-title";
       title.textContent = item.title;
       link.appendChild(title);
       section.appendChild(link);
@@ -1358,6 +1371,90 @@
         document.body.appendChild(section);
       }
     }
+  }
+
+  const SOCIAL_BRANDS = Object.freeze({
+    facebook:{name:"Facebook",slug:"facebook",short:"f",color:"0866FF"},
+    instagram:{name:"Instagram",slug:"instagram",short:"ig",color:"E4405F"},
+    youtube:{name:"YouTube",slug:"youtube",short:"yt",color:"FF0000"},
+    x:{name:"X",slug:"x",short:"X",color:"000000"},
+    whatsapp:{name:"WhatsApp",slug:"whatsapp",short:"wa",color:"25D366"},
+    telegram:{name:"Telegram",slug:"telegram",short:"tg",color:"26A5E4"},
+    linkedin:{name:"LinkedIn",slug:"linkedin",short:"in",color:"0A66C2"},
+    pinterest:{name:"Pinterest",slug:"pinterest",short:"p",color:"BD081C"},
+    tiktok:{name:"TikTok",slug:"tiktok",short:"tk",color:"000000"},
+    threads:{name:"Threads",slug:"threads",short:"@",color:"000000"},
+    snapchat:{name:"Snapchat",slug:"snapchat",short:"sc",color:"000000"},
+    discord:{name:"Discord",slug:"discord",short:"dc",color:"5865F2"},
+    reddit:{name:"Reddit",slug:"reddit",short:"r",color:"FF4500"}
+  });
+
+  function socialGlassRgb(hex) {
+    const value = /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? String(hex).slice(1) : "79bfff";
+    return [0,2,4].map(i => parseInt(value.slice(i, i + 2), 16)).join(", ");
+  }
+
+  function renderSocialLinks(raw, glassColor) {
+    const old = document.getElementById("rkSocialLinks");
+    if (old) old.remove();
+    let links = raw;
+    if (typeof links === "string") {
+      try { links = JSON.parse(links || "[]"); } catch { links = []; }
+    }
+    if (!Array.isArray(links)) return;
+    const valid = links.map(item => {
+      const platform = String(item?.platform || "").toLowerCase();
+      const brand = SOCIAL_BRANDS[platform];
+      if (!brand || typeof item?.url !== "string") return null;
+      try {
+        const url = new URL(item.url.trim());
+        if (!["http:", "https:"].includes(url.protocol)) return null;
+        return { platform, brand, url: url.href };
+      } catch { return null; }
+    }).filter(Boolean).slice(0, 30);
+    if (!valid.length) return;
+
+    const section = document.createElement("section");
+    section.id = "rkSocialLinks";
+    section.className = "rk-footer-social";
+    section.setAttribute("aria-label", "Official social media pages");
+    section.style.setProperty("--rk-social-glass-rgb", socialGlassRgb(glassColor));
+    const heading = document.createElement("h3");
+    heading.textContent = "Follow Us";
+    section.appendChild(heading);
+    const grid = document.createElement("div");
+    grid.className = "rk-footer-social-grid";
+    valid.forEach(item => {
+      const link = document.createElement("a");
+      link.className = `rk-footer-social-link rk-social-${item.platform}`;
+      link.href = item.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", `Visit RK BlogSphere on ${item.brand.name}`);
+      link.title = item.brand.name;
+      const img = document.createElement("img");
+      img.src = `https://cdn.simpleicons.org/${item.brand.slug}/${item.brand.color}`;
+      img.alt = "";
+      img.loading = "lazy";
+      img.width = 26;
+      img.height = 26;
+      const fallback = document.createElement("span");
+      fallback.className = "rk-footer-social-fallback";
+      fallback.textContent = item.brand.short;
+      fallback.hidden = true;
+      img.addEventListener("error", () => { img.hidden = true; fallback.hidden = false; }, { once: true });
+      const label = document.createElement("span");
+      label.className = "rk-footer-social-label";
+      label.textContent = item.brand.name;
+      link.append(img, fallback, label);
+      grid.appendChild(link);
+    });
+    section.appendChild(grid);
+    const footerInner = document.querySelector("#rkSiteFooter .rk-footer-inner");
+    if (!footerInner) return;
+    const legal = footerInner.querySelector(".rk-footer-legal-links");
+    if (legal) footerInner.insertBefore(section, legal);
+    else footerInner.appendChild(section);
   }
 
   async function loadPublicRunningMessages(db) {
@@ -1470,7 +1567,7 @@
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
-      "text_color", "background_color", "primary_color", "public_links", "header_appearance",
+      "text_color", "background_color", "primary_color", "public_links", "social_links", "social_links_glass_color", "header_appearance",
       "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
@@ -1604,6 +1701,7 @@
     if (textColor) document.body.style.color = textColor;
 
     renderPublicLinks(settings.public_links || []);
+    renderSocialLinks(settings.social_links || [], settingValue(settings.social_links_glass_color).trim() || "#79bfff");
     applyHeaderAppearance(settings.header_appearance || {});
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
