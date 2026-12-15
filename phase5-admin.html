@@ -718,13 +718,10 @@ Refresh Logs
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
         <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
-        <div class="p5-link-entry-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+        <div class="p5-link-entry-grid">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <label>Upload Website Logo (Optional)<input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"></label>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn" id="p5AddPublicLink" type="button" style="width:100%;">＋ Add Link</button>
-          </div>
+          <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
         </div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>
@@ -791,45 +788,6 @@ Refresh Logs
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>
         <div class="rk-fc-feedback" id="rkFcFbFooter" style="margin-top:0;"></div>
-      </div>
-    </article>
-
-
-    <!-- FC 14: WEBSITE SOCIAL MEDIA PAGES WITH ORIGINAL LOGOS -->
-    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0ea5e9;--fc-tint:#f0f9ff;">
-      <div>
-        <div class="p5-fc-head">
-          <span class="p5-fc-badge">Card 14 · Social Media Pages</span>
-          <span class="p5-fc-state" id="rkFcStateSocial">Footer Badges</span>
-          <span class="p5-fc-icon">🌐</span>
-        </div>
-        <h3>Website Social Media Pages (Original Brand Logos)</h3>
-        <p class="rk-fc-desc">Website ke footer mein show hone wale social media pages add, edit ya remove karein — har platform ke original logo ke saath.</p>
-        <div class="p5-ads-editor-grid">
-          <label>Platform
-            <select id="p5SocialPlatform">
-              <option value="facebook">Facebook (Original Blue Logo)</option>
-              <option value="instagram">Instagram (Original Gradient Logo)</option>
-              <option value="youtube">YouTube (Original Red Play Logo)</option>
-              <option value="x">X / Twitter (Original Logo)</option>
-              <option value="linkedin">LinkedIn (Original Blue IN Logo)</option>
-              <option value="telegram">Telegram (Original Sky Plane Logo)</option>
-              <option value="whatsapp">WhatsApp (Original Green Logo)</option>
-              <option value="github">GitHub (Original Mark Logo)</option>
-            </select>
-          </label>
-          <label>Page Title / Handle<input id="p5SocialLabel" maxlength="60" placeholder="e.g. RK BlogSphere Official"></label>
-          <label>Social Page URL<input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://instagram.com/rkblogsphere"></label>
-          <div style="display:flex;align-items:flex-end;">
-            <button class="btn" id="p5AddSocialPage" type="button" style="width:100%;">＋ Add Social Page</button>
-          </div>
-        </div>
-        <div id="p5SocialPagesList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No social media pages added yet.</p></div>
-      </div>
-      <div class="p5-link-save-row">
-        <small>Displays with original platform SVG logos in the footer across all pages.</small>
-        <button class="btn" id="p5SaveSocialPages" type="button">Save Social Media Pages</button>
-        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
       </div>
     </article>
 
@@ -1005,6 +963,20 @@ Refresh Logs
       </div>
     </form>
     <p id="p5MpinMessage" role="status" aria-live="polite" style="margin-top:10px;font-weight:600;"></p>
+
+    <details style="margin-top:16px;padding:14px;border-radius:14px;background:#f8fbff;border:1px solid #dbe6f8;">
+      <summary style="cursor:pointer;font-weight:800;color:#1d4ed8;font-size:13.5px;">🔑 Forgot 4-Digit MPIN? Change MPIN Using Account Password</summary>
+      <div style="max-width:440px;margin-top:12px;">
+        <label for="p5ForgotMpinPassword">Confirm Your Account Password</label>
+        <input id="p5ForgotMpinPassword" type="password" autocomplete="current-password" placeholder="Enter login password">
+        <label for="p5ForgotMpinNew" style="margin-top:10px;display:block;">New 4-Digit MPIN</label>
+        <input id="p5ForgotMpinNew" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Enter new 4 digits">
+        <label for="p5ForgotMpinConfirm" style="margin-top:10px;display:block;">Confirm New 4-Digit MPIN</label>
+        <input id="p5ForgotMpinConfirm" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="Re-enter new 4 digits">
+        <button id="p5ForgotMpinSubmit" class="btn" type="button" style="margin-top:12px;">Change Forgotten MPIN</button>
+        <p id="p5ForgotMpinMsg" role="status" aria-live="polite" style="margin-top:8px;font-weight:700;"></p>
+      </div>
+    </details>
   </div>
 </section>
 
@@ -1127,8 +1099,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-footer-social-logos-v17"></script>
+<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
 
-<script src="common-header.js?v=20261215-footer-social-logos-v17"></script>
+<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
 </html>
