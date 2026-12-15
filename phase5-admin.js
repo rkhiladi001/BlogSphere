@@ -1408,6 +1408,8 @@ function normalizeSiteAds(value) {
       media_url: String(item.media_url || "").slice(0, 2000),
       target_url: String(item.target_url || "").slice(0, 2000),
       alt: String(item.alt || "").slice(0, 140),
+      card_style: ["glass-card", "royal-card", "neon-flash", "gold-flash", "minimal-card"].includes(item.card_style) ? item.card_style : "glass-card",
+      auto_close_sec: Number.isFinite(Number(item.auto_close_sec)) ? Math.max(0, Math.min(120, Math.floor(Number(item.auto_close_sec)))) : 8,
       adsense_client: String(item.adsense_client || "").slice(0, 50),
       adsense_slot: String(item.adsense_slot || "").slice(0, 30)
     }));
@@ -1440,7 +1442,7 @@ function renderSiteAdsEditor() {
     <article class="p5-ad-row">
       <div class="p5-ad-row-main">
         <strong>${escapeHTML(ad.title)}</strong>
-        <span>${escapeHTML(typeNames[ad.type] || "Image banner")} · ${escapeHTML(placementNames[ad.placement] || ad.placement)}</span>
+        <span>${escapeHTML(typeNames[ad.type] || "Image banner")} · ${escapeHTML(placementNames[ad.placement] || ad.placement)} · Card: ${escapeHTML(ad.card_style || "glass-card")} · Timer: ${Number(ad.auto_close_sec) > 0 ? `${Number(ad.auto_close_sec)}s auto-close` : "Manual close"}</span>
       </div>
       <span class="p5-ad-status ${ad.enabled ? "is-enabled" : "is-disabled"}">${ad.enabled ? "Enabled" : "Paused"}</span>
       <div class="p5-ad-row-actions">
@@ -1526,11 +1528,14 @@ function addSiteAd() {
     const placement = $("p5AdPlacement").value;
     if (!title) throw new Error("Enter an advertisement title.");
     if (!["header", "home", "article", "footer"].includes(placement)) throw new Error("Choose a valid ad placement.");
+    const rawTimer = Number($("p5AdTimerSec")?.value ?? 8);
     const ad = {
       id: `ad-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       title,
       type,
       placement,
+      card_style: $("p5AdCardStyle")?.value || "glass-card",
+      auto_close_sec: Number.isFinite(rawTimer) ? Math.max(0, Math.min(120, Math.floor(rawTimer))) : 8,
       enabled: $("p5AdEnabled").checked
     };
     if (type === "image") {

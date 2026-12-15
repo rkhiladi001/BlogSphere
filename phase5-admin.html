@@ -1019,6 +1019,18 @@ Refresh Logs
             <option value="footer">Above Website Footer</option>
           </select>
         </label>
+        <label>Flash Card Design
+          <select id="p5AdCardStyle">
+            <option value="glass-card">Glass Frost Flash Card</option>
+            <option value="royal-card">Royal Blue Flash Card</option>
+            <option value="neon-flash">Cyber Neon Flash Card</option>
+            <option value="gold-flash">Champagne Gold Flash Card</option>
+            <option value="minimal-card">Clean Light Flash Card</option>
+          </select>
+        </label>
+        <label>Auto-Close Timer (Seconds)
+          <input id="p5AdTimerSec" type="number" min="0" max="120" step="1" value="8" placeholder="8 (0 = no auto-close)">
+        </label>
         <label class="p5-ads-enabled-label"><input id="p5AdEnabled" type="checkbox" checked> Publish immediately</label>
       </div>
 
@@ -1099,8 +1111,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="phase5-admin.js?v=20261215-final-complete-v18"></script>
 
-<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
+<script src="common-header.js?v=20261215-final-complete-v18"></script>
 </body>
 </html>
