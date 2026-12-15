@@ -1368,6 +1368,7 @@ async function addPublicLink() {
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
+    settings.public_links = publicLinks;
     if ($("rkFcFbLinks")) $("rkFcFbLinks").textContent = "Useful links & logos saved & live in footer ✓";
     if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     message("Useful website links saved. They will appear in the public website footer.");
@@ -3328,6 +3329,7 @@ function addSocialPage() {
   if ($("p5SocialLabel")) $("p5SocialLabel").value = "";
   if ($("p5SocialUrl")) $("p5SocialUrl").value = "";
   renderSocialPagesEditor();
+  if ($("rkFcFbSocial")) $("rkFcFbSocial").textContent = `Added ${meta.name} — click Save Social Media Pages to apply on website.`;
 }
 
 async function saveSocialPages() {
@@ -3359,7 +3361,10 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    publicLinks = normalizePublicLinks(settings.public_links || []);
+    publicLinks = normalizePublicLinks(settings.public_links || []).map(item => ({
+      ...item,
+      logo_url: item.logo_url || getDefaultFaviconForUrl(item.url)
+    }));
     renderPublicLinksEditor();
     headerTickerItems = normalizeTickerItems(settings.header_ticker_items || []);
     renderTickerItemsEditor();
