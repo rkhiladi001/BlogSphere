@@ -1667,6 +1667,1244 @@ function setupVaultPinInputs() {
   });
 }
 
+function randomBytes(length) {
+  const bytes = new Uint8Array(length);
+  crypto.getRandomValues(bytes);
+  return bytes;
+}
+
+function bytesToBase64(value) {
+  const bytes = value instanceof Uint8Array ? value : new Uint8Array(value);
+  let binary = "";
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  }
+  return btoa(binary);
+}
+
+function base64ToBytes(value) {
+  const binary = atob(value);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+async function deriveVaultKeyMaterial(secret, salt, iterations = VAULT_KDF_ITERATIONS) {
+  const material = await crypto.subtle.importKey("raw", encoder.encode(String(secret)), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits(
+    { name: "PBKDF2", salt, iterations: Math.max(310000, Number(iterations) || VAULT_KDF_ITERATIONS), hash: "SHA-256" },
+    material,
+    256
+  );
+  const raw = new Uint8Array(bits);
+  const key = await importVaultDataKey(raw);
+  return { raw, key };
+}
+
+async function importVaultDataKey(rawBytes) {
+  const raw = rawBytes instanceof Uint8Array ? rawBytes : new Uint8Array(rawBytes);
+  if (raw.byteLength !== 32) throw new Error("Vault key recovery data is invalid. Check the recovery code and try again.");
+  return crypto.subtle.importKey("raw", raw, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+function createVaultRecoveryCode() {
+  return Array.from(randomBytes(24), byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase();
+}
+
+function normalizeVaultRecoveryCode(value) {
+  return String(value || "").replace(/[^a-f0-9]/gi, "").toUpperCase();
+}
+
+async function makeVaultRecoveryEnvelope(rawVaultKey) {
+  const code = createVaultRecoveryCode();
+  const salt = randomBytes(16);
+  const iterations = VAULT_KDF_ITERATIONS;
+  const recoveryMaterial = await deriveVaultKeyMaterial(code, salt, iterations);
+  const wrapped = await encryptVaultBytes(rawVaultKey, recoveryMaterial.key);
+  return {
+    code,
+    recovery_salt: bytesToBase64(salt),
+    recovery_iv: wrapped.iv,
+    recovery_ciphertext: bytesToBase64(wrapped.ciphertext),
+    recovery_kdf_iterations: iterations
+  };
+}
+
+function showVaultRecoveryCode(code, messageText = "Save this recovery code somewhere private. It is shown only once.") {
+  const panel = $("p5VaultRecoveryNotice");
+  const codeNode = $("p5VaultRecoveryCode");
+  const hint = $("p5VaultRecoveryHint");
+  if (codeNode) codeNode.textContent = code;
+  if (hint) hint.textContent = messageText;
+  if (panel) panel.hidden = false;
+  try { sessionStorage.setItem("rkb_vault_recovery_code_pending", "1"); } catch (_) {}
+}
+
+function dismissVaultRecoveryCode() {
+  const panel = $("p5VaultRecoveryNotice");
+  const codeNode = $("p5VaultRecoveryCode");
+  if (panel) panel.hidden = true;
+  if (codeNode) codeNode.textContent = "";
+  try { sessionStorage.removeItem("rkb_vault_recovery_code_pending"); } catch (_) {}
+}
+
+async function copyVaultRecoveryCode() {
+  const code = $("p5VaultRecoveryCode")?.textContent?.trim() || "";
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+    vaultStatus("Recovery code copied. Save it in a secure password manager.");
+  } catch (_) {
+    vaultStatus("Clipboard access is unavailable. Select and copy the recovery code manually.", true);
+  }
+}
+
+function downloadVaultRecoveryCode() {
+  const code = $("p5VaultRecoveryCode")?.textContent?.trim() || "";
+  if (!code) return;
+  const blob = new Blob([`RK BlogSphere Private Vault Recovery Code\n\n${code}\n\nKeep this code private. Anyone with it can reset your Vault PIN.\n`], { type: "text/plain;charset=utf-8" });
+  triggerVaultDownload(blob, "RK-BlogSphere-Vault-Recovery-Code.txt");
+  vaultStatus("Recovery code text file downloaded. Store it securely and do not share it.");
+}
+
+async function encryptVaultBytes(bytes, key) {
+  const iv = randomBytes(12);
+  const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, bytes);
+  return { iv: bytesToBase64(iv), ciphertext: encrypted };
+}
+
+async function decryptVaultBytes(ciphertext, ivValue, key) {
+  return crypto.subtle.decrypt({ name: "AES-GCM", iv: base64ToBytes(ivValue) }, key, ciphertext);
+}
+
+function vaultStatus(text, isError = false) {
+  [$("p5VaultStatus"), $("p5VaultWorkspaceStatus")].filter(Boolean).forEach(node => {
+    node.textContent = text;
+    node.classList.toggle("is-error", isError);
+  });
+}
+
+function setVaultUnlocked(unlocked) {
+  const unlockCard = $("p5VaultUnlockCard");
+  const workspace = $("p5VaultWorkspace");
+  if (unlockCard) unlockCard.hidden = unlocked;
+  if (workspace) workspace.hidden = !unlocked;
+  if (!unlocked) {
+    const records = $("p5VaultRecords");
+    const files = $("p5VaultFiles");
+    if (records) records.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private records.</p>';
+    if (files) files.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private source files.</p>';
+    const sections = $("p5VaultSectionCards");
+    const media = $("p5VaultMediaList");
+    if (sections) sections.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private sections.</p>';
+    if (media) media.innerHTML = '<p class="p5-muted">Vault locked. Unlock it to view private files.</p>';
+    const workspace = $("p5VaultSectionWorkspace");
+    if (workspace) workspace.hidden = true;
+    activeVaultSectionId = null;
+    vaultSections = [];
+    closeVaultMediaViewer();
+  }
+}
+
+function getVaultPin() {
+  return Array.from(document.querySelectorAll(".p5-vault-pin-digit")).map(input => input.value).join("");
+}
+
+function clearVaultPin() {
+  document.querySelectorAll(".p5-vault-pin-digit").forEach(input => { input.value = ""; });
+}
+
+function isMissingVaultSchema(error) {
+  const detail = String(error?.message || "") + " " + String(error?.code || "");
+  return /super_admin_vault_control|PGRST205|schema cache|does not exist/i.test(detail);
+}
+
+async function getVerifiedVaultOwnerId() {
+  const ownerId = await getVaultOwnerId();
+  const { data: profile, error } = await db.from("profiles").select("role").eq("id", ownerId).maybeSingle();
+  if (error) throw error;
+  const role = String(profile?.role || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+  if (!(role === "super_admin" || role === "superadmin")) throw new Error("Super Admin role is required to unlock this vault.");
+  return ownerId;
+}
+
+async function persistVaultRecoveryEnvelope(ownerId, patch) {
+  const { data, error } = await db.from("super_admin_vault_control")
+    .update(patch).eq("owner_id", ownerId).select("owner_id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("Vault security settings were not saved. Run the included Vault security SQL migration and try again.");
+}
+
+async function unlockVault() {
+  const legacyMode = !$("p5VaultLegacyWrap")?.hidden;
+  const secret = legacyMode ? $("p5VaultLegacyPassphrase")?.value || "" : getVaultPin();
+  if (legacyMode) {
+    if (!secret || secret.length < 12) { vaultStatus("Enter the previous vault passphrase (at least 12 characters).", true); return; }
+  } else if (!/^\d{8}$/.test(secret)) {
+    vaultStatus("Enter all 8 digits of your numeric Vault PIN.", true);
+    document.querySelector(".p5-vault-pin-digit")?.focus();
+    return;
+  }
+  if (!window.crypto?.subtle) { vaultStatus("This browser does not support secure Web Crypto. Open the HTTPS website in an updated browser.", true); return; }
+  try {
+    vaultStatus("Verifying Vault PIN…");
+    const ownerId = await getVerifiedVaultOwnerId();
+    const { data: control, error: controlError } = await db.from("super_admin_vault_control")
+      .select("owner_id,salt,check_iv,check_ciphertext,kdf_iterations,key_wrap_iv,key_wrap_ciphertext,recovery_salt,recovery_iv,recovery_ciphertext,recovery_kdf_iterations")
+      .eq("owner_id", ownerId).maybeSingle();
+    if (controlError) {
+      if (isMissingVaultSchema(controlError)) throw new Error("Vault security table/columns are missing. Run RK_BlogSphere_Vault_Registration_Setup.sql in Supabase SQL Editor, then refresh this page.");
+      throw controlError;
+    }
+
+    if (!control) {
+      if (legacyMode) throw new Error("No legacy vault exists yet. Create a new Vault with the 8 digit PIN boxes first.");
+      const salt = randomBytes(16);
+      const iterations = VAULT_KDF_ITERATIONS;
+      const passwordMaterial = await deriveVaultKeyMaterial(secret, salt, iterations);
+      const check = await encryptVaultBytes(encoder.encode(VAULT_CHECK_TEXT), passwordMaterial.key);
+      const keyWrap = await encryptVaultBytes(passwordMaterial.raw, passwordMaterial.key);
+      const recovery = await makeVaultRecoveryEnvelope(passwordMaterial.raw);
+      const insertRow = {
+        owner_id: ownerId, salt: bytesToBase64(salt), check_iv: check.iv,
+        check_ciphertext: bytesToBase64(check.ciphertext), kdf_iterations: iterations,
+        key_wrap_iv: keyWrap.iv, key_wrap_ciphertext: bytesToBase64(keyWrap.ciphertext),
+        recovery_salt: recovery.recovery_salt, recovery_iv: recovery.recovery_iv,
+        recovery_ciphertext: recovery.recovery_ciphertext, recovery_kdf_iterations: recovery.recovery_kdf_iterations
+      };
+      const { error: insertError } = await db.from("super_admin_vault_control").insert(insertRow);
+      if (insertError) throw insertError;
+      vaultControl = insertRow;
+      vaultKey = passwordMaterial.key;
+      vaultRawKey = passwordMaterial.raw;
+      showVaultRecoveryCode(recovery.code, "New Vault created. Save this recovery code now; it is required if you forget your PIN.");
+      vaultStatus("Private Vault created and unlocked. Save the recovery code before continuing.");
+    } else {
+      const iterations = Number(control.kdf_iterations) || 310000;
+      const passwordMaterial = await deriveVaultKeyMaterial(secret, base64ToBytes(control.salt), iterations);
+      const plain = await decryptVaultBytes(base64ToBytes(control.check_ciphertext), control.check_iv, passwordMaterial.key);
+      if (decoder.decode(plain) !== VAULT_CHECK_TEXT) throw new Error(legacyMode ? "The previous passphrase did not match this Vault." : "Incorrect Vault PIN. For an older Vault with a text passphrase, choose the legacy option below.");
+
+      let rawVaultKey = passwordMaterial.raw;
+      if (control.key_wrap_ciphertext && control.key_wrap_iv) {
+        rawVaultKey = new Uint8Array(await decryptVaultBytes(base64ToBytes(control.key_wrap_ciphertext), control.key_wrap_iv, passwordMaterial.key));
+      }
+      const dataKey = await importVaultDataKey(rawVaultKey);
+      const patch = {};
+      if (!control.key_wrap_ciphertext || !control.key_wrap_iv) {
+        const wrapped = await encryptVaultBytes(rawVaultKey, passwordMaterial.key);
+        patch.key_wrap_iv = wrapped.iv;
+        patch.key_wrap_ciphertext = bytesToBase64(wrapped.ciphertext);
+      }
+      let recoveryCode = "";
+      if (!control.recovery_ciphertext || !control.recovery_iv || !control.recovery_salt) {
+        const recovery = await makeVaultRecoveryEnvelope(rawVaultKey);
+        patch.recovery_salt = recovery.recovery_salt;
+        patch.recovery_iv = recovery.recovery_iv;
+        patch.recovery_ciphertext = recovery.recovery_ciphertext;
+        patch.recovery_kdf_iterations = recovery.recovery_kdf_iterations;
+        recoveryCode = recovery.code;
+      }
+      if (Object.keys(patch).length) {
+        await persistVaultRecoveryEnvelope(ownerId, patch);
+        Object.assign(control, patch);
+      }
+      vaultControl = control;
+      vaultKey = dataKey;
+      vaultRawKey = rawVaultKey;
+      if (recoveryCode) showVaultRecoveryCode(recoveryCode, "Your existing Vault has been upgraded with recovery support. Save this new recovery code now.");
+      vaultStatus(recoveryCode ? "Vault unlocked. A recovery code was created for your existing Vault." : "Vault unlocked successfully.");
+    }
+    clearVaultPin();
+    if ($("p5VaultLegacyPassphrase")) $("p5VaultLegacyPassphrase").value = "";
+    if ($("p5VaultRecoveryResetPanel")) $("p5VaultRecoveryResetPanel").hidden = true;
+    setVaultUnlocked(true);
+    await Promise.allSettled([loadVaultRecords(), loadVaultFiles(), loadVaultSections()]);
+  } catch (e) {
+    vaultKey = null;
+    vaultRawKey = null;
+    vaultControl = null;
+    setVaultUnlocked(false);
+    vaultStatus("Vault unlock failed: " + e.message, true);
+  }
+}
+
+async function changeVaultPin() {
+  try {
+    requireUnlockedVault();
+    const nextPin = $("p5VaultNewPin")?.value || "";
+    const confirmPin = $("p5VaultConfirmNewPin")?.value || "";
+    if (!/^\d{8}$/.test(nextPin)) throw new Error("New Vault PIN must contain exactly 8 digits.");
+    if (nextPin !== confirmPin) throw new Error("New Vault PIN and confirmation do not match.");
+    if (!vaultRawKey || vaultRawKey.length !== 32) throw new Error("The Vault data key is unavailable. Lock and unlock the Vault again before changing the PIN.");
+    const ownerId = await getVaultOwnerId();
+    const salt = randomBytes(16);
+    const iterations = VAULT_KDF_ITERATIONS;
+    const passwordMaterial = await deriveVaultKeyMaterial(nextPin, salt, iterations);
+    const check = await encryptVaultBytes(encoder.encode(VAULT_CHECK_TEXT), passwordMaterial.key);
+    const wrapped = await encryptVaultBytes(vaultRawKey, passwordMaterial.key);
+    const patch = {
+      salt: bytesToBase64(salt), kdf_iterations: iterations,
+      check_iv: check.iv, check_ciphertext: bytesToBase64(check.ciphertext),
+      key_wrap_iv: wrapped.iv, key_wrap_ciphertext: bytesToBase64(wrapped.ciphertext)
+    };
+    await persistVaultRecoveryEnvelope(ownerId, patch);
+    Object.assign(vaultControl, patch);
+    $("p5VaultNewPin").value = "";
+    $("p5VaultConfirmNewPin").value = "";
+    vaultStatus("Vault PIN changed successfully. Your encrypted content was not changed.");
+  } catch (error) { vaultStatus("Could not change Vault PIN: " + error.message, true); }
+}
+
+async function regenerateVaultRecoveryCode() {
+  try {
+    requireUnlockedVault();
+    if (!vaultRawKey || vaultRawKey.length !== 32) throw new Error("The Vault data key is unavailable. Unlock the Vault again.");
+    const ownerId = await getVaultOwnerId();
+    const recovery = await makeVaultRecoveryEnvelope(vaultRawKey);
+    const patch = {
+      recovery_salt: recovery.recovery_salt, recovery_iv: recovery.recovery_iv,
+      recovery_ciphertext: recovery.recovery_ciphertext,
+      recovery_kdf_iterations: recovery.recovery_kdf_iterations
+    };
+    await persistVaultRecoveryEnvelope(ownerId, patch);
+    Object.assign(vaultControl, patch);
+    showVaultRecoveryCode(recovery.code, "A new recovery code has been generated. The previous recovery code is now invalid.");
+    vaultStatus("New Vault recovery code generated. Save it securely.");
+  } catch (error) { vaultStatus("Could not generate recovery code: " + error.message, true); }
+}
+
+async function resetVaultPinWithRecovery() {
+  try {
+    const code = normalizeVaultRecoveryCode($("p5VaultRecoveryInput")?.value);
+    const newPin = $("p5VaultRecoveryNewPin")?.value || "";
+    const confirmPin = $("p5VaultRecoveryConfirmPin")?.value || "";
+    if (code.length !== 48) throw new Error("Enter the complete 48-character Vault recovery code.");
+    if (!/^\d{8}$/.test(newPin)) throw new Error("New Vault PIN must contain exactly 8 digits.");
+    if (newPin !== confirmPin) throw new Error("New PIN and confirmation do not match.");
+    const ownerId = await getVerifiedVaultOwnerId();
+    vaultStatus("Verifying recovery code…");
+    const { data: control, error } = await db.from("super_admin_vault_control")
+      .select("owner_id,salt,check_iv,check_ciphertext,kdf_iterations,key_wrap_iv,key_wrap_ciphertext,recovery_salt,recovery_iv,recovery_ciphertext,recovery_kdf_iterations")
+      .eq("owner_id", ownerId).maybeSingle();
+    if (error) throw error;
+    if (!control?.recovery_ciphertext || !control?.recovery_salt || !control?.recovery_iv) {
+      throw new Error("Recovery has not been configured for this Vault. Unlock with the current PIN first; then use Generate New Recovery Code.");
+    }
+    const recoveryMaterial = await deriveVaultKeyMaterial(code, base64ToBytes(control.recovery_salt), Number(control.recovery_kdf_iterations) || VAULT_KDF_ITERATIONS);
+    let rawVaultKey;
+    try { rawVaultKey = new Uint8Array(await decryptVaultBytes(base64ToBytes(control.recovery_ciphertext), control.recovery_iv, recoveryMaterial.key)); }
+    catch (_) { throw new Error("The recovery code is incorrect or no longer valid."); }
+    if (rawVaultKey.length !== 32) throw new Error("Recovery data is invalid. Use the most recently generated recovery code.");
+
+    const salt = randomBytes(16);
+    const iterations = VAULT_KDF_ITERATIONS;
+    const passwordMaterial = await deriveVaultKeyMaterial(newPin, salt, iterations);
+    const check = await encryptVaultBytes(encoder.encode(VAULT_CHECK_TEXT), passwordMaterial.key);
+    const keyWrap = await encryptVaultBytes(rawVaultKey, passwordMaterial.key);
+    const newRecovery = await makeVaultRecoveryEnvelope(rawVaultKey);
+    const patch = {
+      salt: bytesToBase64(salt), kdf_iterations: iterations,
+      check_iv: check.iv, check_ciphertext: bytesToBase64(check.ciphertext),
+      key_wrap_iv: keyWrap.iv, key_wrap_ciphertext: bytesToBase64(keyWrap.ciphertext),
+      recovery_salt: newRecovery.recovery_salt, recovery_iv: newRecovery.recovery_iv,
+      recovery_ciphertext: newRecovery.recovery_ciphertext, recovery_kdf_iterations: newRecovery.recovery_kdf_iterations
+    };
+    await persistVaultRecoveryEnvelope(ownerId, patch);
+    vaultControl = { ...control, ...patch };
+    vaultRawKey = rawVaultKey;
+    vaultKey = await importVaultDataKey(rawVaultKey);
+    $("p5VaultRecoveryInput").value = "";
+    $("p5VaultRecoveryNewPin").value = "";
+    $("p5VaultRecoveryConfirmPin").value = "";
+    $("p5VaultRecoveryResetPanel").hidden = true;
+    setVaultUnlocked(true);
+    showVaultRecoveryCode(newRecovery.code, "PIN reset successfully. Your recovery code has also been rotated; save this NEW code.");
+    vaultStatus("Vault PIN reset successfully. Your private data is available again.");
+    await Promise.allSettled([loadVaultRecords(), loadVaultFiles(), loadVaultSections()]);
+  } catch (error) { vaultStatus("Vault PIN recovery failed: " + error.message, true); }
+}
+
+function lockVault() {
+  vaultKey = null;
+  vaultRawKey = null;
+  vaultControl = null;
+  dismissVaultRecoveryCode();
+  if ($("p5VaultRecoveryResetPanel")) $("p5VaultRecoveryResetPanel").hidden = true;
+  clearVaultPin();
+  ["p5VaultLegacyPassphrase", "p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes", "p5VaultZip", "p5VaultMediaFiles", "p5VaultSectionName", "p5VaultSectionDescription", "p5VaultNewPin", "p5VaultConfirmNewPin", "p5VaultRecoveryInput", "p5VaultRecoveryNewPin", "p5VaultRecoveryConfirmPin"].forEach(id => {
+    const field = $(id);
+    if (field) field.value = "";
+  });
+  setVaultUnlocked(false);
+  vaultStatus("Vault locked. Encrypted records remain stored safely.");
+}
+
+function requireUnlockedVault() {
+  if (!vaultKey || !vaultControl) throw new Error("Unlock the Private Vault first.");
+}
+
+function validWebsiteUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error("Enter a valid website URL starting with https://."); }
+  if (!["http:", "https:"].includes(url.protocol)) throw new Error("Only HTTP or HTTPS URLs are allowed.");
+  return url.href;
+}
+
+async function addVaultRecord() {
+  try {
+    requireUnlockedVault();
+    const title = $("p5VaultTitle").value.trim();
+    const url = validWebsiteUrl($("p5VaultUrl").value.trim());
+    const loginId = $("p5VaultLogin").value.trim();
+    const password = $("p5VaultPassword").value;
+    const notes = $("p5VaultNotes").value.trim();
+    if (!title || !loginId || !password) throw new Error("Website name, login ID and password are required.");
+    const payload = { loginId, password, notes };
+    const { iv, ciphertext } = await encryptVaultBytes(encoder.encode(JSON.stringify(payload)), vaultKey);
+    const { data: sessionData } = await db.auth.getSession();
+    const { error } = await db.from("super_admin_vault_records").insert({
+      owner_id: sessionData.session.user.id,
+      title,
+      url,
+      iv,
+      encrypted_payload: bytesToBase64(ciphertext)
+    });
+    if (error) throw error;
+    ["p5VaultTitle", "p5VaultUrl", "p5VaultLogin", "p5VaultPassword", "p5VaultNotes"].forEach(id => { $(id).value = ""; });
+    vaultStatus("Credentials encrypted and saved.");
+    await loadVaultRecords();
+  } catch (e) { vaultStatus("Could not save credentials: " + e.message, true); }
+}
+
+async function loadVaultRecords() {
+  if (!vaultKey) return;
+  try {
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    if (!ownerId) throw new Error("Please sign in again.");
+    const { data, error } = await db.from("super_admin_vault_records")
+      .select("id,owner_id,title,url,iv,encrypted_payload,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false });
+    if (error) throw error;
+    const host = $("p5VaultRecords");
+    host.innerHTML = data?.length ? data.map(record => `
+      <article class="p5-vault-record" data-vault-record="${escapeHTML(record.id)}">
+        <div class="p5-vault-record-top"><div><strong>${escapeHTML(record.title)}</strong><a href="${escapeHTML(record.url)}" target="_blank" rel="noopener noreferrer">${escapeHTML(record.url)} ↗</a></div><span class="p5-private-tag">ENCRYPTED</span></div>
+        <div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-reveal="${escapeHTML(record.id)}">Unlock Details</button><button class="p5-remove-link" type="button" data-vault-delete="${escapeHTML(record.id)}">Delete</button></div>
+        <div class="p5-vault-reveal" data-vault-details="${escapeHTML(record.id)}" hidden></div>
+      </article>`).join("") : '<p class="p5-muted">No saved credentials yet. Add your first website account above.</p>';
+  } catch (e) {
+    setText("p5VaultRecords", "Could not load private records: " + e.message + ". Run the included PRIVATE_VAULT_SETUP.sql in Supabase.");
+  }
+}
+
+async function handleVaultRecordAction(event) {
+  const reveal = event.target.closest("[data-vault-reveal]");
+  if (reveal) {
+    const id = reveal.dataset.vaultReveal;
+    const detail = document.querySelector(`[data-vault-details="${CSS.escape(id)}"]`);
+    if (!detail) return;
+    if (!detail.hidden) { detail.hidden = true; detail.innerHTML = ""; reveal.textContent = "Unlock Details"; return; }
+    try {
+      requireUnlockedVault();
+      const { data, error } = await db.from("super_admin_vault_records").select("iv,encrypted_payload").eq("id", id).single();
+      if (error) throw error;
+      const plain = await decryptVaultBytes(base64ToBytes(data.encrypted_payload), data.iv, vaultKey);
+      const payload = JSON.parse(decoder.decode(plain));
+      detail.innerHTML = `<div class="p5-vault-detail-row"><span>Login ID</span><strong>${escapeHTML(payload.loginId)}</strong><button type="button" data-vault-copy="${escapeHTML(payload.loginId)}">Copy</button></div><div class="p5-vault-detail-row"><span>Password</span><strong class="p5-vault-password">${escapeHTML(payload.password)}</strong><button type="button" data-vault-copy="${escapeHTML(payload.password)}">Copy</button></div>${payload.notes ? `<p class="p5-vault-notes">${escapeHTML(payload.notes)}</p>` : ""}`;
+      detail.hidden = false;
+      reveal.textContent = "Hide Details";
+    } catch (e) { vaultStatus("Could not decrypt this record: " + e.message, true); }
+    return;
+  }
+  const copy = event.target.closest("[data-vault-copy]");
+  if (copy) {
+    try { await navigator.clipboard.writeText(copy.dataset.vaultCopy || ""); vaultStatus("Copied to clipboard. Clear it after use."); }
+    catch { vaultStatus("Clipboard copy was blocked by your browser. Select and copy the text manually.", true); }
+    return;
+  }
+  const remove = event.target.closest("[data-vault-delete]");
+  if (remove) {
+    const id = remove.dataset.vaultDelete;
+    if (!confirm("Delete this encrypted credential record permanently?")) return;
+    const { error } = await db.from("super_admin_vault_records").delete().eq("id", id);
+    if (error) vaultStatus("Delete failed: " + error.message, true);
+    else { vaultStatus("Credential record deleted."); await loadVaultRecords(); }
+  }
+}
+
+function safeVaultExportName(value, fallback = "file") {
+  const cleaned = String(value || fallback)
+    .normalize("NFKC")
+    .replace(/[<>:"/\\|?*\u0000-\u001F]/g, "_")
+    .replace(/[. ]+$/g, "")
+    .trim()
+    .slice(0, 120);
+  return cleaned || fallback;
+}
+
+function vaultExportFileNameWithId(value, id, fallback = "private-file") {
+  const safeName = safeVaultExportName(value, fallback);
+  const dot = safeName.lastIndexOf(".");
+  const suffix = String(id || "").slice(0, 8);
+  return dot > 0
+    ? `${safeName.slice(0, dot)}-${suffix}${safeName.slice(dot)}`
+    : `${safeName}-${suffix}`;
+}
+
+async function ensureVaultZipLibrary() {
+  if (window.JSZip) return window.JSZip;
+  if (window.__rkVaultZipLoading) return window.__rkVaultZipLoading;
+  window.__rkVaultZipLoading = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js";
+    script.async = true;
+    script.onload = () => window.JSZip ? resolve(window.JSZip) : reject(new Error("ZIP library did not initialize."));
+    script.onerror = () => reject(new Error("Could not load the ZIP creator. Check your internet connection and try again."));
+    document.head.appendChild(script);
+  });
+  try { return await window.__rkVaultZipLoading; }
+  finally { window.__rkVaultZipLoading = null; }
+}
+
+function triggerVaultDownload(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.style.display = "none";
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+async function fetchAllVaultRows(table, columns, ownerId) {
+  const rows = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await db.from(table)
+      .select(columns)
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: true })
+      .range(offset, offset + pageSize - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < pageSize) break;
+  }
+  return rows;
+}
+
+async function downloadAllVaultContent() {
+  const button = $("p5VaultDownloadAll");
+  try {
+    requireUnlockedVault();
+    if (!confirm("Download ALL Vault content as one ZIP? It includes decrypted login IDs, passwords, notes, source ZIPs, photos, videos and PDFs. The downloaded ZIP is NOT encrypted. Continue only on a private device.")) return;
+    if (button) { button.disabled = true; button.textContent = "Preparing backup…"; }
+    vaultStatus("Preparing the full private Vault backup…");
+
+    const JSZip = await ensureVaultZipLibrary();
+    const ownerId = await getVaultOwnerId();
+    const [records, sourceFiles, sections, mediaFiles] = await Promise.all([
+      fetchAllVaultRows("super_admin_vault_records", "id,title,url,iv,encrypted_payload,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_files", "id,storage_path,file_name,file_size,iv,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_sections", "id,name,description,icon,created_at", ownerId),
+      fetchAllVaultRows("super_admin_vault_media", "id,section_id,storage_path,file_name,mime_type,file_size,iv,created_at", ownerId)
+    ]);
+
+    const zip = new JSZip();
+    const base = zip.folder("RK-BlogSphere-Vault-Backup");
+    const credentialsFolder = base.folder("Credentials");
+    const sourceFolder = base.folder("Source-ZIP-Archives");
+    const mediaFolder = base.folder("Private-Media");
+
+    // Decrypt every credential record locally. No plaintext is uploaded to Supabase.
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      vaultStatus(`Decrypting credential records (${i + 1}/${records.length})…`);
+      const plain = await decryptVaultBytes(base64ToBytes(record.encrypted_payload), record.iv, vaultKey);
+      const payload = JSON.parse(decoder.decode(plain));
+      const exportRecord = {
+        title: record.title || "",
+        website_url: record.url || "",
+        login_id: payload.loginId || "",
+        password: payload.password || "",
+        notes: payload.notes || "",
+        created_at: record.created_at || null
+      };
+      credentialsFolder.file(`${safeVaultExportName(record.title, "website-account")}-${String(record.id).slice(0, 8)}.json`, JSON.stringify(exportRecord, null, 2));
+    }
+    if (!records.length) credentialsFolder.file("No-credential-records.txt", "No saved credential records were found.");
+
+    // Decrypt each original source ZIP into the backup archive.
+    for (let i = 0; i < sourceFiles.length; i++) {
+      const file = sourceFiles[i];
+      vaultStatus(`Downloading source archives (${i + 1}/${sourceFiles.length})…`);
+      const { data: encryptedBlob, error } = await db.storage.from("rk-super-admin-vault").download(file.storage_path);
+      if (error) throw new Error(`Source archive ${file.file_name}: ${error.message}`);
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), file.iv, vaultKey);
+      sourceFolder.file(vaultExportFileNameWithId(file.file_name, file.id, "source.zip"), plain);
+    }
+    if (!sourceFiles.length) sourceFolder.file("No-source-archives.txt", "No source ZIP archives were found.");
+
+    const sectionNames = new Map(sections.map(section => [String(section.id), section.name || "Unsorted"]));
+    // Media objects are decrypted in this browser and placed under their section names.
+    for (let i = 0; i < mediaFiles.length; i++) {
+      const file = mediaFiles[i];
+      const sectionName = safeVaultExportName(sectionNames.get(String(file.section_id)) || "Unsorted", "Unsorted");
+      vaultStatus(`Decrypting private media (${i + 1}/${mediaFiles.length})…`);
+      const { data: encryptedBlob, error } = await db.storage.from(VAULT_MEDIA_BUCKET).download(file.storage_path);
+      if (error) throw new Error(`Media ${file.file_name}: ${error.message}`);
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), file.iv, vaultKey);
+      mediaFolder.folder(sectionName).file(vaultExportFileNameWithId(file.file_name, file.id, "private-file"), plain);
+    }
+    if (!mediaFiles.length) mediaFolder.file("No-private-media.txt", "No private media files were found.");
+
+    base.file("Vault-Sections.json", JSON.stringify(sections.map(({ id, name, description, icon, created_at }) => ({ id, name, description, icon, created_at })), null, 2));
+    base.file("BACKUP-SECURITY-NOTICE.txt", [
+      "RK BlogSphere Secure Vault backup",
+      "",
+      "This ZIP contains decrypted private data, including website login IDs, passwords, notes, source archives and private media.",
+      "The ZIP itself is NOT encrypted. Keep it on a private device and store it in a secure location.",
+      "Do not email it, upload it to a public drive, or share it with anyone.",
+      "Delete temporary copies from shared devices after use."
+    ].join("\n"));
+
+    const manifest = {
+      product: "RK BlogSphere Private Vault",
+      exported_at: new Date().toISOString(),
+      contents: {
+        credential_records: records.length,
+        source_zip_archives: sourceFiles.length,
+        private_media_files: mediaFiles.length,
+        sections: sections.length
+      },
+      note: "All content in this ZIP has been decrypted locally in the PIN-unlocked browser session. The ZIP is not encrypted."
+    };
+    base.file("Backup-Manifest.json", JSON.stringify(manifest, null, 2));
+
+    vaultStatus("Building the ZIP file. Keep this page open until the download starts…");
+    const blob = await zip.generateAsync({
+      type: "blob",
+      compression: "STORE",
+      streamFiles: true
+    }, metadata => {
+      vaultStatus(`Building backup ZIP… ${Math.round(metadata.percent || 0)}%`);
+    });
+    const date = new Date().toISOString().slice(0, 10);
+    triggerVaultDownload(blob, `RK-BlogSphere-Vault-Backup-${date}.zip`);
+    vaultStatus(`Backup downloaded. Included ${records.length} credential records, ${sourceFiles.length} source ZIPs and ${mediaFiles.length} private media files. Keep the ZIP secure; it is not encrypted.`);
+  } catch (error) {
+    vaultStatus("Full Vault download failed: " + (error?.message || String(error)), true);
+  } finally {
+    if (button) { button.disabled = false; button.textContent = "⬇ Download All Vault Content"; }
+  }
+}
+
+async function uploadVaultZip() {
+  try {
+    requireUnlockedVault();
+    const file = $("p5VaultZip").files?.[0];
+    if (!file) throw new Error("Choose a ZIP file first.");
+    if (!file.name.toLowerCase().endsWith(".zip")) throw new Error("Only .zip source archives are accepted.");
+    if (file.size > 100 * 1024 * 1024) throw new Error("ZIP file must be 100 MB or smaller.");
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    if (!ownerId) throw new Error("Please sign in again.");
+    vaultStatus("Encrypting source ZIP in this browser…");
+    const { iv, ciphertext } = await encryptVaultBytes(await file.arrayBuffer(), vaultKey);
+    const path = `${ownerId}/${crypto.randomUUID()}.rkvault`;
+    const encryptedBlob = new Blob([ciphertext], { type: "application/octet-stream" });
+    const { error: uploadError } = await db.storage.from("rk-super-admin-vault").upload(path, encryptedBlob, {
+      contentType: "application/octet-stream", upsert: false
+    });
+    if (uploadError) throw uploadError;
+    const { error: insertError } = await db.from("super_admin_vault_files").insert({
+      owner_id: ownerId, storage_path: path, file_name: file.name, file_size: file.size, iv
+    });
+    if (insertError) {
+      await db.storage.from("rk-super-admin-vault").remove([path]);
+      throw insertError;
+    }
+    $("p5VaultZip").value = "";
+    vaultStatus("Source ZIP encrypted and uploaded to private storage.");
+    await loadVaultFiles();
+  } catch (e) { vaultStatus("ZIP upload failed: " + e.message + ". Confirm the SQL migration and private bucket policies are installed.", true); }
+}
+
+function readableFileSize(bytes) {
+  const size = Number(bytes || 0);
+  if (size < 1024) return `${size} B`;
+  if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
+  return `${(size / 1024 / 1024).toFixed(1)} MB`;
+}
+
+async function loadVaultFiles() {
+  if (!vaultKey) return;
+  try {
+    const { data: sessionData, error: sessionError } = await db.auth.getSession();
+    if (sessionError) throw sessionError;
+    const ownerId = sessionData?.session?.user?.id;
+    const { data, error } = await db.from("super_admin_vault_files")
+      .select("id,owner_id,storage_path,file_name,file_size,iv,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: false });
+    if (error) throw error;
+    $("p5VaultFiles").innerHTML = data?.length ? data.map(file => `
+      <article class="p5-vault-file"><div><strong>${escapeHTML(file.file_name)}</strong><span>${readableFileSize(file.file_size)} · ${escapeHTML(formatDate(file.created_at))}</span></div><div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-file-download="${escapeHTML(file.id)}">Decrypt &amp; Download</button><button class="btn secondary" type="button" data-vault-file-rename="${escapeHTML(file.id)}">Rename</button><button class="p5-remove-link" type="button" data-vault-file-delete="${escapeHTML(file.id)}">Delete</button></div></article>`).join("") : '<p class="p5-muted">No source ZIP files uploaded yet.</p>';
+  } catch (e) { setText("p5VaultFiles", "Could not load source ZIP list: " + e.message); }
+}
+
+function normalizeVaultRename(originalName, requestedName) {
+  const original = String(originalName || "file");
+  const raw = String(requestedName || "").trim().replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-").replace(/\s+/g, " ");
+  if (!raw) throw new Error("File name cannot be empty.");
+  const dot = original.lastIndexOf(".");
+  const extension = dot > 0 ? original.slice(dot) : "";
+  let base = raw;
+  if (extension && base.toLowerCase().endsWith(extension.toLowerCase())) base = base.slice(0, -extension.length);
+  base = base.replace(/\.[^.]*$/, "");
+  const finalName = `${base}${extension}`;
+  if (!base.trim() || finalName.length > 255) throw new Error("Use a file name between 1 and 255 characters.");
+  return finalName;
+}
+
+async function renameVaultFile(table, id, currentName, kind) {
+  requireUnlockedVault();
+  const answer = prompt(`Rename ${kind}. Keep the original .${currentName.split(".").pop()} extension.`, currentName);
+  if (answer === null) return false;
+  const fileName = normalizeVaultRename(currentName, answer);
+  if (fileName === currentName) return false;
+  const ownerId = await getVaultOwnerId();
+  const { data, error } = await db.from(table).update({ file_name: fileName })
+    .eq("id", id).eq("owner_id", ownerId).select("id").maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error("File rename was not saved. Check Vault database update permissions.");
+  return true;
+}
+
+async function handleVaultFileAction(event) {
+  const rename = event.target.closest("[data-vault-file-rename]");
+  if (rename) {
+    try {
+      requireUnlockedVault();
+      const ownerId = await getVaultOwnerId();
+      const { data: meta, error } = await db.from("super_admin_vault_files")
+        .select("file_name").eq("id", rename.dataset.vaultFileRename).eq("owner_id", ownerId).single();
+      if (error) throw error;
+      if (await renameVaultFile("super_admin_vault_files", rename.dataset.vaultFileRename, meta.file_name, "source ZIP")) {
+        vaultStatus("Source ZIP renamed."); await loadVaultFiles();
+      }
+    } catch (error) { vaultStatus("Could not rename source ZIP: " + error.message, true); }
+    return;
+  }
+  const download = event.target.closest("[data-vault-file-download]");
+  if (download) {
+    try {
+      requireUnlockedVault();
+      const ownerId = await getVaultOwnerId();
+      download.disabled = true;
+      const { data: meta, error } = await db.from("super_admin_vault_files").select("storage_path,file_name,iv").eq("id", download.dataset.vaultFileDownload).eq("owner_id", ownerId).single();
+      if (error) throw error;
+      const { data: encryptedBlob, error: fileError } = await db.storage.from("rk-super-admin-vault").download(meta.storage_path);
+      if (fileError) throw fileError;
+      const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), meta.iv, vaultKey);
+      const url = URL.createObjectURL(new Blob([plain], { type: "application/zip" }));
+      const anchor = document.createElement("a"); anchor.href = url; anchor.download = meta.file_name; document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      vaultStatus("ZIP decrypted and downloaded. Store it in a safe location.");
+    } catch (e) { vaultStatus("Download/decryption failed: " + e.message, true); }
+    finally { download.disabled = false; }
+    return;
+  }
+  const remove = event.target.closest("[data-vault-file-delete]");
+  if (remove) {
+    if (!confirm("Delete this encrypted source ZIP permanently?")) return;
+    try { requireUnlockedVault(); } catch (error) { vaultStatus(error.message, true); return; }
+    const ownerId = await getVaultOwnerId();
+    const { data: meta, error } = await db.from("super_admin_vault_files").select("storage_path").eq("id", remove.dataset.vaultFileDelete).eq("owner_id", ownerId).single();
+    if (error) { vaultStatus(error.message, true); return; }
+    const { error: storageError } = await db.storage.from("rk-super-admin-vault").remove([meta.storage_path]);
+    if (storageError) { vaultStatus("Storage delete failed: " + storageError.message, true); return; }
+    const { error: rowError } = await db.from("super_admin_vault_files").delete().eq("id", remove.dataset.vaultFileDelete).eq("owner_id", ownerId);
+    if (rowError) vaultStatus("File metadata delete failed: " + rowError.message, true);
+    else { vaultStatus("Source ZIP deleted."); await loadVaultFiles(); }
+  }
+}
+
+function getVaultMediaMime(file) {
+  const supplied = String(file?.type || "").toLowerCase();
+  const allowed = new Set([
+    "image/jpeg", "image/png", "image/webp", "image/gif", "image/avif",
+    "video/mp4", "video/webm", "video/quicktime", "application/pdf"
+  ]);
+  if (allowed.has(supplied)) return supplied;
+  const extension = String(file?.name || "").split(".").pop().toLowerCase();
+  return VAULT_MEDIA_MIME_BY_EXTENSION[extension] || "";
+}
+
+function vaultMediaKind(mime) {
+  if (mime.startsWith("image/")) return "image";
+  if (mime.startsWith("video/")) return "video";
+  return "pdf";
+}
+
+function vaultMediaIcon(mime) {
+  const kind = vaultMediaKind(mime);
+  return kind === "image" ? "🖼️" : kind === "video" ? "🎬" : "📄";
+}
+
+async function getVaultOwnerId() {
+  const { data, error } = await db.auth.getSession();
+  if (error) throw error;
+  const ownerId = data?.session?.user?.id;
+  if (!ownerId) throw new Error("Please sign in again.");
+  return ownerId;
+}
+
+async function loadVaultSections() {
+  const host = $("p5VaultSectionCards");
+  if (!host || !vaultKey) return;
+  try {
+    const ownerId = await getVaultOwnerId();
+    let { data, error } = await db.from("super_admin_vault_sections")
+      .select("id,owner_id,name,description,icon,created_at")
+      .eq("owner_id", ownerId).order("created_at", { ascending: true });
+    if (error) throw error;
+
+    // First-use defaults make the card layout useful immediately. The owner can
+    // add as many custom sections as needed afterwards.
+    if (!data?.length) {
+      const defaults = [
+        { owner_id: ownerId, name: "Photos", description: "Private photo collection", icon: "🖼️" },
+        { owner_id: ownerId, name: "Videos", description: "Private video collection", icon: "🎬" },
+        { owner_id: ownerId, name: "PDF Documents", description: "Private PDF documents", icon: "📄" }
+      ];
+      const created = await db.from("super_admin_vault_sections").insert(defaults)
+        .select("id,owner_id,name,description,icon,created_at");
+      if (created.error) throw created.error;
+      data = created.data || [];
+    }
+
+    const countResult = await db.from("super_admin_vault_media").select("id,section_id").eq("owner_id", ownerId);
+    if (countResult.error) throw countResult.error;
+    const counts = new Map();
+    (countResult.data || []).forEach(row => counts.set(row.section_id, (counts.get(row.section_id) || 0) + 1));
+    vaultSections = (data || []).map(section => ({ ...section, item_count: counts.get(section.id) || 0 }));
+    renderVaultSections();
+  } catch (error) {
+    host.innerHTML = `<p class="p5-muted">Private media setup is not ready: ${escapeHTML(error.message)}. Run RK_BlogSphere_Vault_Media_Sections_Setup.sql in Supabase.</p>`;
+  }
+}
+
+function renderVaultSections() {
+  const host = $("p5VaultSectionCards");
+  if (!host) return;
+  host.innerHTML = vaultSections.length ? vaultSections.map(section => `
+    <article class="p5-vault-section-card">
+      <button class="p5-vault-section-open" type="button" data-vault-section-open="${escapeHTML(section.id)}">
+        <span class="p5-vault-section-icon">${escapeHTML(section.icon || "📁")}</span>
+        <span class="p5-vault-section-copy"><strong>${escapeHTML(section.name)}</strong><small>${Number(section.item_count || 0)} file${Number(section.item_count || 0) === 1 ? "" : "s"}</small><em>${escapeHTML(section.description || "Private section")}</em></span>
+        <span class="p5-vault-section-arrow" aria-hidden="true">›</span>
+      </button>
+      <button class="p5-remove-link p5-vault-section-delete" type="button" data-vault-section-delete="${escapeHTML(section.id)}">Delete empty section</button>
+    </article>`).join("") : '<p class="p5-muted">No sections yet. Create your first private section above.</p>';
+}
+
+async function createVaultSection() {
+  try {
+    requireUnlockedVault();
+    const name = $("p5VaultSectionName")?.value.trim() || "";
+    const description = $("p5VaultSectionDescription")?.value.trim() || "";
+    const icon = $("p5VaultSectionIcon")?.value || "📁";
+    if (name.length < 2) throw new Error("Section name must contain at least 2 characters.");
+    if (name.length > 60) throw new Error("Section name must be 60 characters or less.");
+    const ownerId = await getVaultOwnerId();
+    const { error } = await db.from("super_admin_vault_sections").insert({ owner_id: ownerId, name, description, icon });
+    if (error) throw error;
+    $("p5VaultSectionName").value = "";
+    $("p5VaultSectionDescription").value = "";
+    vaultStatus("Private section created.");
+    await loadVaultSections();
+  } catch (error) { vaultStatus("Could not create section: " + error.message, true); }
+}
+
+async function handleVaultSectionAction(event) {
+  const open = event.target.closest("[data-vault-section-open]");
+  if (open) {
+    await openVaultSection(open.dataset.vaultSectionOpen);
+    return;
+  }
+  const remove = event.target.closest("[data-vault-section-delete]");
+  if (!remove) return;
+  const sectionId = remove.dataset.vaultSectionDelete;
+  try {
+    requireUnlockedVault();
+    if (vaultSections.length <= 1) {
+      vaultStatus("At least one section must remain. Create another section before deleting this one.", true);
+      return;
+    }
+    const { count, error: countError } = await db.from("super_admin_vault_media")
+      .select("id", { count: "exact", head: true }).eq("section_id", sectionId);
+    if (countError) throw countError;
+    if ((count || 0) > 0) {
+      vaultStatus("This section still contains files. Delete its files first, then delete the empty section.", true);
+      return;
+    }
+    if (!confirm("Delete this empty section?")) return;
+    const { error } = await db.from("super_admin_vault_sections").delete().eq("id", sectionId);
+    if (error) throw error;
+    if (String(activeVaultSectionId) === String(sectionId)) closeVaultSection();
+    vaultStatus("Empty section deleted.");
+    await loadVaultSections();
+  } catch (error) { vaultStatus("Could not delete section: " + error.message, true); }
+}
+
+async function openVaultSection(sectionId) {
+  try {
+    requireUnlockedVault();
+    const section = vaultSections.find(item => String(item.id) === String(sectionId));
+    if (!section) throw new Error("This section is no longer available. Refresh the vault.");
+    activeVaultSectionId = section.id;
+    $("p5VaultActiveSectionName").textContent = `${section.icon || "📁"} ${section.name}`;
+    $("p5VaultActiveSectionDescription").textContent = section.description || "Private files in this section";
+    $("p5VaultSectionWorkspace").hidden = false;
+    $("p5VaultMediaFiles").value = "";
+    await loadVaultMedia();
+    $("p5VaultSectionWorkspace").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) { vaultStatus("Could not open section: " + error.message, true); }
+}
+
+function closeVaultSection() {
+  activeVaultSectionId = null;
+  const workspace = $("p5VaultSectionWorkspace");
+  if (workspace) workspace.hidden = true;
+  closeVaultMediaViewer();
+}
+
+async function uploadVaultMedia() {
+  try {
+    requireUnlockedVault();
+    if (!activeVaultSectionId) throw new Error("Open a section card first.");
+    const input = $("p5VaultMediaFiles");
+    const files = Array.from(input?.files || []);
+    if (!files.length) throw new Error("Choose at least one photo, video or PDF file.");
+    if (files.length > 10) throw new Error("Upload up to 10 files at a time.");
+    const ready = files.map(file => ({ file, mime: getVaultMediaMime(file) }));
+    const invalid = ready.find(item => !item.mime);
+    if (invalid) throw new Error(`Unsupported file type: ${invalid.file.name}`);
+    const tooLarge = ready.find(item => item.file.size <= 0 || item.file.size > VAULT_MEDIA_MAX_BYTES);
+    if (tooLarge) throw new Error(`${tooLarge.file.name} is empty or larger than 50 MB.`);
+
+    const ownerId = await getVaultOwnerId();
+    let uploaded = 0;
+    for (const item of ready) {
+      const { file, mime } = item;
+      vaultStatus(`Encrypting ${file.name} (${uploaded + 1}/${ready.length})…`);
+      const { iv, ciphertext } = await encryptVaultBytes(await file.arrayBuffer(), vaultKey);
+      const storagePath = `${ownerId}/${activeVaultSectionId}/${crypto.randomUUID()}.rkvault`;
+      const encryptedBlob = new Blob([ciphertext], { type: "application/octet-stream" });
+      const upload = await db.storage.from(VAULT_MEDIA_BUCKET).upload(storagePath, encryptedBlob, {
+        contentType: "application/octet-stream", upsert: false
+      });
+      if (upload.error) throw upload.error;
+      const insert = await db.from("super_admin_vault_media").insert({
+        owner_id: ownerId, section_id: activeVaultSectionId, storage_path: storagePath,
+        file_name: file.name, mime_type: mime, file_size: file.size, iv
+      });
+      if (insert.error) {
+        await db.storage.from(VAULT_MEDIA_BUCKET).remove([storagePath]);
+        throw insert.error;
+      }
+      uploaded += 1;
+    }
+    input.value = "";
+    vaultStatus(`${uploaded} file${uploaded === 1 ? "" : "s"} encrypted and saved in this section.`);
+    await Promise.all([loadVaultMedia(), loadVaultSections()]);
+  } catch (error) { vaultStatus("Media upload failed: " + error.message + ". Check the Vault Media SQL and private bucket policies.", true); }
+}
+
+async function loadVaultMedia() {
+  const host = $("p5VaultMediaList");
+  if (!host || !vaultKey || !activeVaultSectionId) return;
+  try {
+    const ownerId = await getVaultOwnerId();
+    const { data, error } = await db.from("super_admin_vault_media")
+      .select("id,section_id,storage_path,file_name,mime_type,file_size,iv,created_at")
+      .eq("owner_id", ownerId).eq("section_id", activeVaultSectionId)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    host.innerHTML = data?.length ? data.map(file => `
+      <article class="p5-vault-media-card">
+        <label class="p5-vault-media-select"><input type="checkbox" data-vault-media-select="${escapeHTML(file.id)}" aria-label="Select ${escapeHTML(file.file_name)} for download"> Select</label>
+        <div class="p5-vault-media-icon" aria-hidden="true">${vaultMediaIcon(file.mime_type)}</div>
+        <div class="p5-vault-media-copy"><strong>${escapeHTML(file.file_name)}</strong><small>${escapeHTML(String(file.mime_type || "file"))} · ${readableFileSize(file.file_size)} · ${escapeHTML(formatDate(file.created_at))}</small></div>
+        <div class="p5-vault-record-actions"><button class="btn secondary" type="button" data-vault-media-open="${escapeHTML(file.id)}">Open / View</button><button class="btn secondary" type="button" data-vault-media-download="${escapeHTML(file.id)}">Download</button><button class="btn secondary" type="button" data-vault-media-rename="${escapeHTML(file.id)}">Rename</button><button class="p5-remove-link" type="button" data-vault-media-delete="${escapeHTML(file.id)}">Delete</button></div>
+      </article>`).join("") : '<p class="p5-muted">This section is empty. Upload photos, videos or PDF files above.</p>';
+    const selectAll = $("p5VaultMediaSelectAll");
+    if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
+    updateVaultMediaSelectionUI();
+  } catch (error) { host.textContent = "Could not load this section: " + error.message; }
+}
+
+function selectedVaultMediaIds() {
+  return Array.from($("p5VaultMediaList")?.querySelectorAll("[data-vault-media-select]:checked") || [])
+    .map(input => input.dataset.vaultMediaSelect).filter(Boolean);
+}
+
+function updateVaultMediaSelectionUI() {
+  const host = $("p5VaultMediaList");
+  const all = Array.from(host?.querySelectorAll("[data-vault-media-select]") || []);
+  const selected = all.filter(input => input.checked).length;
+  const button = $("p5VaultMediaDownloadSelected");
+  if (button) { button.disabled = selected === 0; button.textContent = selected ? `⬇ Download ${selected} Selected One by One` : "⬇ Download Selected One by One"; }
+  const selectAll = $("p5VaultMediaSelectAll");
+  if (selectAll) { selectAll.checked = all.length > 0 && selected === all.length; selectAll.indeterminate = selected > 0 && selected < all.length; }
+  const count = $("p5VaultMediaSelectedCount");
+  if (count) count.textContent = `${selected} selected`;
+}
+
+function toggleAllVaultMediaSelection(event) {
+  const checked = !!event.target.checked;
+  $("p5VaultMediaList")?.querySelectorAll("[data-vault-media-select]").forEach(input => { input.checked = checked; });
+  updateVaultMediaSelectionUI();
+}
+
+function handleVaultMediaSelectionChange(event) {
+  if (event.target.matches("[data-vault-media-select]")) updateVaultMediaSelectionUI();
+}
+
+function triggerDecryptedVaultMediaDownload(plain, fileName, mimeType) {
+  const blobURL = URL.createObjectURL(new Blob([plain], { type: mimeType || "application/octet-stream" }));
+  const anchor = document.createElement("a");
+  anchor.href = blobURL;
+  anchor.download = fileName || "vault-file";
+  anchor.style.display = "none";
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(blobURL), 60000);
+}
+
+async function downloadVaultMediaFile(id) {
+  requireUnlockedVault();
+  const ownerId = await getVaultOwnerId();
+  const { data: meta, error: metaError } = await db.from("super_admin_vault_media")
+    .select("id,owner_id,storage_path,file_name,mime_type,iv")
+    .eq("id", id).eq("owner_id", ownerId).single();
+  if (metaError) throw metaError;
+  const { data: encryptedBlob, error } = await db.storage.from(VAULT_MEDIA_BUCKET).download(meta.storage_path);
+  if (error) throw error;
+  const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), meta.iv, vaultKey);
+  triggerDecryptedVaultMediaDownload(plain, meta.file_name, meta.mime_type);
+  return meta.file_name;
+}
+
+async function downloadSelectedVaultMediaOneByOne() {
+  const button = $("p5VaultMediaDownloadSelected");
+  try {
+    requireUnlockedVault();
+    const ids = selectedVaultMediaIds();
+    if (!ids.length) throw new Error("Select at least one photo, video or PDF file first.");
+    if (!confirm(`Download ${ids.length} selected file(s) one by one? Your browser may ask permission for multiple downloads.`)) return;
+    if (button) button.disabled = true;
+    const ownerId = await getVaultOwnerId();
+    const { data: rows, error } = await db.from("super_admin_vault_media")
+      .select("id,storage_path,file_name,mime_type,iv")
+      .eq("owner_id", ownerId).in("id", ids);
+    if (error) throw error;
+    const rowMap = new Map((rows || []).map(row => [String(row.id), row]));
+    const orderedRows = ids.map(id => rowMap.get(String(id))).filter(Boolean);
+    if (!orderedRows.length) throw new Error("The selected files could not be found in this Vault section.");
+    const failed = [];
+    for (let index = 0; index < orderedRows.length; index += 1) {
+      const file = orderedRows[index];
+      try {
+        vaultStatus(`Decrypting and downloading ${index + 1}/${orderedRows.length}: ${file.file_name}`);
+        const { data: encryptedBlob, error: storageError } = await db.storage.from(VAULT_MEDIA_BUCKET).download(file.storage_path);
+        if (storageError) throw storageError;
+        const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), file.iv, vaultKey);
+        triggerDecryptedVaultMediaDownload(plain, file.file_name, file.mime_type);
+      } catch (error) {
+        failed.push(`${file.file_name}: ${error.message}`);
+      }
+      if (index < orderedRows.length - 1) await new Promise(resolve => setTimeout(resolve, 1100));
+    }
+    $("p5VaultMediaSelectAll").checked = false;
+    $("p5VaultMediaList")?.querySelectorAll("[data-vault-media-select]").forEach(input => { input.checked = false; });
+    updateVaultMediaSelectionUI();
+    vaultStatus(failed.length ? `Downloaded ${orderedRows.length - failed.length}/${orderedRows.length} file(s). Failed: ${failed.join(" | ")}` : `Started ${orderedRows.length} separate downloads. The files were not combined into a ZIP.` , failed.length > 0);
+  } catch (error) { vaultStatus("Selected media download failed: " + error.message, true); }
+  finally { if (button) button.disabled = false; updateVaultMediaSelectionUI(); }
+}
+
+async function handleVaultMediaAction(event) {
+  const rename = event.target.closest("[data-vault-media-rename]");
+  if (rename) {
+    try {
+      requireUnlockedVault();
+      const ownerId = await getVaultOwnerId();
+      const { data: meta, error } = await db.from("super_admin_vault_media")
+        .select("file_name").eq("id", rename.dataset.vaultMediaRename).eq("owner_id", ownerId).single();
+      if (error) throw error;
+      const answer = prompt("Rename this media file. The original file extension will be retained.", meta.file_name);
+      if (answer === null) return;
+      const nextName = normalizeVaultRename(meta.file_name, answer);
+      if (nextName === meta.file_name) return;
+      const { data, error: updateError } = await db.from("super_admin_vault_media")
+        .update({ file_name: nextName }).eq("id", rename.dataset.vaultMediaRename)
+        .eq("owner_id", ownerId).select("id").maybeSingle();
+      if (updateError) throw updateError;
+      if (!data) throw new Error("Media rename was not saved. Run the Vault SQL update migration.");
+      vaultStatus("Media file renamed."); await loadVaultMedia(); await loadVaultSections();
+    } catch (error) { vaultStatus("Could not rename media file: " + error.message, true); }
+    return;
+  }
+  const download = event.target.closest("[data-vault-media-download]");
+  if (download) {
+    const original = download.textContent;
+    try { download.disabled = true; download.textContent = "Decrypting…"; const name = await downloadVaultMediaFile(download.dataset.vaultMediaDownload); vaultStatus(`Downloaded ${name}.`); }
+    catch (error) { vaultStatus("Media download failed: " + error.message, true); }
+    finally { download.disabled = false; download.textContent = original; }
+    return;
+  }
+  const open = event.target.closest("[data-vault-media-open]");
+  if (open) {
+    await openVaultMedia(open.dataset.vaultMediaOpen);
+    return;
+  }
+  const remove = event.target.closest("[data-vault-media-delete]");
+  if (!remove) return;
+  const id = remove.dataset.vaultMediaDelete;
+  if (!confirm("Permanently delete this encrypted file from the Vault?")) return;
+  try {
+    requireUnlockedVault();
+    const ownerId = await getVaultOwnerId();
+    const { data: meta, error: readError } = await db.from("super_admin_vault_media")
+      .select("storage_path").eq("id", id).eq("owner_id", ownerId).single();
+    if (readError) throw readError;
+    const { error: storageError } = await db.storage.from(VAULT_MEDIA_BUCKET).remove([meta.storage_path]);
+    if (storageError) throw storageError;
+    const { error: rowError } = await db.from("super_admin_vault_media").delete().eq("id", id).eq("owner_id", ownerId);
+    if (rowError) throw rowError;
+    vaultStatus("Private media file deleted.");
+    await Promise.all([loadVaultMedia(), loadVaultSections()]);
+  } catch (error) { vaultStatus("Could not delete private file: " + error.message, true); }
+}
+
+async function openVaultMedia(id) {
+  try {
+    requireUnlockedVault();
+    const ownerId = await getVaultOwnerId();
+    const { data: meta, error: metaError } = await db.from("super_admin_vault_media")
+      .select("id,owner_id,storage_path,file_name,mime_type,file_size,iv")
+      .eq("id", id).eq("owner_id", ownerId).single();
+    if (metaError) throw metaError;
+    vaultStatus(`Opening ${meta.file_name}…`);
+    const { data: encryptedBlob, error: downloadError } = await db.storage.from(VAULT_MEDIA_BUCKET).download(meta.storage_path);
+    if (downloadError) throw downloadError;
+    const plain = await decryptVaultBytes(await encryptedBlob.arrayBuffer(), meta.iv, vaultKey);
+    closeVaultMediaViewer();
+    const blob = new Blob([plain], { type: meta.mime_type });
+    activeVaultMediaPreviewUrl = URL.createObjectURL(blob);
+    activeVaultMediaPreviewName = meta.file_name;
+    const stage = $("p5VaultMediaViewerStage");
+    stage.replaceChildren();
+    let mediaElement;
+    if (meta.mime_type.startsWith("image/")) {
+      mediaElement = document.createElement("img");
+      mediaElement.alt = meta.file_name;
+      mediaElement.className = "p5-vault-preview-image";
+    } else if (meta.mime_type.startsWith("video/")) {
+      mediaElement = document.createElement("video");
+      mediaElement.controls = true;
+      mediaElement.playsInline = true;
+      mediaElement.preload = "metadata";
+      mediaElement.className = "p5-vault-preview-video";
+    } else if (meta.mime_type === "application/pdf") {
+      mediaElement = document.createElement("iframe");
+      mediaElement.title = meta.file_name;
+      mediaElement.className = "p5-vault-preview-pdf";
+    } else {
+      throw new Error("This file format does not support in-browser preview.");
+    }
+    mediaElement.src = activeVaultMediaPreviewUrl;
+    stage.appendChild(mediaElement);
+    $("p5VaultMediaViewerTitle").textContent = meta.file_name;
+    $("p5VaultMediaViewerInfo").textContent = `${meta.mime_type} · ${readableFileSize(meta.file_size)} · decrypted only in this browser session`;
+    $("p5VaultMediaViewer").hidden = false;
+    document.body.style.overflow = "hidden";
+    $("p5VaultMediaViewerClose")?.focus();
+    vaultStatus("Private file opened. Close the viewer to clear the temporary decrypted preview.");
+  } catch (error) { vaultStatus("Could not open private file: " + error.message, true); }
+}
+
+function closeVaultMediaViewer() {
+  const viewer = $("p5VaultMediaViewer");
+  if (viewer && !viewer.hidden) document.body.style.overflow = "";
+  if (viewer) viewer.hidden = true;
+  const stage = $("p5VaultMediaViewerStage");
+  if (stage) stage.replaceChildren();
+  if (activeVaultMediaPreviewUrl) URL.revokeObjectURL(activeVaultMediaPreviewUrl);
+  activeVaultMediaPreviewUrl = null;
+  activeVaultMediaPreviewName = null;
+}
+
+function downloadOpenedVaultMedia() {
+  if (!activeVaultMediaPreviewUrl || !activeVaultMediaPreviewName) return;
+  const link = document.createElement("a");
+  link.href = activeVaultMediaPreviewUrl;
+  link.download = activeVaultMediaPreviewName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+}
+
+function renderFaceThemeCards(containerId, inputName, selectedId) {
+  const grid = $(containerId);
+  if (!grid) return;
+  grid.innerHTML = uiThemes.map(t => `
+    <label class="p5-face-card">
+      <input type="radio" name="${inputName}" value="${t.id}" ${t.id === selectedId ? "checked" : ""}>
+      <div class="p5-face-preview" style="background:${t.bg};">
+        <div class="p5-face-bar" style="background:${t.primary};"></div>
+        <div class="p5-face-box" style="background:${t.surface};">
+          <span style="font-size:10px;font-weight:800;color:${t.text};">Aa</span>
+          <span class="p5-face-pill" style="background:${t.primary};"></span>
+        </div>
+      </div>
+      <span class="p5-face-title">${escapeHTML(t.name)}</span>
+      <span class="p5-face-desc">${escapeHTML(t.desc)}</span>
+    </label>
+  `).join("");
+}
+
+function setupThemePicker() {
+  renderFaceThemeCards("p5ThemeGrid", "rkTheme", settings.ui_theme || "classic");
+  renderFaceThemeCards("p5LoginThemeGrid", "rkLoginTheme", settings.login_ui_theme || settings.ui_theme || "classic");
+  const posterGrid = $("p5HomePosterGrid");
+  if (posterGrid) {
+    const sel = settings.home_poster_design || "royal-wave";
+    posterGrid.innerHTML = homePosterThemes.map(t => `
+      <label class="p5-face-card">
+        <input type="radio" name="rkHomePoster" value="${t.id}" ${t.id === sel ? "checked" : ""}>
+        <div class="p5-face-preview" style="background:linear-gradient(135deg,${t.bg},${t.surface});">
+          <div class="p5-face-bar" style="background:${t.primary};"></div>
+          <div class="p5-face-box" style="background:rgba(255,255,255,0.16);border:1px solid rgba(255,255,255,0.3);">
+            <span style="font-size:10px;font-weight:800;color:${t.text};">RK Flip</span>
+            <span class="p5-face-pill" style="background:${t.primary};"></span>
+          </div>
+        </div>
+        <span class="p5-face-title">${escapeHTML(t.name)}</span>
+        <span class="p5-face-desc">${escapeHTML(t.desc)}</span>
+      </label>
+    `).join("");
+  }
+}
+
 function normalizeFooterBlocks(raw) {
   let list = raw;
   if (typeof list === "string") { try { list = JSON.parse(list || "[]"); } catch { list = []; } }
