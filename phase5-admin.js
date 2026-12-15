@@ -36,9 +36,16 @@ let superAdminUserId = "";
 let overview = {};
 let settings = {};
 let publicLinks = [];
+let editingPublicLinkIndex = -1;
 let headerTickerItems = [];
 let siteAds = [];
 let footerBlocks = [];
+let websitePages = [];
+let homepageSections = [];
+let websiteVersions = [];
+let selectedWebsitePageId = null;
+let selectedHomepageSectionId = null;
+let websiteBuilderLoaded = false;
 let vaultKey = null;
 let vaultRawKey = null;
 let vaultControl = null;
@@ -204,6 +211,7 @@ function setupNavigation() {
     button.addEventListener("click", () => {
       const section = button.dataset.section;
       if (section === "users") { loadUsers(); loadUserActivity(); }
+      if (section === "website-builder") loadWebsiteBuilder();
 
       document.querySelectorAll(".p5-nav").forEach(nav => {
         nav.classList.remove("active");
@@ -265,20 +273,26 @@ function setupEvents() {
   bind("p5MpinDisable", "click", disableAdminMpin);
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
   bind("p5LoadSettings", "click", loadSettings);
+  bind("wmRefreshAll", "click", loadWebsiteBuilder);
+  bind("wmRefreshHistory", "click", loadWebsiteBuilderHistory);
+  bind("wmSavePageDraft", "click", saveWebsitePageDraft);
+  bind("wmPreviewPage", "click", previewWebsitePageDraft);
+  bind("wmNewPage", "click", resetWebsitePageEditor);
+  bind("wmPagesList", "click", handleWebsitePageAction);
+  bind("wmPageSearch", "input", renderWebsitePagesList);
+  bind("wmPageTitle", "input", () => { if (!$("wmPageId")?.value) $("wmPageSlug").value = slugifyWebsitePage($("wmPageTitle").value); });
+  bind("wmSaveHomeDraft", "click", saveHomepageSectionDraft);
+  bind("wmPreviewHome", "click", previewHomepageSection);
+  bind("wmNewHomeSection", "click", resetHomepageSectionEditor);
+  bind("wmHomeSectionsList", "click", handleHomepageSectionAction);
+  bind("wmVersionsList", "click", handleWebsiteVersionAction);
+  document.querySelectorAll("[data-wm-tab]").forEach(btn => btn.addEventListener("click", () => activateWebsiteBuilderTab(btn.dataset.wmTab)));
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
   bind("p5SaveLoginTheme", "click", saveLoginTheme);
   bind("p5SaveHomePoster", "click", saveHomePoster);
   bind("p5AddFooterBlock", "click", addFooterBlock);
   bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
-  bind("p5AddSocialPage", "click", addSocialPage);
-  bind("p5SaveSocialPages", "click", saveSocialPages);
-  $("p5SocialPagesList")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-social-remove]");
-    if (!btn) return;
-    footerSocialPages.splice(Number(btn.dataset.socialRemove), 1);
-    renderSocialPagesEditor();
-  });
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
@@ -291,9 +305,22 @@ function setupEvents() {
   bind("p5AddPublicLink", "click", addPublicLink);
   bind("p5SavePublicLinks", "click", savePublicLinks);
   bind("p5PublicLinksList", "click", event => {
+    const edit = event.target.closest("[data-public-link-edit]");
+    if (edit) {
+      editingPublicLinkIndex = Number(edit.dataset.publicLinkEdit);
+      const item = publicLinks[editingPublicLinkIndex];
+      $("p5PublicLinkTitle").value = item.title;
+      $("p5PublicLinkUrl").value = item.url;
+      if ($("p5PublicLinkLogo")) $("p5PublicLinkLogo").value = "";
+      $("p5AddPublicLink").textContent = "Save Edited Link";
+      $("p5PublicLinkTitle").scrollIntoView({behavior:"smooth",block:"center"});
+      return;
+    }
     const button = event.target.closest("[data-public-link-remove]");
     if (!button) return;
-    publicLinks.splice(Number(button.dataset.publicLinkRemove), 1);
+    const removedIndex = Number(button.dataset.publicLinkRemove);
+    publicLinks.splice(removedIndex, 1);
+    if (editingPublicLinkIndex === removedIndex) editingPublicLinkIndex = -1;
     renderPublicLinksEditor();
   });
   bind("p5AddTickerItem", "click", addTickerItem);
@@ -1226,6 +1253,434 @@ function renderLogs() {
   `).join("");
 }
 
+/* WEBSITE MANAGEMENT BUILDER */
+
+function wmFeedback(id, text, isError = false) {
+  const node = $(id);
+  if (!node) return;
+  node.textContent = text || "";
+  node.classList.toggle("is-error", Boolean(isError));
+}
+
+function activateWebsiteBuilderTab(name) {
+  const allowed = ["pages", "home", "history"];
+  if (!allowed.includes(name)) name = "pages";
+  document.querySelectorAll("[data-wm-tab]").forEach(button => {
+    const active = button.dataset.wmTab === name;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  document.querySelectorAll(".wm-tab-panel").forEach(panel => { panel.hidden = true; });
+  const panel = $(name === "pages" ? "wmTabPages" : name === "home" ? "wmTabHome" : "wmTabHistory");
+  if (panel) panel.hidden = false;
+  if (name === "history") loadWebsiteBuilderHistory();
+}
+
+function slugifyWebsitePage(value) {
+  return String(value || "")
+    .normalize("NFKD").toLowerCase().trim()
+    .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
+}
+
+function parseBuilderJson(value, fallback = {}) {
+  if (typeof value === "string") { try { value = JSON.parse(value); } catch (_) { return fallback; } }
+  return value && typeof value === "object" ? value : fallback;
+}
+
+function builderPageBody(content) {
+  const data = parseBuilderJson(content, {});
+  if (typeof data === "string") return data;
+  if (typeof data.body === "string") return data.body;
+  if (typeof data.text === "string") return data.text;
+  if (Array.isArray(data.blocks)) return data.blocks.map(block => String(block?.text || block?.body || "")).filter(Boolean).join("\n\n");
+  return "";
+}
+
+async function loadWebsiteBuilder() {
+  try {
+    message("Loading Website Builder…");
+    const [pageResult, sectionResult] = await Promise.all([
+      db.from("website_pages").select("id,title,slug,content,seo_data,status,created_at,updated_at,published_at,draft_title,draft_slug,draft_content,draft_seo_data,draft_updated_at").order("updated_at", { ascending: false }),
+      db.from("homepage_sections").select("id,section_type,section_configuration,display_order,status,created_at,updated_at,draft_section_type,draft_configuration,draft_display_order,draft_updated_at").order("display_order", { ascending: true })
+    ]);
+    if (pageResult.error) throw new Error("Pages: " + pageResult.error.message);
+    if (sectionResult.error) throw new Error("Homepage sections: " + sectionResult.error.message);
+    websitePages = pageResult.data || [];
+    homepageSections = sectionResult.data || [];
+    renderWebsitePagesList();
+    renderHomepageSectionsList();
+    websiteBuilderLoaded = true;
+    hideMessage();
+    const targetTab = document.querySelector("[data-wm-tab].is-active")?.dataset.wmTab || "pages";
+    if (targetTab === "history") await loadWebsiteBuilderHistory();
+  } catch (error) {
+    message("Website Builder could not load: " + (error.message || error));
+    console.error("Website Builder load:", error);
+  }
+}
+
+function renderWebsitePagesList() {
+  const host = $("wmPagesList");
+  if (!host) return;
+  const query = String($("wmPageSearch")?.value || "").trim().toLowerCase();
+  const rows = websitePages.filter(page => !query || `${page.title || ""} ${page.slug || ""}`.toLowerCase().includes(query));
+  setText("wmPagesCount", rows.length);
+  if (!rows.length) { host.innerHTML = '<p class="p5-muted">No pages found. Create your first page using the editor.</p>'; return; }
+  host.innerHTML = rows.map(page => {
+    const hasDraft = Boolean(page.draft_updated_at);
+    const state = page.status === "published" ? "Published" : "Draft";
+    const statusClass = page.status === "published" ? "is-live" : "is-draft";
+    return `<article class="wm-entity-row">
+      <div class="wm-entity-main"><strong>${escapeHTML(page.title || page.draft_title || "Untitled page")}</strong><span>/${escapeHTML(page.slug || page.draft_slug || "")} · ${escapeHTML(state)}${hasDraft ? " · Draft changes saved" : ""}</span><small>Updated ${escapeHTML(formatDate(page.updated_at || page.created_at))}</small></div>
+      <span class="wm-status ${statusClass}">${escapeHTML(state)}</span>
+      <div class="wm-row-actions">
+        <button type="button" class="btn secondary" data-wm-page-action="edit" data-id="${escapeHTML(page.id)}">Edit</button>
+        ${page.status === "published" ? `<a class="btn secondary" href="custom-page.html?slug=${encodeURIComponent(page.slug || "")}" target="_blank" rel="noopener">View</a><button type="button" class="btn secondary" data-wm-page-action="unpublish" data-id="${escapeHTML(page.id)}">Unpublish</button>` : `<button type="button" class="btn" data-wm-page-action="publish" data-id="${escapeHTML(page.id)}" ${hasDraft ? "" : "disabled"}>Publish</button>`}
+        <button type="button" class="wm-danger-btn" data-wm-page-action="delete" data-id="${escapeHTML(page.id)}">Delete</button>
+      </div>
+    </article>`;
+  }).join("");
+}
+
+function resetWebsitePageEditor() {
+  selectedWebsitePageId = null;
+  ["wmPageId", "wmPageTitle", "wmPageSlug", "wmPageSeoTitle", "wmPageSeoDescription", "wmPageContent"].forEach(id => { if ($(id)) $(id).value = ""; });
+  setText("wmPageEditorHeading", "Create a Page");
+  setText("wmPageDraftState", "New draft");
+  if ($("wmPagePreview")) $("wmPagePreview").hidden = true;
+  wmFeedback("wmPageFeedback", "New page form ready.");
+}
+
+async function editWebsitePage(id) {
+  let page = websitePages.find(row => String(row.id) === String(id));
+  if (!page) {
+    const { data, error } = await db.from("website_pages").select("*").eq("id", id).single();
+    if (error) throw error;
+    page = data;
+  }
+  selectedWebsitePageId = page.id;
+  $("wmPageId").value = page.id;
+  const draft = Boolean(page.draft_updated_at);
+  const title = draft ? page.draft_title : page.title;
+  const slug = draft ? page.draft_slug : page.slug;
+  const seo = parseBuilderJson(draft ? page.draft_seo_data : page.seo_data, {});
+  const content = draft ? page.draft_content : page.content;
+  $("wmPageTitle").value = title || "";
+  $("wmPageSlug").value = slug || "";
+  $("wmPageSeoTitle").value = seo.title || seo.meta_title || "";
+  $("wmPageSeoDescription").value = seo.description || seo.meta_description || "";
+  $("wmPageContent").value = builderPageBody(content);
+  setText("wmPageEditorHeading", "Edit Page");
+  setText("wmPageDraftState", draft ? "Draft changes" : (page.status === "published" ? "Published page" : "Draft page"));
+  wmFeedback("wmPageFeedback", "Page loaded into the editor. Save Draft before publishing new changes.");
+  activateWebsiteBuilderTab("pages");
+}
+
+function collectWebsitePagePayload() {
+  const title = $("wmPageTitle").value.trim();
+  const slug = slugifyWebsitePage($("wmPageSlug").value);
+  if (!title) throw new Error("Page title is required.");
+  if (!slug) throw new Error("Enter a URL slug using English letters and numbers.");
+  const body = $("wmPageContent").value;
+  if (!body.trim()) throw new Error("Page content is required.");
+  return {
+    title, slug,
+    content: { body },
+    seo_data: {
+      title: $("wmPageSeoTitle").value.trim() || title,
+      description: $("wmPageSeoDescription").value.trim()
+    }
+  };
+}
+
+async function saveBuilderVersion(kind, entityId, payload, status) {
+  try {
+    // version_number is GENERATED ALWAYS AS IDENTITY in the database.
+    // Do not calculate or send it from the browser; PostgreSQL assigns it.
+    const { error } = await db.from("website_config_versions").insert({
+      configuration_json: { module: "website-builder", kind, entity_id: entityId, payload },
+      status,
+      created_by: superAdminUserId,
+      published_at: status === "published" ? new Date().toISOString() : null
+    });
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.warn("Website version snapshot was not saved:", error);
+    wmFeedback("wmPageFeedback", "Content saved, but Version History snapshot failed: " + error.message, true);
+    return false;
+  }
+}
+
+async function saveWebsitePageDraft() {
+  try {
+    const payload = collectWebsitePagePayload();
+    wmFeedback("wmPageFeedback", "Saving draft…");
+    const { data, error } = await db.rpc("save_website_page_draft", {
+      p_page_id: selectedWebsitePageId,
+      p_title: payload.title,
+      p_slug: payload.slug,
+      p_content: payload.content,
+      p_seo_data: payload.seo_data
+    });
+    if (error) throw error;
+    selectedWebsitePageId = data;
+    $("wmPageId").value = data;
+    await saveBuilderVersion("page", data, payload, "draft");
+    await loadWebsiteBuilder();
+    setText("wmPageEditorHeading", "Edit Page");
+    setText("wmPageDraftState", "Draft saved");
+    wmFeedback("wmPageFeedback", "Draft saved successfully. It is not public until you publish it.");
+  } catch (error) {
+    wmFeedback("wmPageFeedback", error.message || String(error), true);
+    message("Page draft save failed: " + (error.message || error));
+  }
+}
+
+function previewWebsitePageDraft() {
+  try {
+    const payload = collectWebsitePagePayload();
+    setText("wmPreviewTitle", payload.title);
+    const body = $("wmPreviewBody");
+    body.textContent = payload.content.body;
+    if ($("wmPagePreview")) $("wmPagePreview").hidden = false;
+  } catch (error) { wmFeedback("wmPageFeedback", error.message, true); }
+}
+
+async function handleWebsitePageAction(event) {
+  const button = event.target.closest("[data-wm-page-action]");
+  if (!button) return;
+  const id = button.dataset.id;
+  const action = button.dataset.wmPageAction;
+  button.disabled = true;
+  try {
+    if (action === "edit") { await editWebsitePage(id); return; }
+    if (action === "delete") {
+      if (!confirm("Delete this page permanently? This cannot be undone.")) return;
+      const { error } = await db.from("website_pages").delete().eq("id", id);
+      if (error) throw error;
+      message("Page deleted.");
+    } else if (action === "publish") {
+      const page = websitePages.find(row => String(row.id) === String(id));
+      if (!page?.draft_updated_at) throw new Error("Save a draft before publishing.");
+      const { data, error } = await db.rpc("publish_website_page", { p_page_id: id });
+      if (error) throw error;
+      await saveBuilderVersion("page", id, { title: page.draft_title, slug: page.draft_slug, content: page.draft_content, seo_data: page.draft_seo_data }, "published");
+      message(data?.message || "Page published.");
+    } else if (action === "unpublish") {
+      const { data, error } = await db.rpc("unpublish_website_page", { p_page_id: id });
+      if (error) throw error;
+      message(data?.message || "Page unpublished.");
+    }
+    await loadWebsiteBuilder();
+  } catch (error) {
+    message("Page action failed: " + error.message);
+  } finally { button.disabled = false; }
+}
+
+function renderHomepageSectionsList() {
+  const host = $("wmHomeSectionsList");
+  if (!host) return;
+  setText("wmHomeCount", homepageSections.length);
+  if (!homepageSections.length) { host.innerHTML = '<p class="p5-muted">No homepage sections yet. Create your first section.</p>'; return; }
+  host.innerHTML = homepageSections.map(section => {
+    const config = parseBuilderJson(section.draft_updated_at ? section.draft_configuration : section.section_configuration, {});
+    const isLive = section.status === true;
+    const hasDraft = Boolean(section.draft_updated_at);
+    return `<article class="wm-entity-row">
+      <div class="wm-entity-main"><strong>${escapeHTML(config.title || section.section_type || "Homepage section")}</strong><span>${escapeHTML(section.section_type)} · Order ${Number(section.draft_display_order ?? section.display_order ?? 0)}${hasDraft ? " · Draft changes saved" : ""}</span><small>${isLive ? "Published on homepage" : "Not published"}</small></div>
+      <span class="wm-status ${isLive ? "is-live" : "is-draft"}">${isLive ? "Published" : "Draft"}</span>
+      <div class="wm-row-actions"><button type="button" class="btn secondary" data-wm-home-action="edit" data-id="${escapeHTML(section.id)}">Edit</button>
+      ${isLive ? `<button type="button" class="btn secondary" data-wm-home-action="unpublish" data-id="${escapeHTML(section.id)}">Unpublish</button>` : `<button type="button" class="btn" data-wm-home-action="publish" data-id="${escapeHTML(section.id)}" ${hasDraft ? "" : "disabled"}>Publish</button>`}
+      <button type="button" class="wm-danger-btn" data-wm-home-action="delete" data-id="${escapeHTML(section.id)}">Delete</button></div>
+    </article>`;
+  }).join("");
+}
+
+function resetHomepageSectionEditor() {
+  selectedHomepageSectionId = null;
+  $("wmHomeSectionId").value = "";
+  $("wmHomeSectionType").value = "hero";
+  ["wmHomeTitle", "wmHomeBody", "wmHomeImage", "wmHomeButtonLabel", "wmHomeButtonUrl"].forEach(id => { $(id).value = ""; });
+  $("wmHomeOrder").value = "10";
+  setText("wmHomeEditorHeading", "Create a Section");
+  setText("wmHomeDraftState", "New draft");
+  $("wmHomePreview").hidden = true;
+  wmFeedback("wmHomeFeedback", "New homepage section form ready.");
+}
+
+function editHomepageSection(id) {
+  const section = homepageSections.find(row => String(row.id) === String(id));
+  if (!section) throw new Error("Homepage section not found.");
+  selectedHomepageSectionId = section.id;
+  const draft = Boolean(section.draft_updated_at);
+  const config = parseBuilderJson(draft ? section.draft_configuration : section.section_configuration, {});
+  $("wmHomeSectionId").value = section.id;
+  $("wmHomeSectionType").value = draft ? section.draft_section_type : section.section_type;
+  $("wmHomeTitle").value = config.title || "";
+  $("wmHomeBody").value = config.body || config.text || "";
+  $("wmHomeImage").value = config.image_url || "";
+  $("wmHomeButtonLabel").value = config.button_label || "";
+  $("wmHomeButtonUrl").value = config.button_url || "";
+  $("wmHomeOrder").value = String(draft ? section.draft_display_order : section.display_order);
+  setText("wmHomeEditorHeading", "Edit Homepage Section");
+  setText("wmHomeDraftState", draft ? "Draft changes" : (section.status ? "Published section" : "Draft section"));
+  activateWebsiteBuilderTab("home");
+  wmFeedback("wmHomeFeedback", "Section loaded. Save a draft before publishing changes.");
+}
+
+function collectHomepageSectionPayload() {
+  const type = $("wmHomeSectionType").value;
+  const title = $("wmHomeTitle").value.trim();
+  const body = $("wmHomeBody").value.trim();
+  const imageUrl = $("wmHomeImage").value.trim();
+  const buttonLabel = $("wmHomeButtonLabel").value.trim();
+  const buttonUrl = $("wmHomeButtonUrl").value.trim();
+  const order = Number($("wmHomeOrder").value || 0);
+  if (!title) throw new Error("Section title is required.");
+  if (!Number.isInteger(order) || order < 0 || order > 9999) throw new Error("Display order must be between 0 and 9999.");
+  const validUrl = value => { if (!value) return ""; const parsed = new URL(value, location.origin); if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("Only HTTP or HTTPS URLs are allowed."); return parsed.href; };
+  return {
+    section_type: type,
+    display_order: order,
+    section_configuration: {
+      title, body, image_url: validUrl(imageUrl), button_label: buttonLabel,
+      button_url: validUrl(buttonUrl)
+    }
+  };
+}
+
+async function saveHomepageSectionDraft() {
+  try {
+    const payload = collectHomepageSectionPayload();
+    wmFeedback("wmHomeFeedback", "Saving section draft…");
+    const { data, error } = await db.rpc("save_homepage_section_draft", {
+      p_section_id: selectedHomepageSectionId ? String(selectedHomepageSectionId) : null,
+      p_section_type: payload.section_type,
+      p_configuration: payload.section_configuration,
+      p_display_order: payload.display_order
+    });
+    if (error) throw error;
+    selectedHomepageSectionId = data;
+    $("wmHomeSectionId").value = data;
+    await saveBuilderVersion("homepage-section", data, payload, "draft");
+    await loadWebsiteBuilder();
+    setText("wmHomeEditorHeading", "Edit Homepage Section");
+    setText("wmHomeDraftState", "Draft saved");
+    wmFeedback("wmHomeFeedback", "Section draft saved. It will appear publicly after Publish.");
+  } catch (error) {
+    wmFeedback("wmHomeFeedback", error.message || String(error), true);
+    message("Homepage section draft failed: " + (error.message || error));
+  }
+}
+
+function previewHomepageSection() {
+  try {
+    const payload = collectHomepageSectionPayload();
+    const host = $("wmHomePreviewContent");
+    host.replaceChildren();
+    const title = document.createElement("h3"); title.textContent = payload.section_configuration.title; host.appendChild(title);
+    if (payload.section_configuration.body) { const p = document.createElement("p"); p.textContent = payload.section_configuration.body; host.appendChild(p); }
+    if (payload.section_configuration.image_url) { const img = document.createElement("img"); img.src = payload.section_configuration.image_url; img.alt = payload.section_configuration.title; img.loading = "lazy"; host.appendChild(img); }
+    if (payload.section_configuration.button_label && payload.section_configuration.button_url) { const a = document.createElement("a"); a.href = payload.section_configuration.button_url; a.textContent = payload.section_configuration.button_label; a.target = "_blank"; a.rel = "noopener"; a.className = "wm-preview-link"; host.appendChild(a); }
+    $("wmHomePreview").hidden = false;
+  } catch (error) { wmFeedback("wmHomeFeedback", error.message, true); }
+}
+
+async function handleHomepageSectionAction(event) {
+  const button = event.target.closest("[data-wm-home-action]");
+  if (!button) return;
+  const id = button.dataset.id;
+  const action = button.dataset.wmHomeAction;
+  button.disabled = true;
+  try {
+    if (action === "edit") { editHomepageSection(id); return; }
+    if (action === "delete") {
+      if (!confirm("Delete this homepage section permanently?")) return;
+      const { error } = await db.from("homepage_sections").delete().eq("id", id);
+      if (error) throw error;
+      message("Homepage section deleted.");
+    } else if (action === "publish") {
+      const section = homepageSections.find(row => String(row.id) === String(id));
+      if (!section?.draft_updated_at) throw new Error("Save a section draft before publishing.");
+      const { data, error } = await db.rpc("publish_homepage_section", { p_section_id: String(id) });
+      if (error) throw error;
+      await saveBuilderVersion("homepage-section", id, { section_type: section.draft_section_type, section_configuration: section.draft_configuration, display_order: section.draft_display_order }, "published");
+      message(data?.message || "Homepage section published.");
+    } else if (action === "unpublish") {
+      const { data, error } = await db.rpc("unpublish_homepage_section", { p_section_id: String(id) });
+      if (error) throw error;
+      message(data?.message || "Homepage section unpublished.");
+    }
+    await loadWebsiteBuilder();
+  } catch (error) { message("Homepage section action failed: " + error.message); }
+  finally { button.disabled = false; }
+}
+
+async function loadWebsiteBuilderHistory() {
+  try {
+    const versionResult = await db.from("website_config_versions").select("id,version_number,configuration_json,status,created_by,created_at,published_at").order("version_number", { ascending: false }).limit(30);
+    if (versionResult.error) throw versionResult.error;
+    websiteVersions = versionResult.data || [];
+    const host = $("wmVersionsList");
+    if (host) host.innerHTML = websiteVersions.length ? websiteVersions.map(version => {
+      const data = parseBuilderJson(version.configuration_json, {});
+      const label = data.kind === "page" ? `Page: ${data.payload?.title || "Untitled"}` : data.kind === "homepage-section" ? `Homepage: ${data.payload?.section_configuration?.title || data.payload?.section_configuration?.title || "Section"}` : "Website configuration";
+      return `<article class="wm-entity-row"><div class="wm-entity-main"><strong>Version ${escapeHTML(version.version_number)} · ${escapeHTML(label)}</strong><span>${escapeHTML(version.status || "saved")}</span><small>${escapeHTML(formatDate(version.created_at))}</small></div><span class="wm-status ${version.status === "published" ? "is-live" : "is-draft"}">${escapeHTML(version.status || "saved")}</span><div class="wm-row-actions"><button type="button" class="btn secondary" data-wm-version-load="${escapeHTML(version.id)}">Load into editor</button></div></article>`;
+    }).join("") : '<p class="p5-muted">No saved versions yet. Save or publish a page/section to create a version snapshot.</p>';
+
+    const activityResult = await db.from("website_activity_logs").select("id,admin_id,action,module,old_value,new_value,created_at").in("module", ["website_pages", "homepage_sections"]).order("created_at", { ascending: false }).limit(30);
+    if (activityResult.error) throw activityResult.error;
+    const activityHost = $("wmActivityList");
+    if (activityHost) activityHost.innerHTML = activityResult.data?.length ? activityResult.data.map(item => `<article class="wm-activity-row"><strong>${escapeHTML(item.action)}</strong><span>${escapeHTML(item.module)}</span><small>${escapeHTML(formatDate(item.created_at))}</small></article>`).join("") : '<p class="p5-muted">No Website Builder activity recorded yet.</p>';
+  } catch (error) {
+    const host = $("wmVersionsList");
+    if (host) host.innerHTML = `<p class="wm-error">Version history could not load: ${escapeHTML(error.message)}</p>`;
+    message("Website history error: " + error.message);
+  }
+}
+
+async function handleWebsiteVersionAction(event) {
+  const button = event.target.closest("[data-wm-version-load]");
+  if (!button) return;
+  const version = websiteVersions.find(row => String(row.id) === String(button.dataset.wmVersionLoad));
+  if (!version) return;
+  const data = parseBuilderJson(version.configuration_json, {});
+  try {
+    if (data.kind === "page" && data.payload) {
+      selectedWebsitePageId = data.entity_id || null;
+      $("wmPageId").value = selectedWebsitePageId || "";
+      $("wmPageTitle").value = data.payload.title || "";
+      $("wmPageSlug").value = data.payload.slug || "";
+      const seo = parseBuilderJson(data.payload.seo_data, {});
+      $("wmPageSeoTitle").value = seo.title || "";
+      $("wmPageSeoDescription").value = seo.description || "";
+      $("wmPageContent").value = builderPageBody(data.payload.content);
+      setText("wmPageEditorHeading", "Restore Version into Page Draft");
+      setText("wmPageDraftState", "Version loaded · not published");
+      activateWebsiteBuilderTab("pages");
+      wmFeedback("wmPageFeedback", "Version loaded into the editor. Press Save Draft to create a new draft; live content is unchanged.");
+    } else if (data.kind === "homepage-section" && data.payload) {
+      selectedHomepageSectionId = data.entity_id || null;
+      $("wmHomeSectionId").value = selectedHomepageSectionId || "";
+      const conf = data.payload.section_configuration || {};
+      $("wmHomeSectionType").value = data.payload.section_type || "content";
+      $("wmHomeTitle").value = conf.title || "";
+      $("wmHomeBody").value = conf.body || "";
+      $("wmHomeImage").value = conf.image_url || "";
+      $("wmHomeButtonLabel").value = conf.button_label || "";
+      $("wmHomeButtonUrl").value = conf.button_url || "";
+      $("wmHomeOrder").value = String(data.payload.display_order || 0);
+      setText("wmHomeEditorHeading", "Restore Version into Homepage Draft");
+      setText("wmHomeDraftState", "Version loaded · not published");
+      activateWebsiteBuilderTab("home");
+      wmFeedback("wmHomeFeedback", "Version loaded into the editor. Press Save Section Draft; the public homepage is unchanged.");
+    } else {
+      message("This version does not contain a supported Page or Homepage Section snapshot.");
+    }
+  } catch (error) { message("Could not load version: " + error.message); }
+}
+
 /* SETTINGS */
 
 const uiThemes = [
@@ -1281,15 +1736,6 @@ function normalizePublicLinks(value) {
   return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
 }
 
-function getDefaultFaviconForUrl(rawUrl) {
-  try {
-    const u = new URL(rawUrl);
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`;
-  } catch {
-    return "";
-  }
-}
-
 function renderPublicLinksEditor() {
   const host = $("p5PublicLinksList");
   if (!host) return;
@@ -1297,80 +1743,52 @@ function renderPublicLinksEditor() {
     host.innerHTML = '<p class="p5-muted">No public links added yet. Add a title and website URL above.</p>';
     return;
   }
-  host.innerHTML = publicLinks.map((item, index) => {
-    const logoSrc = (item.logo_url && /^https?:\/\//i.test(item.logo_url))
-      ? item.logo_url
-      : getDefaultFaviconForUrl(item.url);
-    const logoBadge = logoSrc
-      ? `<img src="${escapeHTML(logoSrc)}" alt="" loading="lazy" style="width:24px;height:24px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;border:1px solid #dbe6f8;flex-shrink:0;">`
-      : `<span class="p5-public-link-number">${index + 1}</span>`;
-    return `
-      <article class="p5-public-link-row">
-        ${logoBadge}
-        <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
-        <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
-      </article>`;
-  }).join("");
-}
-
-async function resolvePublicLinkLogo(fileInput, manualLogoUrl, targetSiteHref) {
-  const file = fileInput?.files?.[0];
-  if (file) {
-    if (file.size > 3 * 1024 * 1024) {
-      throw new Error("Website logo image must be under 3 MB.");
-    }
-    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
-    const path = `useful-links/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-    for (const bkt of ["blog-images", "rk-ad-media", "gallery-media"]) {
-      const up = await db.storage.from(bkt).upload(path, file, { contentType: file.type || undefined, upsert: false });
-      if (!up.error) {
-        const pub = db.storage.from(bkt).getPublicUrl(path).data?.publicUrl;
-        if (pub) return pub;
-      }
-    }
-    return await new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(String(reader.result || ""));
-      reader.onerror = () => reject(new Error("Could not read logo file."));
-      reader.readAsDataURL(file);
-    });
-  }
-  const cleanLogo = String(manualLogoUrl || "").trim();
-  if (cleanLogo && /^https?:\/\//i.test(cleanLogo)) return cleanLogo;
-  return getDefaultFaviconForUrl(targetSiteHref);
+  host.innerHTML = publicLinks.map((item, index) => `
+    <article class="p5-public-link-row">
+      <div class="p5-public-link-number">${index + 1}</div>
+      ${item.logo ? `<img class="p5-public-link-logo" src="${escapeHTML(item.logo)}" alt="${escapeHTML(item.title)} logo">` : ""}
+      <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
+      <button class="p5-edit-link" type="button" data-public-link-edit="${index}">Edit</button>
+      <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
+    </article>`).join("");
 }
 
 async function addPublicLink() {
-  const title = ($("p5PublicLinkTitle")?.value || "").trim();
-  const urlText = ($("p5PublicLinkUrl")?.value || "").trim();
-  const logoInput = $("p5PublicLinkLogoFile");
-  const logoUrlText = ($("p5PublicLinkLogoUrl")?.value || "").trim();
+  const title = $("p5PublicLinkTitle").value.trim();
+  const urlText = $("p5PublicLinkUrl").value.trim();
   if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-
-  try {
-    message("Preparing website logo & link...");
-    const logo_url = await resolvePublicLinkLogo(logoInput, logoUrlText, url.href);
-    publicLinks.push({ title, url: url.href, logo_url });
-    if ($("p5PublicLinkTitle")) $("p5PublicLinkTitle").value = "";
-    if ($("p5PublicLinkUrl")) $("p5PublicLinkUrl").value = "";
-    if ($("p5PublicLinkLogoUrl")) $("p5PublicLinkLogoUrl").value = "";
-    if (logoInput) logoInput.value = "";
-    renderPublicLinksEditor();
-    message("Link + website logo added to list. Press Save Useful Links to publish.");
-  } catch (e) {
-    message("Could not attach website logo: " + e.message);
+  const file = $("p5PublicLinkLogo")?.files?.[0];
+  let logo = editingPublicLinkIndex >= 0 ? (publicLinks[editingPublicLinkIndex]?.logo || "") : "";
+  if (file) {
+    if (!/^image\/(png|jpeg|webp|svg\+xml)$/.test(file.type) || file.size > 500 * 1024) {
+      message("Choose PNG, JPG, WEBP or SVG logo up to 500 KB."); return;
+    }
+    logo = await new Promise((resolve, reject) => {
+      const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file);
+    });
   }
+  const item = { title, url: url.href, ...(logo ? { logo } : {}) };
+  if (editingPublicLinkIndex >= 0) {
+    publicLinks[editingPublicLinkIndex] = item;
+    editingPublicLinkIndex = -1;
+    $("p5AddPublicLink").textContent = "＋ Add Link";
+    message("Link updated. Press Save Useful Links to publish changes.");
+  } else {
+    publicLinks.push(item);
+    message("Link added. Press Save Useful Links to publish it.");
+  }
+  $("p5PublicLinkTitle").value = "";
+  $("p5PublicLinkUrl").value = "";
+  if ($("p5PublicLinkLogo")) $("p5PublicLinkLogo").value = "";
+  renderPublicLinksEditor();
 }
 
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
-    settings.public_links = publicLinks;
-    if ($("rkFcFbLinks")) $("rkFcFbLinks").textContent = "Useful links & logos saved & live in footer ✓";
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
 }
@@ -3241,110 +3659,6 @@ async function resetHeaderAppearance() {
   } catch (error) { message("Could not reset header design: " + error.message); }
 }
 
-
-let footerSocialPages = [];
-
-const RK_SOCIAL_META = {
-  facebook:  { name: "Facebook",  color: "#1877F2" },
-  instagram: { name: "Instagram", color: "#E1306C" },
-  youtube:   { name: "YouTube",   color: "#FF0000" },
-  x:         { name: "X",         color: "#0F172A" },
-  linkedin:  { name: "LinkedIn",  color: "#0A66C2" },
-  telegram:  { name: "Telegram",  color: "#26A5E4" },
-  whatsapp:  { name: "WhatsApp",  color: "#25D366" },
-  github:    { name: "GitHub",    color: "#181717" }
-};
-
-function rkOriginalSocialIconSvg(platform, size = 20) {
-  const p = String(platform || "facebook").toLowerCase();
-  if (p === "facebook") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M15.1 13.4l.4-2.7h-2.6V9c0-.7.4-1.5 1.5-1.5h1.2V5.2s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2H7.9v2.7h2.4V20h2.9v-6.6h1.9z" fill="#fff"/></svg>`;
-  }
-  if (p === "instagram") {
-    const gid = "rkIgGrad_" + Math.random().toString(36).slice(2, 7);
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gid}" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F58529"/><stop offset="50%" stop-color="#DD2A7B"/><stop offset="100%" stop-color="#8134AF"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#${gid})"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15.8" cy="8.2" r="1.1" fill="#fff"/></svg>`;
-  }
-  if (p === "youtube") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path d="M10 8.8l5.8 3.2L10 15.2V8.8z" fill="#fff"/></svg>`;
-  }
-  if (p === "linkedin") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.6 10.2v6.6H5.4v-6.6h2.2zm-1.1-3.1c.8 0 1.3.5 1.3 1.2 0 .7-.5 1.2-1.3 1.2-.8 0-1.3-.5-1.3-1.2 0-.7.5-1.2 1.3-1.2zm11.1 9.7v-3.7c0-2-1.1-2.9-2.5-2.9-1.1 0-1.7.6-2 1v-.9h-2.1c.1.6 0 6.6 0 6.6h2.1v-3.7c0-.2 0-.4.1-.5.2-.4.5-.8 1.2-.8.8 0 1.2.6 1.2 1.5v3.5h2.1z" fill="#fff"/></svg>`;
-  }
-  if (p === "telegram") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#26A5E4"/><path d="M17.4 7.3L5.6 11.8c-.8.3-.8.8-.1 1l3 1 7-4.4c.3-.2.6-.1.4.1l-5.7 5.1-.2 3c.3 0 .5-.1.7-.3l1.5-1.4 3.1 2.3c.6.3 1 .1 1.1-.5l2-9.4c.2-.8-.3-1.2-.9-.9z" fill="#fff"/></svg>`;
-  }
-  if (p === "whatsapp") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.6 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.4-3-2.8-.1-.2 0-.4.1-.5.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z" fill="#fff"/></svg>`;
-  }
-  if (p === "github") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#181717"/><path d="M12 6.2a6 6 0 0 0-1.9 11.7c.3.1.4-.1.4-.3v-1.2c-1.7.4-2.1-.6-2.2-1.1-.1-.2-.4-.8-.7-.9-.2-.1-.6-.5 0-.5.5 0 .9.5 1 .7.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.9.7.5-.1 1.1-.2 1.7-.2s1.2.1 1.7.2c1.3-.9 1.9-.7 1.9-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.5.6.5 1.3v1.9c0 .2.1.4.4.3A6 6 0 0 0 12 6.2z" fill="#fff"/></svg>`;
-  }
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
-}
-
-function normalizeSocialPages(raw) {
-  if (!Array.isArray(raw)) return [];
-  return raw.map(item => ({
-    platform: String(item?.platform || "facebook").toLowerCase(),
-    label: String(item?.label || RK_SOCIAL_META[String(item?.platform || "").toLowerCase()]?.name || "Social Page").trim().slice(0, 60),
-    url: String(item?.url || "").trim()
-  })).filter(item => /^https?:\/\//i.test(item.url)).slice(0, 12);
-}
-
-function renderSocialPagesEditor() {
-  const host = $("p5SocialPagesList");
-  if (!host) return;
-  if (!footerSocialPages.length) {
-    host.innerHTML = '<p class="p5-muted">No social media pages added yet.</p>';
-    return;
-  }
-  host.innerHTML = footerSocialPages.map((sp, idx) => {
-    const meta = RK_SOCIAL_META[sp.platform] || { name: sp.platform };
-    return `
-      <article class="p5-ad-row">
-        <div class="p5-ad-row-main" style="display:flex;align-items:center;gap:10px;">
-          ${rkOriginalSocialIconSvg(sp.platform, 24)}
-          <div>
-            <strong>${escapeHTML(sp.label || meta.name)}</strong>
-            <span>${escapeHTML(meta.name)} · ${escapeHTML(sp.url)}</span>
-          </div>
-        </div>
-        <button type="button" class="p5-remove-link" data-social-remove="${idx}">Remove</button>
-      </article>
-    `;
-  }).join("");
-}
-
-function addSocialPage() {
-  if (footerSocialPages.length >= 12) { message("Maximum 12 social media pages allowed."); return; }
-  const platform = ($("p5SocialPlatform")?.value || "facebook").toLowerCase();
-  const rawLabel = ($("p5SocialLabel")?.value || "").trim();
-  const url = ($("p5SocialUrl")?.value || "").trim();
-  if (!/^https?:\/\/.+/i.test(url)) {
-    message("Enter a valid social media page URL starting with https://");
-    return;
-  }
-  const meta = RK_SOCIAL_META[platform] || { name: "Social Page" };
-  footerSocialPages.push({ platform, label: rawLabel || meta.name, url });
-  if ($("p5SocialLabel")) $("p5SocialLabel").value = "";
-  if ($("p5SocialUrl")) $("p5SocialUrl").value = "";
-  renderSocialPagesEditor();
-  if ($("rkFcFbSocial")) $("rkFcFbSocial").textContent = `Added ${meta.name} — click Save Social Media Pages to apply on website.`;
-}
-
-async function saveSocialPages() {
-  try {
-    message("Saving social media pages...");
-    await saveSiteSetting("footer_social_pages", footerSocialPages);
-    settings.footer_social_pages = footerSocialPages;
-    if ($("rkFcFbSocial")) $("rkFcFbSocial").textContent = "Social pages saved & live in footer ✓";
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    message("Footer social media pages saved!");
-  } catch (e) {
-    message("Social pages save failed: " + e.message);
-  }
-}
-
 async function loadSettings() {
   try {
     const {data:rows,error}=await db.from("site_settings").select("key,value");
@@ -3361,10 +3675,7 @@ async function loadSettings() {
     $("p5SiteDescription").value = settings.site_description || "";
     $("p5ContactEmail").value = settings.contact_email || "";
     for(const [id,key] of [["p5HeaderColor","header_color"],["p5FooterColor","footer_color"],["p5TextColor","text_color"],["p5BackgroundColor","background_color"],["p5PrimaryColor","primary_color"]])if(settings[key])$(id).value=settings[key];
-    publicLinks = normalizePublicLinks(settings.public_links || []).map(item => ({
-      ...item,
-      logo_url: item.logo_url || getDefaultFaviconForUrl(item.url)
-    }));
+    publicLinks = normalizePublicLinks(settings.public_links || []);
     renderPublicLinksEditor();
     headerTickerItems = normalizeTickerItems(settings.header_ticker_items || []);
     renderTickerItemsEditor();
@@ -3372,8 +3683,6 @@ async function loadSettings() {
     renderSiteAdsEditor();
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
-    footerSocialPages = normalizeSocialPages(settings.footer_social_pages || []);
-    renderSocialPagesEditor();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
