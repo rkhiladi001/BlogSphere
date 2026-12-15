@@ -1281,6 +1281,15 @@ function normalizePublicLinks(value) {
   return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
 }
 
+function getDefaultFaviconForUrl(rawUrl) {
+  try {
+    const u = new URL(rawUrl);
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`;
+  } catch {
+    return "";
+  }
+}
+
 function renderPublicLinksEditor() {
   const host = $("p5PublicLinksList");
   if (!host) return;
@@ -1288,31 +1297,79 @@ function renderPublicLinksEditor() {
     host.innerHTML = '<p class="p5-muted">No public links added yet. Add a title and website URL above.</p>';
     return;
   }
-  host.innerHTML = publicLinks.map((item, index) => `
-    <article class="p5-public-link-row">
-      <div class="p5-public-link-number">${index + 1}</div>
-      <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
-      <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
-    </article>`).join("");
+  host.innerHTML = publicLinks.map((item, index) => {
+    const logoSrc = (item.logo_url && /^https?:\/\//i.test(item.logo_url))
+      ? item.logo_url
+      : getDefaultFaviconForUrl(item.url);
+    const logoBadge = logoSrc
+      ? `<img src="${escapeHTML(logoSrc)}" alt="" loading="lazy" style="width:24px;height:24px;border-radius:6px;object-fit:contain;background:#fff;padding:2px;border:1px solid #dbe6f8;flex-shrink:0;">`
+      : `<span class="p5-public-link-number">${index + 1}</span>`;
+    return `
+      <article class="p5-public-link-row">
+        ${logoBadge}
+        <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
+        <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
+      </article>`;
+  }).join("");
 }
 
-function addPublicLink() {
-  const title = $("p5PublicLinkTitle").value.trim();
-  const urlText = $("p5PublicLinkUrl").value.trim();
+async function resolvePublicLinkLogo(fileInput, manualLogoUrl, targetSiteHref) {
+  const file = fileInput?.files?.[0];
+  if (file) {
+    if (file.size > 3 * 1024 * 1024) {
+      throw new Error("Website logo image must be under 3 MB.");
+    }
+    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const path = `useful-links/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
+    for (const bkt of ["blog-images", "rk-ad-media", "gallery-media"]) {
+      const up = await db.storage.from(bkt).upload(path, file, { contentType: file.type || undefined, upsert: false });
+      if (!up.error) {
+        const pub = db.storage.from(bkt).getPublicUrl(path).data?.publicUrl;
+        if (pub) return pub;
+      }
+    }
+    return await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => reject(new Error("Could not read logo file."));
+      reader.readAsDataURL(file);
+    });
+  }
+  const cleanLogo = String(manualLogoUrl || "").trim();
+  if (cleanLogo && /^https?:\/\//i.test(cleanLogo)) return cleanLogo;
+  return getDefaultFaviconForUrl(targetSiteHref);
+}
+
+async function addPublicLink() {
+  const title = ($("p5PublicLinkTitle")?.value || "").trim();
+  const urlText = ($("p5PublicLinkUrl")?.value || "").trim();
+  const logoInput = $("p5PublicLinkLogoFile");
+  const logoUrlText = ($("p5PublicLinkLogoUrl")?.value || "").trim();
   if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-  publicLinks.push({ title, url: url.href });
-  $("p5PublicLinkTitle").value = "";
-  $("p5PublicLinkUrl").value = "";
-  renderPublicLinksEditor();
-  message("Link added to the list. Press Save Useful Links to publish it.");
+
+  try {
+    message("Preparing website logo & link...");
+    const logo_url = await resolvePublicLinkLogo(logoInput, logoUrlText, url.href);
+    publicLinks.push({ title, url: url.href, logo_url });
+    if ($("p5PublicLinkTitle")) $("p5PublicLinkTitle").value = "";
+    if ($("p5PublicLinkUrl")) $("p5PublicLinkUrl").value = "";
+    if ($("p5PublicLinkLogoUrl")) $("p5PublicLinkLogoUrl").value = "";
+    if (logoInput) logoInput.value = "";
+    renderPublicLinksEditor();
+    message("Link + website logo added to list. Press Save Useful Links to publish.");
+  } catch (e) {
+    message("Could not attach website logo: " + e.message);
+  }
 }
 
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
+    if ($("rkFcFbLinks")) $("rkFcFbLinks").textContent = "Useful links & logos saved & live in footer ✓";
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
 }

@@ -718,10 +718,16 @@ Refresh Logs
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
         <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
-        <div class="p5-link-entry-grid">
+        <div class="p5-link-entry-grid" style="grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
+          <label>Website Logo URL (optional)<input id="p5PublicLinkLogoUrl" type="url" inputmode="url" placeholder="https://example.com/logo.png"></label>
+          <div style="display:flex;flex-direction:column;gap:6px;">
+            <label style="margin:0;font-size:12px;">Or Upload Logo
+              <input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif" style="font-size:11.5px;margin-top:3px;">
+            </label>
+            <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
+          </div>
         </div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>

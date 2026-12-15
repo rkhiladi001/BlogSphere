@@ -1380,10 +1380,33 @@ function renderFooter(role) {
         if (new URL(item.url, location.href).hostname === location.hostname) return;
       } catch { return; }
       const link = document.createElement("a");
-      link.textContent = item.title;
       link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.style.display = "inline-flex";
+      link.style.alignItems = "center";
+      link.style.gap = "7px";
+
+      let resolvedLogo = (item.logo_url && /^https?:\/\//i.test(item.logo_url)) ? item.logo_url : "";
+      if (!resolvedLogo) {
+        try {
+          const parsed = new URL(item.url);
+          resolvedLogo = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+        } catch (_) {}
+      }
+      if (resolvedLogo) {
+        const logoImg = document.createElement("img");
+        logoImg.src = resolvedLogo;
+        logoImg.alt = `${item.title} logo`;
+        logoImg.loading = "lazy";
+        logoImg.style.cssText = "width:18px;height:18px;border-radius:5px;object-fit:contain;background:#fff;padding:2px;flex-shrink:0;";
+        logoImg.addEventListener("error", () => logoImg.remove(), { once: true });
+        link.appendChild(logoImg);
+      }
+
+      const txtSpan = document.createElement("span");
+      txtSpan.textContent = item.title;
+      link.appendChild(txtSpan);
       section.appendChild(link);
     });
 
@@ -1509,7 +1532,7 @@ function renderFooter(role) {
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
       "text_color", "background_color", "primary_color", "public_links", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
+      "footer_blocks", "footer_social_pages", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1644,6 +1667,8 @@ function renderFooter(role) {
     renderPublicLinks(settings.public_links || []);
     applyHeaderAppearance(settings.header_appearance || {});
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
+    const fEl = document.getElementById("rkSiteFooter") || document.querySelector("footer");
+    if (fEl && typeof renderFooterSocialPages === "function") renderFooterSocialPages(fEl);
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
