@@ -264,6 +264,7 @@ function setupEvents() {
   bind("p5MpinForm", "submit", saveAdminMpin);
   bind("p5MpinDisable", "click", disableAdminMpin);
   bind("p5MpinLockNow", "click", lockAdminMpinNow);
+  bind("p5ForgotMpinSubmit", "click", changeForgotAdminMpin);
   bind("p5LoadSettings", "click", loadSettings);
   bind("p5UploadLogo", "click", uploadLogo);
   bind("p5SaveTheme", "click", saveTheme);
@@ -271,14 +272,6 @@ function setupEvents() {
   bind("p5SaveHomePoster", "click", saveHomePoster);
   bind("p5AddFooterBlock", "click", addFooterBlock);
   bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
-  bind("p5AddSocialPage", "click", addSocialPage);
-  bind("p5SaveSocialPages", "click", saveSocialPages);
-  $("p5SocialPagesList")?.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-social-remove]");
-    if (!btn) return;
-    footerSocialPages.splice(Number(btn.dataset.socialRemove), 1);
-    renderSocialPagesEditor();
-  });
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
@@ -1281,35 +1274,6 @@ function normalizePublicLinks(value) {
   return list.filter(item => item && typeof item.title === "string" && typeof item.url === "string");
 }
 
-
-function getWebsiteLogoUrl(rawUrl) {
-  try {
-    const u = new URL(String(rawUrl || "").trim());
-    if (!["http:", "https:"].includes(u.protocol)) return "";
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(u.hostname)}&sz=64`;
-  } catch {
-    return "";
-  }
-}
-
-function getWebsiteHostLabel(rawUrl) {
-  try {
-    return new URL(String(rawUrl || "").trim()).hostname.replace(/^www\./i, "");
-  } catch {
-    return String(rawUrl || "");
-  }
-}
-
-function renderWebsiteLogoBadgeHtml(rawUrl, titleText = "", sizePx = 22) {
-  const logoSrc = getWebsiteLogoUrl(rawUrl);
-  const hostTxt = getWebsiteHostLabel(rawUrl);
-  const initial = (titleText || hostTxt || "W").trim().slice(0, 1).toUpperCase();
-  if (!logoSrc) {
-    return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:6px;background:#e0e7ff;color:#1d4ed8;font-size:11px;font-weight:800;flex-shrink:0;">${escapeHTML(initial)}</span>`;
-  }
-  return `<span style="display:inline-flex;align-items:center;justify-content:center;width:${sizePx}px;height:${sizePx}px;border-radius:8px;background:rgba(255,255,255,0.42);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,0.65);box-shadow:0 4px 12px rgba(15,35,71,0.12);overflow:hidden;flex-shrink:0;"><img src="${escapeHTML(logoSrc)}" alt="${escapeHTML(hostTxt || titleText || "Site logo")}" loading="lazy" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;object-position:center;display:block;" onerror="this.parentElement.textContent='${escapeHTML(initial)}'"></span>`;
-}
-
 function renderPublicLinksEditor() {
   const host = $("p5PublicLinksList");
   if (!host) return;
@@ -1318,66 +1282,34 @@ function renderPublicLinksEditor() {
     return;
   }
   host.innerHTML = publicLinks.map((item, index) => `
-    <article class="p5-public-link-row" style="background:linear-gradient(135deg,rgba(255,255,255,0.72),rgba(239,246,255,0.52));backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(255,255,255,0.8);box-shadow:0 8px 20px rgba(15,35,71,0.08);border-radius:14px;">
+    <article class="p5-public-link-row">
       <div class="p5-public-link-number">${index + 1}</div>
-      ${renderWebsiteLogoBadgeHtml(item.url, item.title, 34, item.logo_url)}
       <div class="p5-public-link-copy"><strong>${escapeHTML(item.title)}</strong><span>${escapeHTML(item.url)}</span></div>
       <button class="p5-remove-link" type="button" data-public-link-remove="${index}" aria-label="Remove ${escapeHTML(item.title)}">Remove</button>
     </article>`).join("");
 }
 
-async function uploadUsefulLinkLogo(file) {
-  const allowed = ["image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"];
-  if (!allowed.includes(file.type)) {
-    throw new Error("Unsupported logo format. Choose PNG, JPG, WEBP, GIF or SVG.");
-  }
-  if (file.size <= 0 || file.size > 2 * 1024 * 1024) {
-    throw new Error("Logo file must be 2 MB or smaller.");
-  }
-  const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png";
-  const path = `useful-links/logo-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const up = await db.storage.from("rk-website-assets").upload(path, file, {
-    upsert: false,
-    contentType: file.type
-  });
-  if (up.error) throw up.error;
-  const pub = db.storage.from("rk-website-assets").getPublicUrl(path).data?.publicUrl;
-  if (!pub) throw new Error("Could not generate public URL for uploaded logo.");
-  return pub;
-}
-
-async function addPublicLink() {
+function addPublicLink() {
   const title = $("p5PublicLinkTitle").value.trim();
   const urlText = $("p5PublicLinkUrl").value.trim();
-  const logoInput = $("p5PublicLinkLogoFile");
-  const logoFile = logoInput?.files?.[0] || null;
   if (!title || !urlText) { message("Enter both a link title and website URL."); return; }
   let url;
   try { url = new URL(urlText); } catch { message("Enter a valid website URL including https://."); return; }
   if (!["http:", "https:"].includes(url.protocol)) { message("Only HTTP or HTTPS website links are allowed."); return; }
-
-  let logoUrl = "";
-  if (logoFile) {
-    try {
-      message("Uploading website logo...");
-      logoUrl = await uploadUsefulLinkLogo(logoFile);
-    } catch (err) {
-      message("Logo upload failed: " + err.message);
-      return;
-    }
-  }
-
-  publicLinks.push({ title, url: url.href, logo_url: logoUrl });
+  publicLinks.push({ title, url: url.href });
   $("p5PublicLinkTitle").value = "";
   $("p5PublicLinkUrl").value = "";
-  if (logoInput) logoInput.value = "";
   renderPublicLinksEditor();
-  message("Link & logo added to the list. Press Save Useful Links to publish it.");
+  message("Link added to the list. Press Save Useful Links to publish it.");
 }
 
 async function savePublicLinks() {
   try {
     await saveSiteSetting("public_links", publicLinks);
+    settings.public_links = publicLinks;
+    try { localStorage.setItem("rkb_cached_public_links", JSON.stringify(publicLinks)); } catch (_) {}
+    if ($("rkFcFbLinks")) $("rkFcFbLinks").textContent = "Useful links saved & published to footer ✓";
+    if (window.RK_HEADER?.refresh) { try { await window.RK_HEADER.refresh(); } catch (_) {} }
     message("Useful website links saved. They will appear in the public website footer.");
   } catch (e) { message("Useful links save failed: " + e.message); }
 }
@@ -3248,109 +3180,6 @@ async function resetHeaderAppearance() {
   } catch (error) { message("Could not reset header design: " + error.message); }
 }
 
-
-let footerSocialPages = [];
-
-const RK_SOCIAL_META = {
-  facebook:  { name: "Facebook",  color: "#1877F2" },
-  instagram: { name: "Instagram", color: "#E1306C" },
-  youtube:   { name: "YouTube",   color: "#FF0000" },
-  x:         { name: "X",         color: "#0F172A" },
-  linkedin:  { name: "LinkedIn",  color: "#0A66C2" },
-  telegram:  { name: "Telegram",  color: "#26A5E4" },
-  whatsapp:  { name: "WhatsApp",  color: "#25D366" },
-  github:    { name: "GitHub",    color: "#181717" }
-};
-
-function rkOriginalSocialIconSvg(platform, size = 20) {
-  const p = String(platform || "facebook").toLowerCase();
-  if (p === "facebook") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M15.1 13.4l.4-2.7h-2.6V9c0-.7.4-1.5 1.5-1.5h1.2V5.2s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2H7.9v2.7h2.4V20h2.9v-6.6h1.9z" fill="#fff"/></svg>`;
-  }
-  if (p === "instagram") {
-    const gid = "rkIgGrad_" + Math.random().toString(36).slice(2, 7);
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="${gid}" x1="2" y1="22" x2="22" y2="2" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F58529"/><stop offset="50%" stop-color="#DD2A7B"/><stop offset="100%" stop-color="#8134AF"/></linearGradient></defs><rect x="2" y="2" width="20" height="20" rx="6" fill="url(#${gid})"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15.8" cy="8.2" r="1.1" fill="#fff"/></svg>`;
-  }
-  if (p === "youtube") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path d="M10 8.8l5.8 3.2L10 15.2V8.8z" fill="#fff"/></svg>`;
-  }
-  if (p === "linkedin") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.6 10.2v6.6H5.4v-6.6h2.2zm-1.1-3.1c.8 0 1.3.5 1.3 1.2 0 .7-.5 1.2-1.3 1.2-.8 0-1.3-.5-1.3-1.2 0-.7.5-1.2 1.3-1.2zm11.1 9.7v-3.7c0-2-1.1-2.9-2.5-2.9-1.1 0-1.7.6-2 1v-.9h-2.1c.1.6 0 6.6 0 6.6h2.1v-3.7c0-.2 0-.4.1-.5.2-.4.5-.8 1.2-.8.8 0 1.2.6 1.2 1.5v3.5h2.1z" fill="#fff"/></svg>`;
-  }
-  if (p === "telegram") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#26A5E4"/><path d="M17.4 7.3L5.6 11.8c-.8.3-.8.8-.1 1l3 1 7-4.4c.3-.2.6-.1.4.1l-5.7 5.1-.2 3c.3 0 .5-.1.7-.3l1.5-1.4 3.1 2.3c.6.3 1 .1 1.1-.5l2-9.4c.2-.8-.3-1.2-.9-.9z" fill="#fff"/></svg>`;
-  }
-  if (p === "whatsapp") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.6 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.4-3-2.8-.1-.2 0-.4.1-.5.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z" fill="#fff"/></svg>`;
-  }
-  if (p === "github") {
-    return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#181717"/><path d="M12 6.2a6 6 0 0 0-1.9 11.7c.3.1.4-.1.4-.3v-1.2c-1.7.4-2.1-.6-2.2-1.1-.1-.2-.4-.8-.7-.9-.2-.1-.6-.5 0-.5.5 0 .9.5 1 .7.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.9.7.5-.1 1.1-.2 1.7-.2s1.2.1 1.7.2c1.3-.9 1.9-.7 1.9-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.5.6.5 1.3v1.9c0 .2.1.4.4.3A6 6 0 0 0 12 6.2z" fill="#fff"/></svg>`;
-  }
-  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
-}
-
-function normalizeSocialPages(raw) {
-  if (!Array.isArray(raw)) return [];
-  return raw.map(item => ({
-    platform: String(item?.platform || "facebook").toLowerCase(),
-    label: String(item?.label || RK_SOCIAL_META[String(item?.platform || "").toLowerCase()]?.name || "Social Page").trim().slice(0, 60),
-    url: String(item?.url || "").trim()
-  })).filter(item => /^https?:\/\//i.test(item.url)).slice(0, 12);
-}
-
-function renderSocialPagesEditor() {
-  const host = $("p5SocialPagesList");
-  if (!host) return;
-  if (!footerSocialPages.length) {
-    host.innerHTML = '<p class="p5-muted">No social media pages added yet.</p>';
-    return;
-  }
-  host.innerHTML = footerSocialPages.map((sp, idx) => {
-    const meta = RK_SOCIAL_META[sp.platform] || { name: sp.platform };
-    return `
-      <article class="p5-ad-row">
-        <div class="p5-ad-row-main" style="display:flex;align-items:center;gap:10px;">
-          ${rkOriginalSocialIconSvg(sp.platform, 24)}
-          <div>
-            <strong>${escapeHTML(sp.label || meta.name)}</strong>
-            <span>${escapeHTML(meta.name)} · ${escapeHTML(sp.url)}</span>
-          </div>
-        </div>
-        <button type="button" class="p5-remove-link" data-social-remove="${idx}">Remove</button>
-      </article>
-    `;
-  }).join("");
-}
-
-function addSocialPage() {
-  if (footerSocialPages.length >= 12) { message("Maximum 12 social media pages allowed."); return; }
-  const platform = ($("p5SocialPlatform")?.value || "facebook").toLowerCase();
-  const rawLabel = ($("p5SocialLabel")?.value || "").trim();
-  const url = ($("p5SocialUrl")?.value || "").trim();
-  if (!/^https?:\/\/.+/i.test(url)) {
-    message("Enter a valid social media page URL starting with https://");
-    return;
-  }
-  const meta = RK_SOCIAL_META[platform] || { name: "Social Page" };
-  footerSocialPages.push({ platform, label: rawLabel || meta.name, url });
-  if ($("p5SocialLabel")) $("p5SocialLabel").value = "";
-  if ($("p5SocialUrl")) $("p5SocialUrl").value = "";
-  renderSocialPagesEditor();
-}
-
-async function saveSocialPages() {
-  try {
-    message("Saving social media pages...");
-    await saveSiteSetting("footer_social_pages", footerSocialPages);
-    settings.footer_social_pages = footerSocialPages;
-    if ($("rkFcFbSocial")) $("rkFcFbSocial").textContent = "Social pages saved & live in footer ✓";
-    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
-    message("Footer social media pages saved!");
-  } catch (e) {
-    message("Social pages save failed: " + e.message);
-  }
-}
-
 async function loadSettings() {
   try {
     const {data:rows,error}=await db.from("site_settings").select("key,value");
@@ -3375,8 +3204,6 @@ async function loadSettings() {
     renderSiteAdsEditor();
     footerBlocks = normalizeFooterBlocks(settings.footer_blocks || []);
     renderFooterBlocksEditor();
-    footerSocialPages = normalizeSocialPages(settings.footer_social_pages || []);
-    renderSocialPagesEditor();
     toggleAdTypeFields();
     if(settings.site_logo_url)$("p5LogoPreview").innerHTML=`<img src="${escapeHTML(settings.site_logo_url)}" alt="Current logo" style="max-width:240px;max-height:120px;object-fit:contain">`;
 
@@ -3655,6 +3482,53 @@ async function loadAdminMpin() {
     }
   } catch (err) {
     statusEl.textContent = "MPIN status unavailable: " + (err.message || "Run RK_BlogSphere_MPIN_Setup.sql first.");
+  }
+}
+
+
+async function changeForgotAdminMpin() {
+  const pw = $("p5ForgotMpinPassword")?.value || "";
+  const pin1 = ($("p5ForgotMpinNew")?.value || "").trim();
+  const pin2 = ($("p5ForgotMpinConfirm")?.value || "").trim();
+  if (!pw) {
+    p5SecMsg("p5ForgotMpinMsg", "Please enter your account password.", true);
+    return;
+  }
+  if (!/^\d{4}$/.test(pin1)) {
+    p5SecMsg("p5ForgotMpinMsg", "New MPIN must be exactly 4 digits.", true);
+    return;
+  }
+  if (pin1 !== pin2) {
+    p5SecMsg("p5ForgotMpinMsg", "New MPIN and Confirm MPIN must match.", true);
+    return;
+  }
+  const btn = $("p5ForgotMpinSubmit");
+  if (btn) btn.disabled = true;
+  try {
+    const { data: sessData, error: sessErr } = await db.auth.getSession();
+    if (sessErr) throw sessErr;
+    const email = sessData?.session?.user?.email;
+    const uid = sessData?.session?.user?.id;
+    if (!email || !uid) throw new Error("Signed-in account email not found.");
+
+    const { error: authErr } = await db.auth.signInWithPassword({ email, password: pw });
+    if (authErr) throw new Error("Invalid account password.");
+
+    const { error: rpcErr } = await db.rpc("rkb_set_user_mpin", { p_mpin: pin1 });
+    if (rpcErr) throw rpcErr;
+
+    if (window.RK_MPIN && typeof window.RK_MPIN.markUnlocked === "function") {
+      window.RK_MPIN.markUnlocked(uid);
+    }
+    if ($("p5ForgotMpinPassword")) $("p5ForgotMpinPassword").value = "";
+    if ($("p5ForgotMpinNew")) $("p5ForgotMpinNew").value = "";
+    if ($("p5ForgotMpinConfirm")) $("p5ForgotMpinConfirm").value = "";
+    p5SecMsg("p5ForgotMpinMsg", "Forgotten 4-Digit MPIN changed and activated!");
+    await loadAdminMpin();
+  } catch (err) {
+    p5SecMsg("p5ForgotMpinMsg", "Could not change MPIN: " + (err.message || err), true);
+  } finally {
+    if (btn) btn.disabled = false;
   }
 }
 

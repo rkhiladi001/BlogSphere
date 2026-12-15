@@ -1368,7 +1368,8 @@ function renderFooter(role) {
 
     const section = document.createElement("section");
     section.id = "rkPublicLinks";
-    section.className = "rk-public-links";
+    section.className = "rk-public-links rk-footer-public-links";
+    section.style.cssText = "display:flex !important;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;margin:14px auto 8px;max-width:980px;visibility:visible !important;opacity:1 !important;";
     const heading = document.createElement("h3");
     heading.textContent = "Useful Website Links";
     section.appendChild(heading);
@@ -1376,8 +1377,8 @@ function renderFooter(role) {
     links.forEach(item => {
       if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
       try {
-        // Do not turn internal site pages into footer navigation buttons.
-        if (new URL(item.url, location.href).hostname === location.hostname) return;
+        const checkUrl = new URL(item.url, location.href);
+        if (!["http:", "https:"].includes(checkUrl.protocol)) return;
       } catch { return; }
       const link = document.createElement("a");
       link.href = item.url;
@@ -1666,7 +1667,19 @@ function renderFooter(role) {
     if (backgroundColor) document.body.style.backgroundColor = backgroundColor;
     if (textColor) document.body.style.color = textColor;
 
-    renderPublicLinks(settings.public_links || []);
+    try {
+      if (Array.isArray(settings.public_links) && settings.public_links.length) {
+        localStorage.setItem("rkb_cached_public_links", JSON.stringify(settings.public_links));
+      }
+    } catch (_) {}
+    let linksToRender = settings.public_links;
+    if (!linksToRender || (Array.isArray(linksToRender) && !linksToRender.length)) {
+      try {
+        const cachedRaw = localStorage.getItem("rkb_cached_public_links");
+        if (cachedRaw) linksToRender = JSON.parse(cachedRaw);
+      } catch (_) {}
+    }
+    renderPublicLinks(linksToRender || []);
     applyHeaderAppearance(settings.header_appearance || {});
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
