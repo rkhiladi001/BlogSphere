@@ -2039,21 +2039,6 @@
     moderatePost
   };
 
-  // HOME FEED STARTUP WATCHDOG
-  // If startup is interrupted before init() reaches loadPosts(), show a useful
-  // message instead of leaving the homepage permanently on “Loading…”.
-  if (document.getElementById('posts')) {
-    window.setTimeout(() => {
-      const feed = document.getElementById('posts');
-      const featured = document.getElementById('featuredPosts');
-      const stillLoading = /Loading/i.test(feed?.textContent || '') || /Loading/i.test(featured?.textContent || '');
-      if (stillLoading && !window.BLOGSPHERE) {
-        if (feed) feed.innerHTML = '<div class="empty"><h3>Home feed could not start</h3><p>Please refresh the page. If the issue continues, check that app.js and config.js are deployed in the website root.</p></div>';
-        if (featured) featured.textContent = 'Home feed is waiting for the application to start.';
-      }
-    }, 12000);
-  }
-
   // START APPLICATION
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', init);
