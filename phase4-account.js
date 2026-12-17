@@ -160,6 +160,30 @@
 
     displayAvatar(avatar);
 
+    const meta = user?.user_metadata || {};
+    const resolvedFullName = profile.full_name || meta.full_name || "";
+    const resolvedDob = profile.dob || meta.dob || "";
+    const resolvedGender = profile.gender || meta.gender || "";
+    const resolvedState = profile.state || meta.state || "";
+    const resolvedDistrict = profile.district || meta.district || "";
+
+    if ($("p4-fullname")) $("p4-fullname").value = resolvedFullName || "—";
+    if ($("p4-dob")) $("p4-dob").value = resolvedDob || "—";
+    if ($("p4-gender")) $("p4-gender").value = resolvedGender || "—";
+    if ($("p4-state")) $("p4-state").value = resolvedState || "—";
+    if ($("p4-district")) $("p4-district").value = resolvedDistrict || "—";
+
+    // If profile table lacked these values yet (e.g. from signup metadata), sync once if empty
+    const missingSync = {};
+    if (!profile.full_name && resolvedFullName && "full_name" in profile) missingSync.full_name = resolvedFullName;
+    if (!profile.dob && resolvedDob && "dob" in profile) missingSync.dob = resolvedDob;
+    if (!profile.gender && resolvedGender && "gender" in profile) missingSync.gender = resolvedGender;
+    if (!profile.state && resolvedState && "state" in profile) missingSync.state = resolvedState;
+    if (!profile.district && resolvedDistrict && "district" in profile) missingSync.district = resolvedDistrict;
+    if (Object.keys(missingSync).length) {
+      try { await db.from("profiles").update(missingSync).eq("id", user.id); } catch (_) {}
+    }
+
     profile._mobileKey = mobileKey;
     // avatar_url is the canonical field used by the shared header and app profile.
     profile._avatarKey = avatarKey || "avatar_url";

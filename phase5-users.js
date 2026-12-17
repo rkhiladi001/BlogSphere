@@ -127,7 +127,7 @@
     const role = $("umRoleFilter")?.value || "";
     const status = $("umStatusFilter")?.value || "";
     return state.users.filter(user => {
-      const text = [user.id,user.full_name,user.username,user.email,user.phone,user.bio].map(v => String(v || "").toLowerCase()).join(" ");
+      const text = [user.id,user.full_name,user.username,user.email,user.phone,user.bio,user.dob,user.gender,user.state,user.district].map(v => String(v || "").toLowerCase()).join(" ");
       const statusMatch = state.profileFallback ? !status : (!status || (status === "unverified" ? !user.email_confirmed_at : (status === "disabled" ? !enabled(user) : (status === "suspended" ? suspended(user) : (enabled(user) && !suspended(user))))));
       return (!query || text.includes(query)) && (!role || asRole(user) === role) && statusMatch;
     });
@@ -143,7 +143,7 @@
       const role = asRole(user); const isSelf = user.id === state.actorId; const isSuspended = suspended(user); const isEnabled = enabled(user); const verified = !!user.email_confirmed_at; const authKnown = !state.profileFallback;
       return `<tr data-user-row="${escapeHTML(user.id)}">
         <td data-label="Select"><input class="um-user-check" type="checkbox" data-user-check="${escapeHTML(user.id)}" aria-label="Select member"></td>
-        <td data-label="Member"><div class="um-user-identity">${avatar(user)}<span><strong class="um-user-name">${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small class="um-user-handle">@${escapeHTML(user.username || "no-username")}</small></span></div></td>
+        <td data-label="Member"><div class="um-user-identity">${avatar(user)}<span><strong class="um-user-name">${escapeHTML(user.full_name || user.username || "Unnamed")}</strong><small class="um-user-handle">@${escapeHTML(user.username || "no-username")}</small><small style="display:block;color:#475569;font-size:11.5px;">DOB: ${escapeHTML(user.dob || "—")} · ${escapeHTML(user.gender || "—")}</small><small style="display:block;color:#475569;font-size:11.5px;">${escapeHTML(user.district || "—")}, ${escapeHTML(user.state || "—")}</small></span></div></td>
         <td data-label="Email">${escapeHTML(user.email || "—")}<small class="um-email-state ${authKnown ? (verified ? "um-verified" : "um-unverified") : ""}">${authKnown ? (verified ? "Email verified" : "Email not verified") : "Auth status unavailable"}</small></td>
         <td data-label="Role"><select class="um-role-select" data-role-select="${escapeHTML(user.id)}" aria-label="Role for ${escapeHTML(user.email || user.full_name || 'member')}" ${isSelf || state.profileFallback ? "disabled" : ""}>${roles.map(item => `<option value="${item}" ${item === role ? "selected" : ""}>${escapeHTML(roleLabel(item))}</option>`).join("")}</select></td>
         <td data-label="Status"><span class="um-pill ${authKnown ? (!isEnabled ? "um-pill-disabled" : (isSuspended ? "um-pill-suspended" : "um-pill-active")) : ""}">${authKnown ? escapeHTML(statusLabel(user)) : "Profile listed"}</span></td>
@@ -247,7 +247,7 @@ Type exactly: ${expected}`);
           <label>Email address<input value="${escapeHTML(user.email || "")}" disabled></label>
           <label class="um-span-2">Bio<textarea id="umEditBio" maxlength="500" rows="4">${escapeHTML(user.bio || "")}</textarea></label>
         </div>
-        <div class="um-profile-meta"><strong>User ID:</strong> ${escapeHTML(user.id)}<br><strong>Role:</strong> ${escapeHTML(roleLabel(asRole(user)))}<br><strong>Account status:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : statusLabel(user)}<br><strong>Email confirmed:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : (user.email_confirmed_at ? escapeHTML(formatDate(user.email_confirmed_at)) : "No")}<br><strong>Joined:</strong> ${escapeHTML(formatDate(user.created_at))}<br><strong>Last sign-in:</strong> ${state.profileFallback ? "Not available" : escapeHTML(formatDate(user.last_sign_in_at))}</div>
+        <div class="um-profile-meta"><strong>User ID:</strong> ${escapeHTML(user.id)}<br><strong>Full Name:</strong> ${escapeHTML(user.full_name || "—")}<br><strong>Date of Birth:</strong> ${escapeHTML(user.dob || "—")}<br><strong>Gender:</strong> ${escapeHTML(user.gender || "—")}<br><strong>State:</strong> ${escapeHTML(user.state || "—")}<br><strong>District:</strong> ${escapeHTML(user.district || "—")}<br><strong>Role:</strong> ${escapeHTML(roleLabel(asRole(user)))}<br><strong>Account status:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : statusLabel(user)}<br><strong>Email confirmed:</strong> ${state.profileFallback ? "Not available until Edge Function deployment" : (user.email_confirmed_at ? escapeHTML(formatDate(user.email_confirmed_at)) : "No")}<br><strong>Joined:</strong> ${escapeHTML(formatDate(user.created_at))}<br><strong>Last sign-in:</strong> ${state.profileFallback ? "Not available" : escapeHTML(formatDate(user.last_sign_in_at))}</div>
         <p id="umProfileMessage" class="um-drawer-message" role="status"></p>
         <div class="um-drawer-actions"><button class="um-btn um-btn-primary" type="submit" ${state.profileFallback ? "disabled" : ""}>Save profile</button><button class="um-btn um-btn-outline" type="button" id="umDrawerCancel">Close</button></div>
       </form>`;

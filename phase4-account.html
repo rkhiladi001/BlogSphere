@@ -19,7 +19,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 
-<link rel="stylesheet" href="common-header.css?v=20261215-social-useful-glass-v2">
+<link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
 
@@ -83,6 +83,29 @@ hidden>
 </div>
 
 <form id="p4-profile-form">
+
+<div id="p4-locked-basic-details" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin-bottom:14px;padding:12px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0;">
+  <div>
+    <label for="p4-fullname" style="font-size:12px;color:#475569;">Full Name (Locked)</label>
+    <input id="p4-fullname" type="text" readonly disabled style="background:#eef2f7;color:#334155;cursor:not-allowed;">
+  </div>
+  <div>
+    <label for="p4-dob" style="font-size:12px;color:#475569;">Date of Birth (Locked)</label>
+    <input id="p4-dob" type="text" readonly disabled style="background:#eef2f7;color:#334155;cursor:not-allowed;">
+  </div>
+  <div>
+    <label for="p4-gender" style="font-size:12px;color:#475569;">Gender (Locked)</label>
+    <input id="p4-gender" type="text" readonly disabled style="background:#eef2f7;color:#334155;cursor:not-allowed;">
+  </div>
+  <div>
+    <label for="p4-state" style="font-size:12px;color:#475569;">State (Locked)</label>
+    <input id="p4-state" type="text" readonly disabled style="background:#eef2f7;color:#334155;cursor:not-allowed;">
+  </div>
+  <div>
+    <label for="p4-district" style="font-size:12px;color:#475569;">District (Locked)</label>
+    <input id="p4-district" type="text" readonly disabled style="background:#eef2f7;color:#334155;cursor:not-allowed;">
+  </div>
+</div>
 
 <label for="p4-username">
 Username
@@ -246,6 +269,6 @@ RK BlogSphere
 
 <script src="phase4-account.js?v=20261212-account-security-v1"></script>
 
-<script src="common-header.js?v=20261215-social-useful-glass-v2"></script>
+<script src="common-header.js?v=20261212-vault-registration-shared-v3"></script>
 </body>
 </html>
