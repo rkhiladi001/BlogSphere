@@ -972,6 +972,47 @@ function renderFooter(role) {
     try {
       const QRGenerator = await loadQrCodeLibrary();
       await QRGenerator.toCanvas(canvas, url, { width: 320, margin: 2, errorCorrectionLevel: "H", color: { dark: "#092653", light: "#ffffff" } });
+      try {
+        const headerLogoEl = document.getElementById("rkHeaderLogo");
+        const activeLogoSrc = currentSiteLogoURL || headerLogoEl?.getAttribute("src") || DEFAULT_LOGO;
+        if (activeLogoSrc) {
+          await new Promise((resolve) => {
+            const logoImg = new Image();
+            logoImg.crossOrigin = "anonymous";
+            logoImg.onload = () => {
+              try {
+                const ctx = canvas.getContext("2d");
+                if (ctx) {
+                  const boxSize = Math.round(canvas.width * 0.23);
+                  const x = Math.round((canvas.width - boxSize) / 2);
+                  const y = Math.round((canvas.height - boxSize) / 2);
+                  const pad = 6;
+                  const r = 12;
+                  // White rounded backing so QR remains cleanly scannable with high error correction (H)
+                  ctx.save();
+                  ctx.fillStyle = "#ffffff";
+                  ctx.strokeStyle = "#092653";
+                  ctx.lineWidth = 2;
+                  ctx.beginPath();
+                  if (ctx.roundRect) {
+                    ctx.roundRect(x - pad, y - pad, boxSize + pad * 2, boxSize + pad * 2, r);
+                  } else {
+                    ctx.rect(x - pad, y - pad, boxSize + pad * 2, boxSize + pad * 2);
+                  }
+                  ctx.fill();
+                  ctx.stroke();
+                  ctx.clip();
+                  ctx.drawImage(logoImg, x, y, boxSize, boxSize);
+                  ctx.restore();
+                }
+              } catch (_) {}
+              resolve();
+            };
+            logoImg.onerror = () => resolve();
+            logoImg.src = activeLogoSrc;
+          });
+        }
+      } catch (_) {}
       canvas.hidden = false;
       if (loading) loading.hidden = true;
     } catch (error) {
