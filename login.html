@@ -45,7 +45,15 @@
         <button id="signupTab" type="button" role="tab" aria-selected="false" hidden disabled>Create Account</button>
       </div>
       <form id="authForm" novalidate>
-                <div id="nameField" hidden><label for="fullName">Full Name</label><input id="fullName" name="fullName" type="text" autocomplete="name" minlength="2" placeholder="Enter your full name"></div>
+                <div id="usernameField" hidden>
+          <label for="signupUsername">Username (Instagram style, e.g. rk_user.26)</label>
+          <div style="display:flex;align-items:center;border:1px solid #cbd5e1;border-radius:10px;background:#fff;overflow:hidden;">
+            <span style="padding:0 10px;font-weight:800;color:#475569;background:#f1f5f9;align-self:stretch;display:flex;align-items:center;">@</span>
+            <input id="signupUsername" name="username" type="text" autocomplete="username" minlength="3" maxlength="30" placeholder="your.username" style="border:0;outline:0;flex:1;margin:0;box-shadow:none;">
+          </div>
+          <small id="signupUsernameHint" style="display:block;font-size:11.5px;color:#64748b;margin-top:4px;">3–30 chars: lowercase letters, numbers, dot (.) or underscore (_)</small>
+        </div>
+        <div id="nameField" hidden><label for="fullName">Full Name</label><input id="fullName" name="fullName" type="text" autocomplete="name" minlength="2" placeholder="Enter your full name"></div>
         <div id="basicDetailsFields" hidden style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-top:8px;">
           <div>
             <label for="signupDob">Date of Birth</label>
@@ -132,6 +140,8 @@
       mode = nextMode === 'signup' ? 'signup' : 'login';
       const signup = mode === 'signup';
       $('nameField').hidden = !signup;
+      if ($('usernameField')) $('usernameField').hidden = !signup;
+      if ($('signupUsername')) $('signupUsername').required = signup;
       $('basicDetailsFields').hidden = !signup;
       $('basicDetailsFields').style.display = signup ? 'grid' : 'none';
       $('fullName').required = signup;
@@ -239,6 +249,7 @@
       const email = $('email').value.trim();
       const password = $('password').value;
       const fullName = $('fullName').value.trim();
+      const rawUsername = ($('signupUsername')?.value || '').trim().replace(/^@+/, '').toLowerCase();
       const dob = ($('signupDob')?.value || '').trim();
       const gender = ($('signupGender')?.value || '').trim();
       const stateVal = ($('signupState')?.value || '').trim();
@@ -246,6 +257,7 @@
       if (!email) { showMessage('Please enter your email address.', true); $('email').focus(); return; }
       if (!password || password.length < 6) { showMessage('Password must be at least 6 characters.', true); $('password').focus(); return; }
       if (mode === 'signup') {
+        if (!/^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])?$/.test(rawUsername)) { showMessage('Username must be 3–30 characters (lowercase letters, numbers, dot, underscore).', true); $('signupUsername')?.focus(); return; }
         if (fullName.length < 2) { showMessage('Please enter your full name.', true); $('fullName').focus(); return; }
         if (!dob) { showMessage('Please select your date of birth.', true); $('signupDob').focus(); return; }
         if (!gender) { showMessage('Please select your gender.', true); $('signupGender').focus(); return; }
@@ -274,6 +286,8 @@
             password,
             options: {
               data: {
+                username: rawUsername,
+                username: rawUsername,
                 full_name: fullName,
                 dob,
                 gender,

@@ -242,7 +242,11 @@ Type exactly: ${expected}`);
       <form id="umProfileForm" data-user-id="${escapeHTML(user.id)}">
         <div class="um-form-grid">
           <label>Full name<input id="umEditName" maxlength="80" required value="${escapeHTML(user.full_name || "")}"></label>
-          <label>Username<input id="umEditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" placeholder="username"></label>
+          <label>Username (@)<input id="umEditUsername" maxlength="30" value="${escapeHTML(user.username || "")}" placeholder="instagram.style_handle"></label>
+          <label>Date of Birth<input id="umEditDob" type="date" value="${escapeHTML(user.dob || "")}"></label>
+          <label>Gender<select id="umEditGender"><option value="">Select</option><option value="Male" ${user.gender==="Male"?"selected":""}>Male</option><option value="Female" ${user.gender==="Female"?"selected":""}>Female</option><option value="Other" ${user.gender==="Other"?"selected":""}>Other</option></select></label>
+          <label>State<input id="umEditState" maxlength="80" value="${escapeHTML(user.state || "")}"></label>
+          <label>District<input id="umEditDistrict" maxlength="80" value="${escapeHTML(user.district || "")}"></label>
           <label>Phone (optional)<input id="umEditPhone" maxlength="30" value="${escapeHTML(user.phone || "")}"></label>
           <label>Email address<input value="${escapeHTML(user.email || "")}" disabled></label>
           <label class="um-span-2">Bio<textarea id="umEditBio" maxlength="500" rows="4">${escapeHTML(user.bio || "")}</textarea></label>

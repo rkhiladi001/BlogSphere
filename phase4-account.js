@@ -5,6 +5,12 @@
 (() => {
   "use strict";
 
+  function normalizeIgUsername(raw) {
+    return String(raw || "").trim().replace(/^@+/, "").toLowerCase();
+  }
+  const IG_USERNAME_RE = /^[a-z0-9](?:[a-z0-9._]{1,28}[a-z0-9])?$/;
+
+
   const cfg = window.BLOGSPHERE_CONFIG || {};
 
   const status = document.getElementById("p4-status");
@@ -271,8 +277,7 @@
 
     message.textContent = "Saving profile...";
 
-    const username =
-      $("p4-username").value.trim();
+    const username = normalizeIgUsername($("p4-username").value);
 
     const bio =
       $("p4-bio").value.trim();
@@ -283,10 +288,9 @@
     const avatar =
       $("p4-avatar").value.trim();
 
-    if (username.length > 50) {
+    if (username && !IG_USERNAME_RE.test(username)) {
       message.textContent =
-        "Username must be 50 characters or less.";
-
+        "Username 3–30 chars (lowercase letters, numbers, dot, underscore) hona chahiye.";
       return;
     }
 
