@@ -1,5 +1,5 @@
 /* RK BlogSphere - Shared website header with compact utility bar
-   Utility bar: notifications, display mode, logout
+   Utility bar: notifications, English/Hindi language, display mode, logout
    Main header: brand and profile/sign-in; QR card is launched only beside page share controls
 */
 (() => {
@@ -276,6 +276,7 @@
                 <div id="rkNotificationList" class="rk-notification-list"><p class="rk-notification-empty">Loading notifications…</p></div>
               </section>
             </div>
+
             <button id="rkModeToggle" class="rk-header-tool rk-mode-toggle" type="button" data-rk-mode-toggle aria-label="Switch to dark mode" aria-pressed="false" title="Switch display mode">
               <span class="rk-tool-icon" aria-hidden="true">☾</span><span class="rk-tool-label">Dark mode</span>
             </button>
@@ -405,7 +406,78 @@
     `;
   }
 
-  function renderFooter(role) {
+  
+  function rkFooterBrandLogoSvg(platform) {
+    const p = String(platform || "facebook").toLowerCase();
+    if (p === "facebook") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1877F2"/><path d="M15.1 13.4l.4-2.7h-2.6V9c0-.7.4-1.5 1.5-1.5h1.2V5.2s-1.1-.2-2.1-.2c-2.2 0-3.6 1.3-3.6 3.7v2H7.9v2.7h2.4V20h2.9v-6.6h1.9z" fill="#fff"/></svg>`;
+    }
+    if (p === "instagram") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="6" fill="#E1306C"/><rect x="6" y="6" width="12" height="12" rx="3.5" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="12" cy="12" r="2.6" fill="none" stroke="#fff" stroke-width="1.8"/><circle cx="15.8" cy="8.2" r="1.1" fill="#fff"/></svg>`;
+    }
+    if (p === "youtube") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><path d="M10 8.8l5.8 3.2L10 15.2V8.8z" fill="#fff"/></svg>`;
+    }
+    if (p === "linkedin") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="2" width="20" height="20" rx="4" fill="#0A66C2"/><path d="M7.6 10.2v6.6H5.4v-6.6h2.2zm-1.1-3.1c.8 0 1.3.5 1.3 1.2 0 .7-.5 1.2-1.3 1.2-.8 0-1.3-.5-1.3-1.2 0-.7.5-1.2 1.3-1.2zm11.1 9.7v-3.7c0-2-1.1-2.9-2.5-2.9-1.1 0-1.7.6-2 1v-.9h-2.1c.1.6 0 6.6 0 6.6h2.1v-3.7c0-.2 0-.4.1-.5.2-.4.5-.8 1.2-.8.8 0 1.2.6 1.2 1.5v3.5h2.1z" fill="#fff"/></svg>`;
+    }
+    if (p === "telegram") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#26A5E4"/><path d="M17.4 7.3L5.6 11.8c-.8.3-.8.8-.1 1l3 1 7-4.4c.3-.2.6-.1.4.1l-5.7 5.1-.2 3c.3 0 .5-.1.7-.3l1.5-1.4 3.1 2.3c.6.3 1 .1 1.1-.5l2-9.4c.2-.8-.3-1.2-.9-.9z" fill="#fff"/></svg>`;
+    }
+    if (p === "whatsapp") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#25D366"/><path d="M16.6 14.3c-.2-.1-1.4-.7-1.6-.8-.2-.1-.4-.1-.6.1-.2.2-.6.8-.8 1-.1.2-.3.2-.5.1-1.3-.6-2.2-1.4-3-2.8-.1-.2 0-.4.1-.5.1-.1.3-.3.4-.5.1-.2.2-.3.3-.5.1-.2 0-.4 0-.5-.1-.1-.6-1.5-.8-2-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.5.1-.7.3-.2.2-.9.9-.9 2.2s.9 2.5 1.1 2.7c.1.2 1.8 2.8 4.4 3.9.6.3 1.1.4 1.5.5.6.2 1.2.2 1.6.1.5-.1 1.4-.6 1.6-1.1.2-.5.2-1 .1-1.1-.1-.1-.3-.2-.5-.3z" fill="#fff"/></svg>`;
+    }
+    if (p === "github") {
+      return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#181717"/><path d="M12 6.2a6 6 0 0 0-1.9 11.7c.3.1.4-.1.4-.3v-1.2c-1.7.4-2.1-.6-2.2-1.1-.1-.2-.4-.8-.7-.9-.2-.1-.6-.5 0-.5.5 0 .9.5 1 .7.6 1 1.5.7 1.9.5.1-.4.2-.7.4-.9-1.4-.2-2.9-.7-2.9-3.2 0-.7.3-1.3.7-1.8-.1-.2-.3-.9.1-1.8 0 0 .6-.2 1.9.7.5-.1 1.1-.2 1.7-.2s1.2.1 1.7.2c1.3-.9 1.9-.7 1.9-.7.4.9.2 1.6.1 1.8.4.5.7 1.1.7 1.8 0 2.5-1.5 3-2.9 3.2.2.2.5.6.5 1.3v1.9c0 .2.1.4.4.3A6 6 0 0 0 12 6.2z" fill="#fff"/></svg>`;
+    }
+    return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
+  }
+
+  async function renderFooterSocialPages(footerEl, providedList) {
+    const targetFooter = footerEl || document.getElementById("rkSiteFooter") || document.querySelector("footer");
+    if (!targetFooter) return;
+    try {
+      let rawList = providedList;
+      if (!Array.isArray(rawList)) {
+        if (typeof rawList === "string" && rawList.trim()) {
+          try { rawList = JSON.parse(rawList); } catch (_) { rawList = []; }
+        }
+      }
+      if (!Array.isArray(rawList)) {
+        const db = getClient();
+        if (!db) return;
+        const { data, error } = await db.from("site_settings").select("value").eq("key", "footer_social_pages").maybeSingle();
+        if (error) return;
+        rawList = Array.isArray(data?.value) ? data.value : [];
+      }
+      const items = (rawList || []).filter(x => x && /^https?:\/\//i.test(String(x.url || "").trim()));
+      const existingBar = targetFooter.querySelector("#rkFooterSocialPages");
+      if (!items.length) {
+        if (existingBar) existingBar.remove();
+        return;
+      }
+
+      let bar = existingBar;
+      if (!bar) {
+        bar = document.createElement("div");
+        bar.id = "rkFooterSocialPages";
+        bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px auto 8px;max-width:960px;";
+        const bottomRow = targetFooter.querySelector(".rk-footer-bottom-row");
+        const legalRow = targetFooter.querySelector(".rk-footer-legal-links");
+        if (legalRow && legalRow.parentElement) legalRow.after(bar);
+        else if (bottomRow && bottomRow.parentElement) bottomRow.before(bar);
+        else (targetFooter.querySelector(".rk-footer-inner") || targetFooter).append(bar);
+      }
+      bar.innerHTML = items.map(sp => `
+        <a href="${escapeHTML(sp.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.26);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;backdrop-filter:blur(6px);">
+          ${rkFooterBrandLogoSvg(sp.platform)}
+          <span>${escapeHTML(sp.label || "Social Page")}</span>
+        </a>
+      `).join("");
+    } catch (_) {}
+  }
+
+function renderFooter(role) {
     let footer = document.getElementById("rkSiteFooter");
     if (!footer) footer = document.querySelector("body > footer, body footer");
     if (!footer) {
@@ -457,6 +529,7 @@
       });
     }
 
+    renderFooterSocialPages(footer);
     return footer;
   }
 
@@ -811,17 +884,8 @@
   }
 
   function initializeSiteLanguage() {
-    const select = document.getElementById("rkLanguageSelect");
-    if (!select) return;
-    let saved = "en";
-    try { saved = localStorage.getItem(LANGUAGE_STORAGE_KEY) || "en"; } catch (_) {}
-    if (!SUPPORTED_SITE_LANGUAGES.has(saved)) saved = "en";
-    select.value = saved;
-    select.addEventListener("change", () => translateSiteContent(select.value));
-    if (saved !== "en") {
-      // Wait until the first page paint; shared header and page-specific scripts can then mount.
-      window.setTimeout(() => translateSiteContent(saved, { silent: true }), 120);
-    }
+    // Language toggle removed from website header
+    try { localStorage.setItem(LANGUAGE_STORAGE_KEY, "en"); } catch (_) {}
   }
 
   function loadQrCodeLibrary() {
@@ -1312,46 +1376,38 @@
 
     links.forEach(item => {
       if (!item?.title || !item?.url || !/^https?:\/\//i.test(item.url)) return;
-      let destination;
       try {
-        destination = new URL(item.url, location.href);
         // Do not turn internal site pages into footer navigation buttons.
-        if (destination.hostname === location.hostname) return;
+        if (new URL(item.url, location.href).hostname === location.hostname) return;
       } catch { return; }
       const link = document.createElement("a");
-      link.className = "rk-public-link-card";
-      link.href = destination.href;
+      link.href = item.url;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      link.style.display = "inline-flex";
+      link.style.alignItems = "center";
+      link.style.gap = "7px";
 
-      const rawLogo = typeof item.logo === "string" ? item.logo : (typeof item.logo_url === "string" ? item.logo_url : "");
-      let logoURL = "";
-      if (rawLogo) {
+      let resolvedLogo = (item.logo_url && /^https?:\/\//i.test(item.logo_url)) ? item.logo_url : "";
+      if (!resolvedLogo) {
         try {
-          const candidate = new URL(rawLogo, location.href);
-          if (["http:", "https:"].includes(candidate.protocol)) logoURL = candidate.href;
-        } catch { /* Ignore invalid saved logo values. */ }
+          const parsed = new URL(item.url);
+          resolvedLogo = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`;
+        } catch (_) {}
       }
-      if (logoURL) {
-        const image = document.createElement("img");
-        image.className = "rk-public-link-logo";
-        image.src = logoURL;
-        image.alt = `${item.title} logo`;
-        image.loading = "lazy";
-        image.referrerPolicy = "no-referrer";
-        link.appendChild(image);
-      } else {
-        const fallback = document.createElement("span");
-        fallback.className = "rk-public-link-logo-fallback";
-        fallback.setAttribute("aria-hidden", "true");
-        fallback.textContent = String(item.title).trim().charAt(0).toUpperCase() || "↗";
-        link.appendChild(fallback);
+      if (resolvedLogo) {
+        const logoImg = document.createElement("img");
+        logoImg.src = resolvedLogo;
+        logoImg.alt = `${item.title} logo`;
+        logoImg.loading = "lazy";
+        logoImg.style.cssText = "width:18px;height:18px;border-radius:5px;object-fit:contain;background:#fff;padding:2px;flex-shrink:0;";
+        logoImg.addEventListener("error", () => logoImg.remove(), { once: true });
+        link.appendChild(logoImg);
       }
 
-      const title = document.createElement("span");
-      title.className = "rk-public-link-title";
-      title.textContent = item.title;
-      link.appendChild(title);
+      const txtSpan = document.createElement("span");
+      txtSpan.textContent = item.title;
+      link.appendChild(txtSpan);
       section.appendChild(link);
     });
 
@@ -1364,90 +1420,6 @@
         document.body.appendChild(section);
       }
     }
-  }
-
-  const SOCIAL_BRANDS = Object.freeze({
-    facebook:{name:"Facebook",slug:"facebook",short:"f",color:"0866FF"},
-    instagram:{name:"Instagram",slug:"instagram",short:"ig",color:"E4405F"},
-    youtube:{name:"YouTube",slug:"youtube",short:"yt",color:"FF0000"},
-    x:{name:"X",slug:"x",short:"X",color:"000000"},
-    whatsapp:{name:"WhatsApp",slug:"whatsapp",short:"wa",color:"25D366"},
-    telegram:{name:"Telegram",slug:"telegram",short:"tg",color:"26A5E4"},
-    linkedin:{name:"LinkedIn",slug:"linkedin",short:"in",color:"0A66C2"},
-    pinterest:{name:"Pinterest",slug:"pinterest",short:"p",color:"BD081C"},
-    tiktok:{name:"TikTok",slug:"tiktok",short:"tk",color:"000000"},
-    threads:{name:"Threads",slug:"threads",short:"@",color:"000000"},
-    snapchat:{name:"Snapchat",slug:"snapchat",short:"sc",color:"000000"},
-    discord:{name:"Discord",slug:"discord",short:"dc",color:"5865F2"},
-    reddit:{name:"Reddit",slug:"reddit",short:"r",color:"FF4500"}
-  });
-
-  function socialGlassRgb(hex) {
-    const value = /^#[0-9a-f]{6}$/i.test(String(hex || "")) ? String(hex).slice(1) : "79bfff";
-    return [0,2,4].map(i => parseInt(value.slice(i, i + 2), 16)).join(", ");
-  }
-
-  function renderSocialLinks(raw, glassColor) {
-    const old = document.getElementById("rkSocialLinks");
-    if (old) old.remove();
-    let links = raw;
-    if (typeof links === "string") {
-      try { links = JSON.parse(links || "[]"); } catch { links = []; }
-    }
-    if (!Array.isArray(links)) return;
-    const valid = links.map(item => {
-      const platform = String(item?.platform || "").toLowerCase();
-      const brand = SOCIAL_BRANDS[platform];
-      if (!brand || typeof item?.url !== "string") return null;
-      try {
-        const url = new URL(item.url.trim());
-        if (!["http:", "https:"].includes(url.protocol)) return null;
-        return { platform, brand, url: url.href };
-      } catch { return null; }
-    }).filter(Boolean).slice(0, 30);
-    if (!valid.length) return;
-
-    const section = document.createElement("section");
-    section.id = "rkSocialLinks";
-    section.className = "rk-footer-social";
-    section.setAttribute("aria-label", "Official social media pages");
-    section.style.setProperty("--rk-social-glass-rgb", socialGlassRgb(glassColor));
-    const heading = document.createElement("h3");
-    heading.textContent = "Follow Us";
-    section.appendChild(heading);
-    const grid = document.createElement("div");
-    grid.className = "rk-footer-social-grid";
-    valid.forEach(item => {
-      const link = document.createElement("a");
-      link.className = `rk-footer-social-link rk-social-${item.platform}`;
-      link.href = item.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.setAttribute("aria-label", `Visit RK BlogSphere on ${item.brand.name}`);
-      link.title = item.brand.name;
-      const img = document.createElement("img");
-      img.src = `https://cdn.simpleicons.org/${item.brand.slug}/${item.brand.color}`;
-      img.alt = "";
-      img.loading = "lazy";
-      img.width = 26;
-      img.height = 26;
-      const fallback = document.createElement("span");
-      fallback.className = "rk-footer-social-fallback";
-      fallback.textContent = item.brand.short;
-      fallback.hidden = true;
-      img.addEventListener("error", () => { img.hidden = true; fallback.hidden = false; }, { once: true });
-      const label = document.createElement("span");
-      label.className = "rk-footer-social-label";
-      label.textContent = item.brand.name;
-      link.append(img, fallback, label);
-      grid.appendChild(link);
-    });
-    section.appendChild(grid);
-    const footerInner = document.querySelector("#rkSiteFooter .rk-footer-inner");
-    if (!footerInner) return;
-    const legal = footerInner.querySelector(".rk-footer-legal-links");
-    if (legal) footerInner.insertBefore(section, legal);
-    else footerInner.appendChild(section);
   }
 
   async function loadPublicRunningMessages(db) {
@@ -1560,8 +1532,8 @@
     // The previous sequential flow added multiple network round-trips to every page load.
     const settingsKeys = [
       "site_name", "site_logo_url", "ui_theme", "login_ui_theme", "header_color", "footer_color",
-      "text_color", "background_color", "primary_color", "public_links", "social_links", "social_links_glass_color", "header_appearance",
-      "footer_blocks", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads", "maintenance_config"
+      "text_color", "background_color", "primary_color", "public_links", "header_appearance",
+      "footer_blocks", "footer_social_pages", "footer_layout_style", "home_poster_design", "global_2fa_enabled", "global_mpin_enabled", "site_ads"
     ];
     const results = await Promise.allSettled([
       loadPublicRunningMessages(db),
@@ -1694,34 +1666,13 @@
     if (textColor) document.body.style.color = textColor;
 
     renderPublicLinks(settings.public_links || []);
-    renderSocialLinks(settings.social_links || [], settingValue(settings.social_links_glass_color).trim() || "#79bfff");
     applyHeaderAppearance(settings.header_appearance || {});
     renderCustomFooterBlocks(settings.footer_blocks || [], settingValue(settings.footer_layout_style) || "glass-cards");
+    const fEl = document.getElementById("rkSiteFooter") || document.querySelector("footer");
+    if (fEl && typeof renderFooterSocialPages === "function") renderFooterSocialPages(fEl, settings.footer_social_pages);
     applyHomepagePosterAndFlipLogo(settingValue(settings.home_poster_design) || "royal-wave");
     injectGlobalHeaderSizeAndFlipStyles();
     renderLiveSiteAds(settings.site_ads !== undefined ? settings.site_ads : null);
-    applyMaintenanceGate(settings.maintenance_config || {});
-  }
-
-  function applyMaintenanceGate(raw) {
-    const cfg = raw && typeof raw === "object" ? raw : {};
-    const page = currentPage();
-    if (!cfg.enabled || page === "phase5-admin.html" || page === "maintenance.html" || activeHeaderContext?.role === "super_admin") return;
-    const now = Date.now();
-    if (cfg.start && Number.isFinite(Date.parse(cfg.start)) && now < Date.parse(cfg.start)) return;
-    if (cfg.end && Number.isFinite(Date.parse(cfg.end)) && now > Date.parse(cfg.end)) return;
-    if (document.getElementById("rkMaintenanceGate")) return;
-    const overlay = document.createElement("div");
-    overlay.id = "rkMaintenanceGate";
-    overlay.setAttribute("role", "alert");
-    overlay.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#071b3d,#123d73 55%,#5b21b6);color:#fff;text-align:center;overflow:auto";
-    const panel = document.createElement("div");
-    panel.style.cssText = "width:min(620px,100%);padding:clamp(24px,6vw,48px);border:1px solid rgba(255,255,255,.24);border-radius:26px;background:rgba(255,255,255,.12);box-shadow:0 24px 70px rgba(0,0,0,.28);backdrop-filter:blur(16px)";
-    const icon = document.createElement("div"); icon.textContent = cfg.mode === "emergency" ? "⚠️" : "🛠️"; icon.style.fontSize = "48px";
-    const heading = document.createElement("h1"); heading.textContent = String(cfg.title || (cfg.mode === "emergency" ? "Temporary Service Notice" : "We’ll be back soon")).slice(0,120); heading.style.cssText = "color:#fff;margin:16px 0;font-size:clamp(26px,5vw,40px)";
-    const msg = document.createElement("p"); msg.textContent = String(cfg.message || "RK BlogSphere is temporarily undergoing maintenance. Please check back soon.").slice(0,1000); msg.style.cssText = "color:#eaf2ff;font-size:16px;line-height:1.7;white-space:pre-wrap";
-    const brand = document.createElement("small"); brand.textContent = "RK BlogSphere · Thank you for your patience"; brand.style.cssText = "display:block;margin-top:26px;color:#dbeafe";
-    panel.append(icon,heading,msg,brand); overlay.append(panel); document.body.append(overlay);
   }
 
 
@@ -2385,6 +2336,16 @@
     mpinScript.src = "mpin-guard.js?v=20261213-mpin-v1";
     mpinScript.defer = true;
     document.head.appendChild(mpinScript);
+  }
+
+
+  // Load Floating AI Support Chatbot across all website pages
+  if (!window.__rkSupportBotLoaderAttached && !document.querySelector('script[src^="rk-support-bot.js"]')) {
+    window.__rkSupportBotLoaderAttached = true;
+    const botScript = document.createElement("script");
+    botScript.src = "rk-support-bot.js?v=20261220-support-bot-v1";
+    botScript.defer = true;
+    document.head.appendChild(botScript);
   }
 
   if (document.readyState === "loading") {
