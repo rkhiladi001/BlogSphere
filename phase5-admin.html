@@ -9,9 +9,8 @@
 <title>Super Admin - RK BlogSphere</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="phase5-admin.css?v=20261215-maintenance-section-v2">
-<link rel="stylesheet" href="website-management.css?v=20261214-builder-v1">
-<link rel="stylesheet" href="common-header.css?v=20261215-social-useful-glass-v2">
+<link rel="stylesheet" href="phase5-admin.css?v=20261212-header-design-v1">
+<link rel="stylesheet" href="common-header.css?v=20261212-vault-registration-shared-v3">
   <link rel="stylesheet" href="ios-origin.css?v=20261212-native-header-v1">
 </head>
 
@@ -80,10 +79,6 @@ Admin Management
 Audit Logs
 </button>
 
-<button data-section="website-builder" class="p5-nav">
-🧩 Website Builder
-</button>
-
 <button data-section="settings" class="p5-nav">
 Website Settings
 </button>
@@ -102,10 +97,6 @@ Website Settings
 
 <button data-section="system" class="p5-nav">
 System Status
-</button>
-
-<button data-section="maintenance" class="p5-nav" type="button">
-🛠️ Website Maintenance
 </button>
 
 <a class="p5-gallery-nav" href="gallery.html"><span aria-hidden="true">▦</span> Media Gallery</a>
@@ -380,98 +371,6 @@ Refresh Logs
 
 </div>
 
-</section>
-
-<!-- WEBSITE MANAGEMENT BUILDER -->
-<section id="p5-website-builder" class="p5-section" hidden>
-  <div class="wm-builder-hero">
-    <div>
-      <span class="wm-eyebrow">SUPER ADMIN · WEBSITE MANAGEMENT</span>
-      <h2>Website Builder Studio</h2>
-      <p>Create and manage custom pages, homepage sections, drafts, publishing and version history without editing source files.</p>
-    </div>
-    <button class="btn secondary" id="wmRefreshAll" type="button">↻ Refresh Builder</button>
-  </div>
-
-  <div class="wm-tabs" role="tablist" aria-label="Website builder modules">
-    <button type="button" class="wm-tab-btn is-active" data-wm-tab="pages" role="tab" aria-selected="true">📄 Pages</button>
-    <button type="button" class="wm-tab-btn" data-wm-tab="home" role="tab" aria-selected="false">🏠 Homepage Sections</button>
-    <button type="button" class="wm-tab-btn" data-wm-tab="history" role="tab" aria-selected="false">🕘 Version History</button>
-  </div>
-
-  <div class="wm-tab-panel" id="wmTabPages">
-    <div class="wm-builder-grid">
-      <section class="wm-card">
-        <div class="wm-card-head"><div><span class="wm-eyebrow">PAGE EDITOR</span><h3 id="wmPageEditorHeading">Create a Page</h3></div><span class="wm-chip" id="wmPageDraftState">New draft</span></div>
-        <input type="hidden" id="wmPageId">
-        <label>Page title<input id="wmPageTitle" maxlength="160" placeholder="Example: About RK BlogSphere"></label>
-        <label>Page URL slug<input id="wmPageSlug" maxlength="120" placeholder="about-rk-blogsphere" autocomplete="off"></label>
-        <p class="wm-help">Public page address: <code>custom-page.html?slug=your-page-slug</code></p>
-        <label>SEO title<input id="wmPageSeoTitle" maxlength="160" placeholder="Search engine title"></label>
-        <label>SEO description<textarea id="wmPageSeoDescription" rows="2" maxlength="320" placeholder="Short description for search engines"></textarea></label>
-        <label>Page content<textarea id="wmPageContent" rows="10" placeholder="Write your page content here. Paragraph breaks are preserved on the published page."></textarea></label>
-        <div class="wm-actions">
-          <button class="btn" id="wmSavePageDraft" type="button">Save Draft</button>
-          <button class="btn secondary" id="wmPreviewPage" type="button">Preview Draft</button>
-          <button class="btn secondary" id="wmNewPage" type="button">＋ New Page</button>
-        </div>
-        <div class="wm-feedback" id="wmPageFeedback" role="status" aria-live="polite"></div>
-        <div class="wm-preview" id="wmPagePreview" hidden>
-          <div class="wm-preview-label">LOCAL DRAFT PREVIEW</div>
-          <h3 id="wmPreviewTitle"></h3>
-          <div id="wmPreviewBody" class="wm-preview-body"></div>
-        </div>
-      </section>
-      <section class="wm-card">
-        <div class="wm-card-head"><div><span class="wm-eyebrow">CONTENT LIBRARY</span><h3>Website Pages</h3></div><span class="wm-count" id="wmPagesCount">0</span></div>
-        <div class="wm-list-toolbar"><input id="wmPageSearch" type="search" placeholder="Search pages by title or URL"></div>
-        <div id="wmPagesList" class="wm-entity-list"><p class="p5-muted">Loading pages…</p></div>
-      </section>
-    </div>
-  </div>
-
-  <div class="wm-tab-panel" id="wmTabHome" hidden>
-    <div class="wm-builder-grid">
-      <section class="wm-card">
-        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE SECTION EDITOR</span><h3 id="wmHomeEditorHeading">Create a Section</h3></div><span class="wm-chip" id="wmHomeDraftState">New draft</span></div>
-        <input type="hidden" id="wmHomeSectionId">
-        <label>Section type<select id="wmHomeSectionType"><option value="hero">Hero / Feature</option><option value="content">Text / Information</option><option value="image">Image Feature</option><option value="cta">Call to Action</option><option value="announcement">Announcement</option></select></label>
-        <label>Section title<input id="wmHomeTitle" maxlength="160" placeholder="Section heading"></label>
-        <label>Section text<textarea id="wmHomeBody" rows="5" maxlength="5000" placeholder="Describe this homepage section"></textarea></label>
-        <label>Image URL (optional)<input id="wmHomeImage" type="url" placeholder="https://example.com/image.webp"></label>
-        <div class="wm-two-col">
-          <label>Button label<input id="wmHomeButtonLabel" maxlength="60" placeholder="Read more"></label>
-          <label>Button URL<input id="wmHomeButtonUrl" type="url" placeholder="https://... or custom-page.html?slug=..."></label>
-        </div>
-        <label>Display order<input id="wmHomeOrder" type="number" min="0" max="9999" value="10"></label>
-        <div class="wm-actions">
-          <button class="btn" id="wmSaveHomeDraft" type="button">Save Section Draft</button>
-          <button class="btn secondary" id="wmPreviewHome" type="button">Preview Section</button>
-          <button class="btn secondary" id="wmNewHomeSection" type="button">＋ New Section</button>
-        </div>
-        <div class="wm-feedback" id="wmHomeFeedback" role="status" aria-live="polite"></div>
-        <div class="wm-preview" id="wmHomePreview" hidden><div class="wm-preview-label">SECTION PREVIEW</div><div id="wmHomePreviewContent"></div></div>
-      </section>
-      <section class="wm-card">
-        <div class="wm-card-head"><div><span class="wm-eyebrow">HOMEPAGE LAYOUT</span><h3>Homepage Sections</h3></div><span class="wm-count" id="wmHomeCount">0</span></div>
-        <p class="wm-help">Only sections marked Published are shown on the public homepage. Change order numbers to arrange them.</p>
-        <div id="wmHomeSectionsList" class="wm-entity-list"><p class="p5-muted">Loading sections…</p></div>
-      </section>
-    </div>
-  </div>
-
-  <div class="wm-tab-panel" id="wmTabHistory" hidden>
-    <section class="wm-card">
-      <div class="wm-card-head"><div><span class="wm-eyebrow">RECOVERY & AUDIT</span><h3>Website Version History</h3></div><button type="button" class="btn secondary" id="wmRefreshHistory">Refresh History</button></div>
-      <p class="wm-help">Load a saved version back into the editor, review it, then save or publish it. Loading a version does not overwrite the live site.</p>
-      <div id="wmVersionsList" class="wm-entity-list"><p class="p5-muted">Loading versions…</p></div>
-    </section>
-    <section class="wm-card">
-      <div class="wm-card-head"><div><span class="wm-eyebrow">ADMIN ACTIVITY</span><h3>Website Management Activity</h3></div></div>
-      <div id="wmActivityList" class="wm-entity-list"><p class="p5-muted">Loading activity…</p></div>
-    </section>
-  </div>
-  <div class="wm-disclaimer">Changes are stored in Supabase. A draft is not public until it is published. Existing Website Settings and Logo Manager remain in the Website Settings section.</div>
 </section>
 
 <!-- SETTINGS -->
@@ -818,20 +717,11 @@ Refresh Logs
           <span class="p5-fc-icon">↗</span>
         </div>
         <h3 id="p5UsefulLinksTitle">Useful Website Links</h3>
-        <p class="rk-fc-desc">Website footer mein show hone wale external resource links add, edit ya remove karein. Har link ke saath apna logo URL dein ya image upload karein.</p>
-        <div class="p5-link-entry-grid p5-link-entry-grid-enhanced">
+        <p class="rk-fc-desc">Website footer mein show hone wale external resource links add ya remove karein.</p>
+        <div class="p5-link-entry-grid">
           <label>Link Title<input id="p5PublicLinkTitle" maxlength="70" placeholder="Example: Free Learning Resources"></label>
           <label>Website URL<input id="p5PublicLinkUrl" type="url" inputmode="url" placeholder="https://example.com"></label>
-          <label>Website Logo URL (optional)<input id="p5PublicLinkLogo" type="url" inputmode="url" placeholder="https://example.com/logo.png"></label>
-          <div class="p5-link-logo-upload">
-            <label>Or upload website logo (PNG, JPG, WEBP, SVG · max 2 MB)<input id="p5PublicLinkLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml"></label>
-            <button class="btn secondary" id="p5UploadPublicLinkLogo" type="button">Upload Logo</button>
-            <div id="p5PublicLinkLogoPreview" class="p5-link-logo-preview"><span class="p5-muted">Logo preview</span></div>
-          </div>
-          <div class="p5-link-editor-actions">
-            <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
-            <button class="btn secondary" id="p5CancelPublicLinkEdit" type="button" hidden>Cancel Edit</button>
-          </div>
+          <button class="btn" id="p5AddPublicLink" type="button">＋ Add Link</button>
         </div>
         <div id="p5PublicLinksList" class="p5-public-link-list"><p class="p5-muted">No public links added yet.</p></div>
       </div>
@@ -901,55 +791,73 @@ Refresh Logs
       </div>
     </article>
 
-    <!-- FC 14: SOCIAL MEDIA LINKS IN WEBSITE FOOTER -->
-    <article class="p5-flash-card is-wide p5-link-manager" data-fc-group="header-footer" style="--fc-accent:#0f766e;--fc-tint:#ecfeff;">
-      <div>
-        <div class="p5-fc-head">
-          <span class="p5-fc-badge">Card 14 · Social Media</span>
-          <span class="p5-fc-state">Footer Icons</span>
-          <span class="p5-fc-icon">◎</span>
-        </div>
-        <h3>Website Social Media Pages</h3>
-        <p class="rk-fc-desc">Facebook, Instagram, YouTube aur doosre social pages ke links add karein. Footer mein platform ke original brand-logo icons glass-effect background ke saath dikhenge.</p>
-        <div class="p5-social-entry-grid">
-          <label>Social Media Platform
-            <select id="p5SocialPlatform">
-              <option value="facebook">Facebook</option>
-              <option value="instagram">Instagram</option>
-              <option value="youtube">YouTube</option>
-              <option value="x">X</option>
-              <option value="whatsapp">WhatsApp</option>
-              <option value="telegram">Telegram</option>
-              <option value="linkedin">LinkedIn</option>
-              <option value="pinterest">Pinterest</option>
-              <option value="tiktok">TikTok</option>
-              <option value="threads">Threads</option>
-              <option value="snapchat">Snapchat</option>
-              <option value="discord">Discord</option>
-              <option value="reddit">Reddit</option>
-            </select>
-          </label>
-          <label>Social Media Page URL
-            <input id="p5SocialUrl" type="url" inputmode="url" placeholder="https://www.instagram.com/yourpage/">
-          </label>
-          <button class="btn" id="p5AddSocialLink" type="button">＋ Add Social Link</button>
-        </div>
-        <div class="p5-social-glass-control">
-          <label>Glass Background Colour <input id="p5SocialGlassColor" type="color" value="#79bfff"></label>
-          <small>Icon ke peeche translucent glass tint aur blur effect lagega.</small>
-        </div>
-        <div id="p5SocialLinksList" class="p5-social-links-list"><p class="p5-muted">No social media links added yet.</p></div>
-        <div class="p5-social-edit-actions">
-          <button class="btn secondary" id="p5CancelSocialEdit" type="button" hidden>Cancel Edit</button>
-        </div>
-      </div>
-      <div class="p5-link-save-row">
-        <small>Original brand logo icons · Glass background · Opens in a new tab.</small>
-        <button class="btn" id="p5SaveSocialLinks" type="button">Save Social Media Links</button>
-        <div class="rk-fc-feedback" id="rkFcFbSocial" style="margin-top:0;"></div>
-      </div>
-    </article>
+  </div>
+</section>
 
+
+<!-- SUPER ADMIN: AI CHATBOT & STYLES AI CONTROL -->
+<section class="p5-card" id="p5-ai-chatbot" style="margin-top:20px;">
+  <div class="p5-section-head">
+    <div>
+      <p class="p5-eyebrow">SUPER ADMIN · AI ASSISTANT</p>
+      <h2>AI Chatbot &amp; Styles AI Control</h2>
+      <p class="p5-muted">AI button ki position, offset, default style theme, welcome message, aur chatbot ke sabhi features ko website par live control karein.</p>
+    </div>
+  </div>
+
+  <div class="p5-ads-editor-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+    <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+      <input type="checkbox" id="p5AiBotEnabled" checked style="width:auto;margin:0;">
+      Chatbot Enabled (Global)
+    </label>
+    <label>Button Position
+      <select id="p5AiBotPosition">
+        <option value="bottom-right">Bottom Right</option>
+        <option value="bottom-left">Bottom Left</option>
+        <option value="top-right">Top Right</option>
+        <option value="top-left">Top Left</option>
+      </select>
+    </label>
+    <label>Horizontal Offset (px)
+      <input type="number" id="p5AiBotOffsetX" min="0" max="160" value="18">
+    </label>
+    <label>Vertical Offset (px)
+      <input type="number" id="p5AiBotOffsetY" min="0" max="160" value="18">
+    </label>
+    <label>Default Style Theme
+      <select id="p5AiBotDefaultStyle">
+        <option value="aurora">Aurora Glass</option>
+        <option value="vinyl">Vinyl Neon</option>
+        <option value="sunset">Sunset Gold</option>
+        <option value="minimal">Clean Light</option>
+      </select>
+    </label>
+    <label>Button Label
+      <input type="text" id="p5AiBotLabel" maxlength="32" value="Styles Chatbot">
+    </label>
+  </div>
+
+  <label style="display:block;margin-top:12px;">Welcome Message
+    <input type="text" id="p5AiBotWelcome" maxlength="200" value="Namaste! 👋 RK BlogSphere Styles Chatbot ready hai. Upar se style badlein aur neeche kisi bhi feature par tap karein.">
+  </label>
+
+  <fieldset style="margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:12px;display:flex;flex-wrap:wrap;gap:14px;">
+    <legend style="font-weight:800;font-size:12.5px;padding:0 6px;">Chatbot Features Control</legend>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatStyleSwitcher" checked style="width:auto;margin:0;"> Style Switcher</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatQuickReplies" checked style="width:auto;margin:0;"> Quick-Reply Chips</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatHistory" checked style="width:auto;margin:0;"> Session Chat History</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatEscalation" checked style="width:auto;margin:0;"> Contact / Support Escalation</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatContext" checked style="width:auto;margin:0;"> Page-Aware Help</label>
+  </fieldset>
+
+  <label style="display:block;margin-top:12px;">Hide on Pages (comma-separated, optional)
+    <input type="text" id="p5AiBotHiddenPages" placeholder="login.html, reset-password.html">
+  </label>
+
+  <div class="p5-link-save-row" style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+    <button class="btn" id="p5SaveAiBotConfig" type="button">Save AI Chatbot Settings</button>
+    <button class="btn secondary" id="p5ResetAiBotConfig" type="button">Reset Defaults</button>
+    <div class="rk-fc-feedback" id="p5AiBotSaveStatus" style="margin-top:0;"></div>
   </div>
 </section>
 
@@ -1125,38 +1033,6 @@ Refresh Logs
   </div>
 </section>
 
-<!-- WEBSITE MAINTENANCE (DEDICATED SECTION) -->
-<section id="p5-maintenance" class="p5-section" hidden>
-  <div class="p5-settings-hero" style="background:linear-gradient(135deg,#78350f 0%,#b45309 55%,#f59e0b 100%);">
-    <div>
-      <h2>🛠️ Advanced Website Maintenance</h2>
-      <p>Manage maintenance notices, scheduled maintenance, emergency messages, site settings backup and connection health. Existing website sections and features remain unchanged.</p>
-    </div>
-    <span class="p5-fc-state" style="background:rgba(255,255,255,.18);color:#fff;">Site Operations</span>
-  </div>
-  <div class="p5-flash-grid">
-    <!-- FC 15: ADVANCED WEBSITE MAINTENANCE (additive; existing cards untouched) -->
-    <article class="p5-flash-card is-wide" data-fc-group="security" style="--fc-accent:#b45309;--fc-tint:#fff7ed;">
-      <div><div class="p5-fc-head"><span class="p5-fc-badge">Card 15 · Maintenance</span><span class="p5-fc-state">Site Operations</span><span class="p5-fc-icon">🛠️</span></div>
-      <h3>Advanced Website Maintenance Management</h3>
-      <p class="rk-fc-desc">Maintenance notice, scheduled window, emergency notice, settings backup/restore aur basic service health check. Existing website features aur content ko delete/reset nahi karta.</p>
-      <div class="rk-maint-grid">
-        <label class="rk-maint-toggle"><input type="checkbox" id="p5MaintenanceEnabled"> Enable Maintenance Mode</label>
-        <label>Mode<select id="p5MaintenanceMode"><option value="maintenance">Planned Maintenance</option><option value="emergency">Emergency Notice</option></select></label>
-        <label>Public heading<input id="p5MaintenanceTitle" maxlength="120" value="We’ll be back soon"></label>
-        <label>Visitor message<textarea id="p5MaintenanceMessage" rows="3" maxlength="1000">RK BlogSphere is temporarily undergoing maintenance. Please check back soon.</textarea></label>
-        <label>Start time (optional)<input type="datetime-local" id="p5MaintenanceStart"></label>
-        <label>End time (optional)<input type="datetime-local" id="p5MaintenanceEnd"></label>
-      </div>
-      <p class="rk-maint-note">Super Admin bypass enabled. Scheduled times use the visitor’s device clock. This is a public-site notice/gate, not an API/database security boundary.</p>
-      <div class="rk-maint-actions"><button class="btn" id="p5SaveMaintenance" type="button">Save Maintenance Settings</button><button class="btn secondary" id="p5MaintenanceHealth" type="button">Check Site Settings Connection</button><button class="btn secondary" id="p5ExportSettingsBackup" type="button">Export Settings Backup</button><label class="btn secondary" for="p5ImportSettingsBackup">Restore Settings Backup</label><input id="p5ImportSettingsBackup" type="file" accept="application/json" hidden></div>
-      <p id="p5MaintenanceStatus" class="rk-maint-status" role="status" aria-live="polite"></p>
-      </div>
-    </article>
-
-  </div>
-</section>
-
 <!-- ADVERTISEMENT STUDIO (DEDICATED SECTION) -->
 <section id="p5-ads" class="p5-section" hidden>
   <div class="p5-settings-hero" style="background:linear-gradient(135deg,#3b0764 0%,#7e22ce 55%,#c026d3 100%);">
@@ -1276,8 +1152,8 @@ Check System
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 <script src="mpin-guard.js?v=20261213-global-policy-v2"></script>
-<script src="phase5-admin.js?v=20261215-maintenance-section-v2"></script>
+<script src="phase5-admin.js?v=20261213-rebuilt-flashcards-v15"></script>
 
-<script src="common-header.js?v=20261215-maintenance-section-v2"></script>
+<script src="common-header.js?v=20261213-rebuilt-flashcards-v15"></script>
 </body>
 </html>

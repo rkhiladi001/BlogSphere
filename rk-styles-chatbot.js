@@ -398,6 +398,72 @@
       send(inputEl.value);
     });
 
+
+  function applyAiBotConfig(rawCfg) {
+    const root = document.getElementById(ROOT_ID);
+    if (!root) return;
+    const cfg = rawCfg && typeof rawCfg === "object" ? rawCfg : {};
+    const pageName = (location.pathname.split("/").pop() || "index.html").toLowerCase();
+    const hiddenPages = Array.isArray(cfg.hidden_pages) ? cfg.hidden_pages.map(s => String(s).toLowerCase().trim()) : [];
+    if (cfg.enabled === false || hiddenPages.includes(pageName)) {
+      root.style.display = "none";
+      return;
+    }
+    root.style.display = "";
+
+    const pos = String(cfg.position || "bottom-right").toLowerCase();
+    const ox = Math.max(0, Math.min(160, Number(cfg.offset_x ?? 18)));
+    const oy = Math.max(0, Math.min(160, Number(cfg.offset_y ?? 18)));
+    const panel = root.querySelector("#rkScbPanel");
+
+    root.style.top = root.style.bottom = root.style.left = root.style.right = "auto";
+    if (pos.includes("top")) root.style.top = oy + "px"; else root.style.bottom = oy + "px";
+    if (pos.includes("left")) root.style.left = ox + "px"; else root.style.right = ox + "px";
+
+    if (panel) {
+      panel.style.top = panel.style.bottom = panel.style.left = panel.style.right = "auto";
+      if (pos.includes("top")) panel.style.top = (oy + 54) + "px"; else panel.style.bottom = (oy + 54) + "px";
+      if (pos.includes("left")) panel.style.left = ox + "px"; else panel.style.right = ox + "px";
+    }
+
+    if (cfg.default_style && STYLE_PRESETS[cfg.default_style]) {
+      panel.dataset.scbTheme = cfg.default_style;
+      const sel = root.querySelector("#rkScbThemeSelect");
+      const badge = root.querySelector("#rkScbBadge");
+      if (sel) sel.value = cfg.default_style;
+      if (badge) badge.textContent = STYLE_PRESETS[cfg.default_style].badge + " · All Features";
+    }
+
+    const fabLabel = root.querySelector("#rkScbToggle span:last-child");
+    if (fabLabel && cfg.button_label) fabLabel.textContent = cfg.button_label;
+
+    const f = cfg.features || {};
+    const selWrap = root.querySelector("#rkScbThemeSelect");
+    const chipsWrap = root.querySelector("#rkScbChips");
+    if (selWrap) selWrap.style.display = f.style_switcher === false ? "none" : "";
+    if (chipsWrap) chipsWrap.style.display = f.quick_replies === false ? "none" : "";
+  }
+
+  async function loadRemoteAiBotConfig() {
+    try {
+      const cached = localStorage.getItem("rk_ai_bot_config");
+      if (cached) applyAiBotConfig(JSON.parse(cached));
+    } catch (_) {}
+    try {
+      const db = typeof window.getRKSupabaseClient === "function" ? window.getRKSupabaseClient() : window.RK_SUPABASE_CLIENT;
+      if (!db) return;
+      const { data, error } = await db.from("site_settings").select("value").eq("key", "ai_bot_config").maybeSingle();
+      if (!error && data?.value) {
+        applyAiBotConfig(data.value);
+        try { localStorage.setItem("rk_ai_bot_config", JSON.stringify(data.value)); } catch (_) {}
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("rk:ai-bot-config-updated", (ev) => applyAiBotConfig(ev.detail || {}));
+
+    loadRemoteAiBotConfig();
+
     window.RK_STYLES_CHATBOT = {
       open: () => setOpen(true),
       close: () => setOpen(false),
