@@ -2440,6 +2440,16 @@ function renderFooter(role) {
     document.head.appendChild(st);
   })();
 
+
+  // Load Styles Chatbot (All website features support + live style switcher)
+  if (!window.__rkStylesChatbotLoaderAttached && !document.querySelector('script[src^="rk-styles-chatbot.js"]')) {
+    window.__rkStylesChatbotLoaderAttached = true;
+    const scbScript = document.createElement("script");
+    scbScript.src = "rk-styles-chatbot.js?v=20261221-styles-chatbot-v1";
+    scbScript.defer = true;
+    document.head.appendChild(scbScript);
+  }
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initializeHeader);
   } else {
