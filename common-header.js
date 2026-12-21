@@ -510,7 +510,7 @@ function renderFooter(role) {
         </nav>
         <div class="rk-footer-bottom-row">
           <span class="rk-footer-motto">Read • Learn • Grow</span>
-          <button class="rk-footer-top-button" type="button" data-rk-back-to-top>↑ Back to Top</button>
+          
         </div>
         <div class="rk-footer-copyright">
           <span>© <span data-rk-footer-year></span> <span class="rk-footer-copyright-name">RK BlogSphere</span>. All rights reserved.</span>
@@ -2388,6 +2388,57 @@ function renderFooter(role) {
     botScript.defer = true;
     document.head.appendChild(botScript);
   }
+
+
+  // Remove Back to Top button everywhere + inject modern Styles AI theme for the floating AI Support Chatbot
+  (function injectNoBttAndAiStyles() {
+    if (document.getElementById("rkNoBttAndStylesAiCss")) return;
+    const st = document.createElement("style");
+    st.id = "rkNoBttAndStylesAiCss";
+    st.textContent = `
+      #scrollTopBtn, .scroll-top, .scroll-top-btn, .back-to-top, [data-rk-back-to-top], .rk-footer-top-button {
+        display: none !important;
+        visibility: hidden !important;
+        pointer-events: none !important;
+      }
+      @keyframes rkAiFabGlow {
+        0%, 100% { box-shadow: 0 10px 26px rgba(79, 70, 229, 0.38), 0 0 0 0 rgba(124, 58, 237, 0.35); }
+        50%      { box-shadow: 0 14px 32px rgba(79, 70, 229, 0.48), 0 0 0 8px rgba(124, 58, 237, 0); }
+      }
+      #rkSupportBotRoot .rk-sb-fab {
+        background: linear-gradient(135deg, #0f172a 0%, #3730a3 48%, #7c3aed 100%) !important;
+        border: 1px solid rgba(255, 255, 255, 0.25) !important;
+        backdrop-filter: blur(10px) !important;
+        animation: rkAiFabGlow 3.2s ease-in-out infinite !important;
+        letter-spacing: 0.2px !important;
+      }
+      #rkSupportBotRoot .rk-sb-panel {
+        background: rgba(255, 255, 255, 0.96) !important;
+        backdrop-filter: blur(14px) !important;
+        border: 1px solid rgba(99, 102, 241, 0.28) !important;
+        box-shadow: 0 28px 64px rgba(15, 23, 42, 0.32) !important;
+      }
+      #rkSupportBotRoot .rk-sb-head {
+        background: linear-gradient(135deg, #0f172a 0%, #312e81 55%, #6d28d9 100%) !important;
+      }
+      #rkSupportBotRoot .rk-sb-msg.is-user {
+        background: linear-gradient(135deg, #2563eb 0%, #6d28d9 100%) !important;
+      }
+      #rkSupportBotRoot .rk-sb-msg.is-bot {
+        border-color: rgba(99, 102, 241, 0.18) !important;
+        box-shadow: 0 4px 12px rgba(15, 23, 42, 0.04) !important;
+      }
+      #rkSupportBotRoot .rk-sb-chip:hover {
+        background: linear-gradient(135deg, #eef2ff 0%, #f5f3ff 100%) !important;
+        border-color: #6366f1 !important;
+        color: #4338ca !important;
+      }
+      #rkSupportBotRoot .rk-sb-send {
+        background: linear-gradient(135deg, #2563eb 0%, #6d28d9 100%) !important;
+      }
+    `;
+    document.head.appendChild(st);
+  })();
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initializeHeader);
