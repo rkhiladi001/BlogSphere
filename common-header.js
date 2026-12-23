@@ -433,48 +433,12 @@
     return `<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#0F172A"/><path d="M7.2 7.5h2.2l2.9 3.9 3.5-3.9h1.8l-4.5 5 4.8 6.5h-2.2l-3.2-4.3-3.8 4.3H7.1l4.8-5.4-4.7-6.1z" fill="#fff"/></svg>`;
   }
 
-  async function renderFooterSocialPages(footerEl, providedList) {
-    const targetFooter = footerEl || document.getElementById("rkSiteFooter") || document.querySelector("footer");
-    if (!targetFooter) return;
-    try {
-      let rawList = providedList;
-      if (!Array.isArray(rawList)) {
-        if (typeof rawList === "string" && rawList.trim()) {
-          try { rawList = JSON.parse(rawList); } catch (_) { rawList = []; }
-        }
-      }
-      if (!Array.isArray(rawList)) {
-        const db = getClient();
-        if (!db) return;
-        const { data, error } = await db.from("site_settings").select("value").eq("key", "footer_social_pages").maybeSingle();
-        if (error) return;
-        rawList = Array.isArray(data?.value) ? data.value : [];
-      }
-      const items = (rawList || []).filter(x => x && /^https?:\/\//i.test(String(x.url || "").trim()));
-      const existingBar = targetFooter.querySelector("#rkFooterSocialPages");
-      if (!items.length) {
-        if (existingBar) existingBar.remove();
-        return;
-      }
-
-      let bar = existingBar;
-      if (!bar) {
-        bar = document.createElement("div");
-        bar.id = "rkFooterSocialPages";
-        bar.style.cssText = "display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:14px auto 8px;max-width:960px;";
-        const bottomRow = targetFooter.querySelector(".rk-footer-bottom-row");
-        const legalRow = targetFooter.querySelector(".rk-footer-legal-links");
-        if (legalRow && legalRow.parentElement) legalRow.after(bar);
-        else if (bottomRow && bottomRow.parentElement) bottomRow.before(bar);
-        else (targetFooter.querySelector(".rk-footer-inner") || targetFooter).append(bar);
-      }
-      bar.innerHTML = items.map(sp => `
-        <a href="${escapeHTML(sp.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:rgba(255,255,255,0.14);border:1px solid rgba(255,255,255,0.26);color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;backdrop-filter:blur(6px);">
-          ${rkFooterBrandLogoSvg(sp.platform)}
-          <span>${escapeHTML(sp.label || "Social Page")}</span>
-        </a>
-      `).join("");
-    } catch (_) {}
+  async function renderFooterSocialPages(targetFooter, rawList) {
+    const footer = targetFooter || document.querySelector("footer") || document.getElementById("rkSiteFooter");
+    if (footer) {
+      footer.querySelectorAll("#rkFooterSocialPages, .rk-footer-social-pages, .rk-footer-socials, [data-rk-footer-social]").forEach(el => el.remove());
+    }
+    document.querySelectorAll("#rkFooterSocialPages, .rk-footer-social-pages, .rk-footer-socials, [data-rk-footer-social]").forEach(el => el.remove());
   }
 
 function renderFooter(role) {
@@ -2440,17 +2404,21 @@ function renderFooter(role) {
     document.head.appendChild(st);
   })();
 
+  
+  // Remove any pre-added social media page links from footer
+  (function stripFooterSocialLinks() {
+    const clean = () => {
+      document.querySelectorAll("footer #rkFooterSocialPages, #rkSiteFooter #rkFooterSocialPages, .rk-footer-social-pages, .rk-footer-socials, [data-rk-footer-social]").forEach(el => el.remove());
+    };
+    clean();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", clean);
+    }
+    setTimeout(clean, 500);
+    setTimeout(clean, 1500);
+  })();
 
-  // Load Styles Chatbot (All website features support + live style switcher)
-  if (!window.__rkStylesChatbotLoaderAttached && !document.querySelector('script[src^="rk-styles-chatbot.js"]')) {
-    window.__rkStylesChatbotLoaderAttached = true;
-    const scbScript = document.createElement("script");
-    scbScript.src = "rk-styles-chatbot.js?v=20261221-styles-chatbot-v1";
-    scbScript.defer = true;
-    document.head.appendChild(scbScript);
-  }
-
-  if (document.readyState === "loading") {
+if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initializeHeader);
   } else {
     initializeHeader();
