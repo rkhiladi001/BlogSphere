@@ -475,6 +475,12 @@
     });
   }
 
+  
+  // Ensure autosave snapshot & media helper compatibility
+  window.RK_WRITE_STUDIO = {
+    version: "original-complete-v1"
+  };
+
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);
   } else {
