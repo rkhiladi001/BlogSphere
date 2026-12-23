@@ -1,4 +1,4 @@
--- RK BlogSphere: Cloud Vault (up to 3 GB cloud links for Google Drive, TeraBox, OneDrive, Dropbox, etc.)
+-- RK BlogSphere: Cloud Vault (Up to 3 GB links from Google Drive, TeraBox, etc.)
 -- Run in Supabase SQL Editor
 
 CREATE TABLE IF NOT EXISTS public.cloud_vault_items (

@@ -1,37 +1,60 @@
-/* RK BlogSphere — Cloud Vault (Google Drive, TeraBox, OneDrive, Dropbox — up to 3 GB) */
+/* RK BlogSphere — Cloud Vault (Google Drive, TeraBox & Direct Cloud Links up to 3 GB) */
 (() => {
   "use strict";
-  const MAX_BYTES = 3 * 1024 * 1024 * 1024;
+
+  const MAX_BYTES = 3 * 1024 * 1024 * 1024; // 3 GB
   const $ = (id) => document.getElementById(id);
+
+  let allItems = [];
+  let isSuper = false;
   let editingId = null;
 
-  function esc(str) {
+  function escHtml(str) {
     return String(str ?? "").replace(/[&<>"']/g, ch => ({
-      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
     })[ch]);
+  }
+
+  function getClient() {
+    if (typeof window.getRKSupabaseClient === "function") return window.getRKSupabaseClient();
+    if (window.RK_SUPABASE_CLIENT) return window.RK_SUPABASE_CLIENT;
+    if (window.supabase?.createClient && window.BLOGSPHERE_CONFIG?.SUPABASE_URL && window.BLOGSPHERE_CONFIG?.SUPABASE_ANON_KEY) {
+      return window.supabase.createClient(window.BLOGSPHERE_CONFIG.SUPABASE_URL, window.BLOGSPHERE_CONFIG.SUPABASE_ANON_KEY);
+    }
+    return null;
   }
 
   function parseCloudSource(provider, rawUrl) {
     const url = String(rawUrl || "").trim();
-    const p = String(provider || "other").toLowerCase();
-    if (p === "gdrive" || /drive\.google\.com/i.test(url)) {
-      const m = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+    const normalizedProvider = String(provider || "other").toLowerCase();
+
+    if (normalizedProvider === "gdrive" || /drive\.google\.com/i.test(url)) {
+      const match = url.match(/\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       return {
         provider: "gdrive",
         source_url: url,
-        embed_url: m ? `https://drive.google.com/file/d/${m[1]}/preview` : ""
+        embed_url: match ? `https://drive.google.com/file/d/${match[1]}/preview` : "",
+        can_embed: Boolean(match)
       };
     }
-    if (p === "terabox" || /(terabox|1024terabox|teraboxapp|teraboxlink|terafileshare)/i.test(url)) {
-      const m = url.match(/\/s\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]surl=([a-zA-Z0-9_-]+)/);
-      const surl = m ? m[1] : "";
+
+    if (normalizedProvider === "terabox" || /(terabox|1024terabox|teraboxapp|teraboxlink|terafileshare)/i.test(url)) {
+      const shareMatch = url.match(/\/s\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]surl=([a-zA-Z0-9_-]+)/);
+      const surl = shareMatch ? shareMatch[1] : "";
       return {
         provider: "terabox",
         source_url: url,
-        embed_url: surl ? `https://www.1024terabox.com/sharing/embed?surl=${encodeURIComponent(surl)}` : ""
+        embed_url: surl ? `https://www.1024terabox.com/sharing/embed?surl=${encodeURIComponent(surl)}` : "",
+        can_embed: false
       };
     }
-    return { provider: p, source_url: url, embed_url: "" };
+
+    return {
+      provider: normalizedProvider,
+      source_url: url,
+      embed_url: "",
+      can_embed: /\.(mp4|webm|ogg|mp3|m4a|wav|pdf)(\?|$)/i.test(url)
+    };
   }
 
   function renderPlayer(item) {
@@ -40,6 +63,7 @@
     const title = $("cvNowPlayingTitle");
     const ext = $("cvExternalOpenBtn");
     if (!stage || !mount) return;
+
     const parsed = parseCloudSource(item.provider, item.source_url);
     stage.hidden = false;
     if (title) title.textContent = `${item.title} · ${parsed.provider.toUpperCase()}`;
@@ -47,137 +71,211 @@
       ext.href = parsed.source_url;
       ext.textContent = parsed.provider === "terabox" ? "Open in TeraBox App" : "Open in Cloud App";
     }
+
     if (parsed.provider === "gdrive" && parsed.embed_url) {
-      mount.innerHTML = `<iframe src="${esc(parsed.embed_url)}" width="100%" height="460" allow="autoplay" allowfullscreen style="border:0;border-radius:14px;"></iframe>`;
+      mount.innerHTML = `<iframe src="${escHtml(parsed.embed_url)}" width="100%" height="460" allow="autoplay" allowfullscreen></iframe>`;
+      stage.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
+
     if (item.media_type === "video" && /\.(mp4|webm|ogg)(\?|$)/i.test(parsed.source_url)) {
-      mount.innerHTML = `<video src="${esc(parsed.source_url)}" controls playsinline style="width:100%;max-height:480px;border-radius:14px;"></video>`;
+      mount.innerHTML = `<video src="${escHtml(parsed.source_url)}" controls playsinline style="width:100%;max-height:480px;"></video>`;
+      stage.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
+
     if (item.media_type === "audio" && /\.(mp3|m4a|wav|ogg)(\?|$)/i.test(parsed.source_url)) {
-      mount.innerHTML = `<audio src="${esc(parsed.source_url)}" controls style="width:100%;"></audio>`;
+      mount.innerHTML = `<audio src="${escHtml(parsed.source_url)}" controls style="width:100%;"></audio>`;
+      stage.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
-    mount.innerHTML = `<p><strong>${esc(parsed.provider.toUpperCase())}</strong> links browser embed mein restrict ho sakte hain. Upar <strong>${esc(ext?.textContent || "Open in Cloud App")}</strong> button se open/stream karein.</p>`;
+
+    mount.innerHTML =
+      `<p style="margin:6px 0;color:#334155;"><strong>${escHtml(parsed.provider.toUpperCase())}</strong> 3 GB links browser embed mein restrict ho sakte hain. ` +
+      `Kripya upar <strong>${escHtml(ext?.textContent || "Open in Cloud App")}</strong> button se stream/open karein.</p>`;
+    stage.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   function resetForm() {
     editingId = null;
     $("rkVaultImportForm")?.reset();
+    if ($("cvFormHeading")) $("cvFormHeading").textContent = "Import Cloud Media (Super Admin)";
     if ($("cvSubmitBtn")) $("cvSubmitBtn").textContent = "Import to Vault";
     if ($("cvCancelEditBtn")) $("cvCancelEditBtn").hidden = true;
+    if ($("cvFormFeedback")) $("cvFormFeedback").textContent = "";
+  }
+
+  function renderList() {
+    const host = $("rkVaultList");
+    if (!host) return;
+    const filter = $("cvProviderFilter")?.value || "all";
+    const visible = filter === "all" ? allItems : allItems.filter(it => String(it.provider || "").toLowerCase() === filter);
+
+    if (!visible.length) {
+      host.innerHTML = '<p style="color:#64748b;margin:0;">Abhi koi Cloud Vault item available nahi hai.</p>';
+      return;
+    }
+
+    host.innerHTML = visible.map((item) => {
+      const sizeGb = ((Number(item.size_bytes) || 0) / (1024 ** 3)).toFixed(2);
+      const adminBtns = isSuper
+        ? `
+          <button type="button" class="rk-cv-btn secondary" data-edit-id="${escHtml(item.id)}">Edit</button>
+          <button type="button" class="rk-cv-btn secondary" data-toggle-id="${escHtml(item.id)}" data-active="${item.is_active ? "1" : "0"}">${item.is_active ? "Hide" : "Show"}</button>
+          <button type="button" class="rk-cv-btn danger" data-del-id="${escHtml(item.id)}">Delete</button>
+        `
+        : "";
+
+      return `
+        <article class="rk-vault-row">
+          <div class="rk-vault-meta">
+            <strong>${escHtml(item.title)} ${!item.is_active ? '<span style="color:#dc2626;font-size:12px;">(Hidden)</span>' : ''}</strong>
+            <small>${escHtml(String(item.provider || "other").toUpperCase())} · ${escHtml(item.media_type || "video")} · ${sizeGb} GB</small>
+          </div>
+          <div class="rk-vault-row-btns">
+            <button type="button" class="rk-cv-btn" data-play-id="${escHtml(item.id)}">Play / Open</button>
+            ${adminBtns}
+          </div>
+        </article>
+      `;
+    }).join("");
   }
 
   async function init() {
-    const db = typeof window.getRKSupabaseClient === "function" ? window.getRKSupabaseClient() : window.RK_SUPABASE_CLIENT;
+    const db = getClient();
     const statusEl = $("rkVaultStatus");
     if (!db) {
-      if (statusEl) statusEl.textContent = "Supabase client not initialized.";
+      if (statusEl) statusEl.textContent = "Supabase client initialize nahi hua.";
       return;
     }
-    const { data: { session } } = await db.auth.getSession();
+
+    const { data: sessionRes } = await db.auth.getSession();
+    const session = sessionRes?.session;
     if (!session?.user) {
-      if (statusEl) statusEl.textContent = "Please login to access Cloud Vault.";
-      if ($("rkVaultList")) $("rkVaultList").innerHTML = '<p><a href="login.html">Sign in</a> to view and play cloud media.</p>';
+      if (statusEl) statusEl.textContent = "Cloud Vault access karne ke liye kripya login karein.";
       return;
     }
-    const { data: profile } = await db.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
-    const isSuper = ["super_admin", "superadmin"].includes(String(profile?.role || "").toLowerCase());
+
+    const { data: profile } = await db
+      .from("profiles")
+      .select("role")
+      .eq("id", session.user.id)
+      .maybeSingle();
+
+    isSuper = ["super_admin", "superadmin"].includes(String(profile?.role || "").toLowerCase());
     if ($("rkSuperAdminImportBox")) $("rkSuperAdminImportBox").hidden = !isSuper;
-    if (statusEl) statusEl.textContent = isSuper ? "Super Admin Mode: Import, Edit, Manage & Play (up to 3 GB)" : "Member Mode: Stream & Open Cloud Content";
+    if (statusEl) {
+      statusEl.textContent = isSuper
+        ? "Super Admin Mode: Import, Edit, Hide/Show & Play"
+        : "Member Mode: Stream & Open Cloud Media";
+    }
 
-    const loadItems = async () => {
-      const host = $("rkVaultList");
-      if (!host) return;
-      const { data, error } = await db.from("cloud_vault_items").select("*").order("created_at", { ascending: false });
-      if (error) { host.textContent = error.message; return; }
-      const items = data || [];
-      if (!items.length) { host.innerHTML = "<p>No cloud media items added yet.</p>"; return; }
-      host.innerHTML = items.map((it, idx) => `
-        <div class="rk-cv-row">
-          <div>
-            <strong>${esc(it.title)}</strong>
-            <div style="font-size:12.5px;color:#475569;">${esc(it.provider.toUpperCase())} · ${esc(it.media_type)} · ${(Number(it.size_bytes || 0) / (1024 ** 3)).toFixed(2)} GB${it.is_active ? "" : " · (Hidden)"}</div>
-          </div>
-          <div class="rk-cv-actions">
-            <button type="button" class="rk-cv-btn" data-play-idx="${idx}">Play / Open</button>
-            ${isSuper ? `
-              <button type="button" class="rk-cv-btn secondary" data-edit-id="${esc(it.id)}">Edit</button>
-              <button type="button" class="rk-cv-btn secondary" data-toggle-id="${esc(it.id)}" data-active="${it.is_active ? "1" : "0"}">${it.is_active ? "Hide" : "Show"}</button>
-              <button type="button" class="rk-cv-btn danger" data-del-id="${esc(it.id)}">Delete</button>
-            ` : ""}
-          </div>
-        </div>
-      `).join("");
+    async function loadItems() {
+      const { data, error } = await db
+        .from("cloud_vault_items")
+        .select("*")
+        .order("created_at", { ascending: false });
 
-      host.onclick = async (e) => {
-        const playBtn = e.target.closest("[data-play-idx]");
-        if (playBtn) { renderPlayer(items[Number(playBtn.dataset.playIdx)]); return; }
-        if (!isSuper) return;
-        const editBtn = e.target.closest("[data-edit-id]");
-        if (editBtn) {
-          const item = items.find(x => String(x.id) === String(editBtn.dataset.editId));
-          if (!item) return;
-          editingId = item.id;
-          $("cvTitle").value = item.title || "";
-          $("cvProvider").value = item.provider || "other";
-          $("cvMediaType").value = item.media_type || "video";
-          $("cvSizeGb").value = (Number(item.size_bytes || 0) / (1024 ** 3)).toFixed(2);
-          $("cvUrl").value = item.source_url || "";
-          if ($("cvSubmitBtn")) $("cvSubmitBtn").textContent = "Update Item";
-          if ($("cvCancelEditBtn")) $("cvCancelEditBtn").hidden = false;
-          $("rkVaultImportForm")?.scrollIntoView({ behavior: "smooth" });
-          return;
-        }
-        const toggleBtn = e.target.closest("[data-toggle-id]");
-        if (toggleBtn) {
-          const { error: tErr } = await db.from("cloud_vault_items").update({ is_active: toggleBtn.dataset.active !== "1" }).eq("id", toggleBtn.dataset.toggleId);
-          if (tErr) return alert(tErr.message);
-          await loadItems();
-          return;
-        }
-        const delBtn = e.target.closest("[data-del-id]");
-        if (delBtn) {
-          if (!confirm("Delete this Cloud Vault item?")) return;
-          const { error: dErr } = await db.from("cloud_vault_items").delete().eq("id", delBtn.dataset.delId);
-          if (dErr) return alert(dErr.message);
-          if (editingId === delBtn.dataset.delId) resetForm();
-          await loadItems();
-        }
-      };
-    };
+      if (error) {
+        const host = $("rkVaultList");
+        if (host) host.textContent = error.message;
+        return;
+      }
+      allItems = data || [];
+      renderList();
+    }
 
+    $("cvProviderFilter")?.addEventListener("change", renderList);
     $("cvCancelEditBtn")?.addEventListener("click", resetForm);
+
+    $("rkVaultList")?.addEventListener("click", async (e) => {
+      const playBtn = e.target.closest("[data-play-id]");
+      if (playBtn) {
+        const item = allItems.find(x => String(x.id) === String(playBtn.dataset.playId));
+        if (item) renderPlayer(item);
+        return;
+      }
+
+      if (!isSuper) return;
+
+      const editBtn = e.target.closest("[data-edit-id]");
+      if (editBtn) {
+        const item = allItems.find(x => String(x.id) === String(editBtn.dataset.editId));
+        if (!item) return;
+        editingId = item.id;
+        $("cvTitle").value = item.title || "";
+        $("cvProvider").value = item.provider || "other";
+        $("cvMediaType").value = item.media_type || "video";
+        $("cvSizeGb").value = ((Number(item.size_bytes) || 0) / (1024 ** 3)).toFixed(2);
+        $("cvUrl").value = item.source_url || "";
+        if ($("cvFormHeading")) $("cvFormHeading").textContent = "Edit Cloud Media Item";
+        if ($("cvSubmitBtn")) $("cvSubmitBtn").textContent = "Update Item";
+        if ($("cvCancelEditBtn")) $("cvCancelEditBtn").hidden = false;
+        $("rkSuperAdminImportBox")?.scrollIntoView({ behavior: "smooth" });
+        return;
+      }
+
+      const toggleBtn = e.target.closest("[data-toggle-id]");
+      if (toggleBtn) {
+        const id = toggleBtn.dataset.toggleId;
+        const nextActive = toggleBtn.dataset.active !== "1";
+        const { error } = await db.from("cloud_vault_items").update({ is_active: nextActive }).eq("id", id);
+        if (error) return alert(error.message);
+        await loadItems();
+        return;
+      }
+
+      const delBtn = e.target.closest("[data-del-id]");
+      if (delBtn) {
+        if (!confirm("Kya aap is Cloud Vault item ko delete karna chahte hain?")) return;
+        const { error } = await db.from("cloud_vault_items").delete().eq("id", delBtn.dataset.delId);
+        if (error) return alert(error.message);
+        if (String(editingId) === String(delBtn.dataset.delId)) resetForm();
+        await loadItems();
+      }
+    });
+
     $("rkVaultImportForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isSuper) return;
+      const fb = $("cvFormFeedback");
       const sizeGb = Number($("cvSizeGb")?.value || 0);
       const sizeBytes = Math.round(sizeGb * 1024 * 1024 * 1024);
       if (sizeBytes <= 0 || sizeBytes > MAX_BYTES) {
-        alert("File size must be between 0.01 GB and 3.00 GB.");
+        if (fb) fb.textContent = "File size 0 se 3 GB ke beech hona chahiye.";
         return;
       }
-      const parsed = parseCloudSource($("cvProvider")?.value || "other", $("cvUrl")?.value || "");
+
+      const parsed = parseCloudSource($("cvProvider")?.value, $("cvUrl")?.value);
       const payload = {
         title: ($("cvTitle")?.value || "").trim(),
         provider: parsed.provider,
         media_type: $("cvMediaType")?.value || "video",
         size_bytes: sizeBytes,
         source_url: parsed.source_url,
-        embed_url: parsed.embed_url || null,
-        created_by: session.user.id
+        embed_url: parsed.embed_url || null
       };
-      const { error } = editingId
+
+      const res = editingId
         ? await db.from("cloud_vault_items").update(payload).eq("id", editingId)
-        : await db.from("cloud_vault_items").insert(payload);
-      if (error) { alert(error.message); return; }
+        : await db.from("cloud_vault_items").insert({ ...payload, created_by: session.user.id });
+
+      if (res.error) {
+        if (fb) fb.textContent = "Error: " + res.error.message;
+        return;
+      }
+
       resetForm();
+      if (fb) fb.textContent = "Saved successfully ✓";
       await loadItems();
     });
 
     await loadItems();
   }
 
-  document.addEventListener("DOMContentLoaded", init);
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", init);
+  } else {
+    init();
+  }
 })();
