@@ -264,7 +264,7 @@ Type exactly: ${expected}`);
   async function saveProfile(event) {
     event.preventDefault();
     if (state.profileFallback) { const message = $("umProfileMessage"); if (message) message.textContent = "Profile editing requires deployment of the rk-user-admin Edge Function."; return; } const form = event.currentTarget; const userId = form?.dataset.userId; if (!userId) return;
-    const patch = { user_id:userId, full_name:$("umEditName")?.value.trim() || "", username:$("umEditUsername")?.value.trim() || "", phone:$("umEditPhone")?.value.trim() || "", bio:$("umEditBio")?.value.trim() || "" };
+    const patch = { user_id: userId, full_name: $("umEditName")?.value.trim() || "", username: ($("umEditUsername")?.value || "").trim().replace(/^@+/, "").toLowerCase(), dob: ($("umEditDob")?.value || "").trim(), gender: ($("umEditGender")?.value || "").trim(), state: ($("umEditState")?.value || "").trim(), district: ($("umEditDistrict")?.value || "").trim(), phone: $("umEditPhone")?.value.trim() || "", bio: $("umEditBio")?.value.trim() || "" };
     const message = $("umProfileMessage"); if (message) message.textContent = "Saving profile…";
     try { await callAdmin("update_profile", patch); await loadUsers(); await loadActivity(); showUser(userId); notify("Profile updated.", "success"); }
     catch (error) { if (message) message.textContent = error.message; }
