@@ -784,6 +784,42 @@ Refresh Logs
         <button class="btn" id="p5AddFooterBlock" type="button" style="margin-top:10px;">＋ Add Footer Content Card</button>
         <div id="p5FooterBlocksList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">No custom footer blocks added yet.</p></div>
       </div>
+      
+        <hr style="border:0;border-top:1px solid #e2e8f0;margin:16px 0;">
+        <h3 style="margin:0 0 6px;font-size:15px;">Social Media Pages Link Buttons (Footer)</h3>
+        <p class="p5-muted" style="margin:0 0 10px;">Pehle se add kiye gaye social links yahan show honge. Aap unhe edit, reorder ya remove kar sakte hain, aur naye social buttons add kar sakte hain.</p>
+        <div class="p5-ads-editor-grid" style="grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+          <label>Platform
+            <select id="p5SocialPlatform">
+              <option value="facebook">Facebook</option>
+              <option value="instagram">Instagram</option>
+              <option value="youtube">YouTube</option>
+              <option value="x">X (Twitter)</option>
+              <option value="linkedin">LinkedIn</option>
+              <option value="telegram">Telegram</option>
+              <option value="whatsapp">WhatsApp</option>
+              <option value="threads">Threads</option>
+              <option value="github">GitHub</option>
+            </select>
+          </label>
+          <label>Button Label
+            <input id="p5SocialLabel" type="text" maxlength="40" placeholder="e.g. Official Instagram">
+          </label>
+          <label>Page URL (https://...)
+            <input id="p5SocialUrl" type="url" maxlength="300" placeholder="https://instagram.com/rkblogsphere">
+          </label>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;">
+          <button class="btn" id="p5AddOrUpdateSocialBtn" type="button">＋ Add Social Button</button>
+          <button class="btn secondary" id="p5CancelEditSocialBtn" type="button" hidden>Cancel Edit</button>
+        </div>
+        <div id="p5FooterSocialList" class="p5-ads-list" style="margin-top:12px;"><p class="p5-muted">Loading social media links...</p></div>
+        <div class="p5-link-save-row" style="margin-top:10px;">
+          <small>Footer social buttons sync with <code>footer_social_pages</code>.</small>
+          <button class="btn" id="p5SaveFooterSocialBtn" type="button">Save Social Buttons</button>
+          <div class="rk-fc-feedback" id="rkFcFbFooterSocial" style="margin-top:0;"></div>
+        </div>
+
       <div class="p5-link-save-row">
         <small>Up to 12 custom footer cards.</small>
         <button class="btn" id="p5SaveFooterBlocks" type="button">Save Footer Content</button>

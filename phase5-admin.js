@@ -271,6 +271,10 @@ function setupEvents() {
   bind("p5SaveHomePoster", "click", saveHomePoster);
   bind("p5AddFooterBlock", "click", addFooterBlock);
   bind("p5SaveFooterBlocks", "click", saveFooterBlocks);
+  bind("p5AddOrUpdateSocialBtn", "click", addOrUpdateSocialButton);
+  bind("p5CancelEditSocialBtn", "click", resetSocialForm);
+  bind("p5FooterSocialList", "click", handleFooterSocialAction);
+  bind("p5SaveFooterSocialBtn", "click", saveFooterSocialPages);
   bind("p5SaveAiBotConfig", "click", saveAiBotConfig);
   bind("p5ResetAiBotConfig", "click", resetAiBotConfig);
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
@@ -2936,6 +2940,8 @@ function addFooterBlock() {
   $("p5FooterBlockLinkUrl").value = "";
   renderFooterBlocksEditor();
     populateAiBotForm(settings.ai_bot_config || DEFAULT_AI_BOT_CONFIG);
+    footerSocialPages = normalizeSocialList(settings.footer_social_pages);
+    renderFooterSocialEditor();
   message("Footer card added. Click Save Footer Content to publish.");
 }
 
@@ -3259,6 +3265,118 @@ async function saveAiBotConfig() {
 async function resetAiBotConfig() {
   populateAiBotForm(DEFAULT_AI_BOT_CONFIG);
   await saveAiBotConfig();
+}
+
+
+let footerSocialPages = [];
+let editingSocialIndex = -1;
+
+const DEFAULT_FOOTER_SOCIAL_PAGES = [
+  { platform: "facebook", label: "Facebook", url: "" },
+  { platform: "instagram", label: "Instagram", url: "" },
+  { platform: "youtube", label: "YouTube", url: "" },
+  { platform: "x", label: "X", url: "" }
+];
+
+function normalizeSocialList(raw) {
+  const list = Array.isArray(raw) ? raw : [];
+  const cleaned = list
+    .filter(x => x && (x.url || x.label || x.platform))
+    .map(x => ({
+      platform: String(x.platform || "website").toLowerCase().trim(),
+      label: String(x.label || x.platform || "Social").trim(),
+      url: String(x.url || "").trim()
+    }));
+  return cleaned;
+}
+
+function renderFooterSocialEditor() {
+  const host = $("p5FooterSocialList");
+  if (!host) return;
+  if (!footerSocialPages.length) {
+    host.innerHTML = '<p class="p5-muted">No social media page buttons yet. Add one above or click Save to keep empty.</p>';
+    return;
+  }
+  host.innerHTML = footerSocialPages.map((item, idx) => `
+    <article class="p5-ad-row">
+      <div class="p5-ad-row-main">
+        <strong>${escapeHTML(item.label || item.platform)}</strong>
+        <span class="p5-pill">${escapeHTML(item.platform)}</span>
+        <p class="p5-muted" style="word-break:break-all;">${escapeHTML(item.url || "No URL set yet")}</p>
+      </div>
+      <div class="p5-ad-row-actions">
+        <button class="btn secondary sm" type="button" data-social-edit="${idx}">Edit</button>
+        <button class="btn danger sm" type="button" data-social-del="${idx}">Remove</button>
+      </div>
+    </article>
+  `).join("");
+}
+
+function resetSocialForm() {
+  editingSocialIndex = -1;
+  if ($("p5SocialPlatform")) $("p5SocialPlatform").value = "facebook";
+  if ($("p5SocialLabel")) $("p5SocialLabel").value = "";
+  if ($("p5SocialUrl")) $("p5SocialUrl").value = "";
+  if ($("p5AddOrUpdateSocialBtn")) $("p5AddOrUpdateSocialBtn").textContent = "＋ Add Social Button";
+  if ($("p5CancelEditSocialBtn")) $("p5CancelEditSocialBtn").hidden = true;
+}
+
+function addOrUpdateSocialButton() {
+  const platform = String($("p5SocialPlatform")?.value || "website").trim().toLowerCase();
+  const label = String($("p5SocialLabel")?.value || platform).trim();
+  const url = String($("p5SocialUrl")?.value || "").trim();
+  if (!url || !/^https?:\/\//i.test(url)) {
+    message("Please enter a valid http:// or https:// social page URL.");
+    return;
+  }
+  const entry = { platform, label: label || platform, url };
+  if (editingSocialIndex >= 0 && editingSocialIndex < footerSocialPages.length) {
+    footerSocialPages[editingSocialIndex] = entry;
+  } else {
+    footerSocialPages.push(entry);
+  }
+  renderFooterSocialEditor();
+  resetSocialForm();
+  message("Social button updated in list. Click Save Social Buttons to publish.");
+}
+
+function handleFooterSocialAction(ev) {
+  const editBtn = ev.target.closest("[data-social-edit]");
+  if (editBtn) {
+    const idx = Number(editBtn.dataset.socialEdit);
+    const item = footerSocialPages[idx];
+    if (!item) return;
+    editingSocialIndex = idx;
+    if ($("p5SocialPlatform")) $("p5SocialPlatform").value = item.platform || "website";
+    if ($("p5SocialLabel")) $("p5SocialLabel").value = item.label || "";
+    if ($("p5SocialUrl")) $("p5SocialUrl").value = item.url || "";
+    if ($("p5AddOrUpdateSocialBtn")) $("p5AddOrUpdateSocialBtn").textContent = "Update Social Button";
+    if ($("p5CancelEditSocialBtn")) $("p5CancelEditSocialBtn").hidden = false;
+    return;
+  }
+  const delBtn = ev.target.closest("[data-social-del]");
+  if (delBtn) {
+    const idx = Number(delBtn.dataset.socialDel);
+    footerSocialPages.splice(idx, 1);
+    if (editingSocialIndex === idx) resetSocialForm();
+    renderFooterSocialEditor();
+  }
+}
+
+async function saveFooterSocialPages() {
+  const fb = $("rkFcFbFooterSocial");
+  try {
+    if (fb) fb.textContent = "Saving social media buttons…";
+    const validItems = footerSocialPages.filter(x => x && /^https?:\/\//i.test(String(x.url || "").trim()));
+    await saveSiteSetting("footer_social_pages", validItems);
+    settings.footer_social_pages = validItems;
+    if (window.RK_HEADER?.refresh) await window.RK_HEADER.refresh();
+    if (fb) fb.textContent = "Saved & live in footer ✓";
+    message("Footer social media page buttons saved!");
+  } catch (e) {
+    if (fb) fb.textContent = "Save failed: " + e.message;
+    message("Footer social save failed: " + e.message);
+  }
 }
 
 async function loadSettings() {
