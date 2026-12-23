@@ -152,12 +152,23 @@
           </div>
           <div>
             <label for="cvSizeGb">File Size in GB (Max 3 GB)</label>
-            <input id="cvSizeGb" type="number" step="0.01" min="0.01" max="3" placeholder="e.g. 1.25" required>
+            <input id="cvSizeGb" type="number" step="0.001" min="0.001" max="3" placeholder="Auto from file or e.g. 1.25">
           </div>
         </div>
+        <div style="margin-top:12px;padding:12px;border:1px dashed #93c5fd;border-radius:14px;background:#f8fafc;">
+          <label for="cvFileInput">Choose File to Upload (Device / Cloud App Picker — Google Drive, TeraBox, Files)</label>
+          <input id="cvFileInput" type="file" accept="video/*,audio/*,application/pdf,image/*,.zip,.rar,.7z,.doc,.docx,.ppt,.pptx,.xls,.xlsx">
+          <div id="cvUploadProgressWrap" hidden style="margin-top:8px;">
+            <div style="height:8px;width:100%;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+              <div id="cvUploadProgressBar" style="height:100%;width:0%;background:linear-gradient(90deg,#1d4ed8,#4f46e5);transition:width 0.2s;"></div>
+            </div>
+            <small id="cvUploadProgressText" style="display:block;margin-top:4px;color:#1e40af;font-weight:700;">Uploading...</small>
+          </div>
+          <small style="display:block;margin-top:4px;color:#64748b;">File select karne par direct storage mein upload hogi (ya neeche Cloud Share URL paste karein).</small>
+        </div>
         <div style="margin-top:12px;">
-          <label for="cvUrl">Cloud Share / Direct Stream URL</label>
-          <input id="cvUrl" type="url" maxlength="1000" placeholder="https://drive.google.com/... or https://terabox.com/s/..." required>
+          <label for="cvUrl">OR Cloud Share / Direct Stream URL (Max 3 GB link)</label>
+          <input id="cvUrl" type="url" maxlength="1000" placeholder="https://drive.google.com/... or https://terabox.com/s/...">
         </div>
         <div class="rk-cv-actions">
           <button type="submit" class="rk-cv-btn" id="cvSubmitBtn">Import to Vault</button>
@@ -171,7 +182,7 @@
     <section class="rk-cv-card" id="rkVaultPlayerStage" hidden>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;">
         <h2 id="cvNowPlayingTitle" style="margin:0;font-size:18px;">Select an item to play</h2>
-        <a id="cvExternalOpenBtn" class="rk-cv-btn secondary" target="_blank" rel="noopener noreferrer">Open in Cloud App</a>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;"><a id="cvPlayerDownloadBtn" class="rk-cv-btn" download>⬇ Download</a><a id="cvExternalOpenBtn" class="rk-cv-btn secondary" target="_blank" rel="noopener noreferrer">Open in Cloud App</a></div>
       </div>
       <div id="cvPlayerMount"></div>
     </section>

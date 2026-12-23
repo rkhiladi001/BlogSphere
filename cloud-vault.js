@@ -67,6 +67,8 @@
     const parsed = parseCloudSource(item.provider, item.source_url);
     stage.hidden = false;
     if (title) title.textContent = `${item.title} · ${parsed.provider.toUpperCase()}`;
+    const pdl = $("cvPlayerDownloadBtn");
+    if (pdl) pdl.dataset.itemId = String(item.id || "");
     if (ext) {
       ext.href = parsed.source_url;
       ext.textContent = parsed.provider === "terabox" ? "Open in TeraBox App" : "Open in Cloud App";
@@ -134,6 +136,7 @@
           </div>
           <div class="rk-vault-row-btns">
             <button type="button" class="rk-cv-btn" data-play-id="${escHtml(item.id)}">Play / Open</button>
+            <button type="button" class="rk-cv-btn secondary" data-download-id="${escHtml(item.id)}">⬇ Download</button>
             ${adminBtns}
           </div>
         </article>
@@ -195,6 +198,12 @@
         if (item) renderPlayer(item);
         return;
       }
+      const dlBtn = e.target.closest("[data-download-id]");
+      if (dlBtn) {
+        const item = allItems.find(x => String(x.id) === String(dlBtn.dataset.downloadId));
+        if (item) await triggerDownload(item);
+        return;
+      }
 
       if (!isSuper) return;
 
@@ -235,18 +244,116 @@
       }
     });
 
+    $("cvFileInput")?.addEventListener("change", () => {
+      const file = $("cvFileInput")?.files?.[0];
+      if (!file) return;
+      if ($("cvTitle") && !$("cvTitle").value.trim()) {
+        $("cvTitle").value = file.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " ");
+      }
+      if ($("cvSizeGb")) {
+        $("cvSizeGb").value = (file.size / (1024 ** 3)).toFixed(3);
+      }
+      const mime = String(file.type || "").toLowerCase();
+      if ($("cvMediaType")) {
+        if (mime.startsWith("video/")) $("cvMediaType").value = "video";
+        else if (mime.startsWith("audio/")) $("cvMediaType").value = "audio";
+        else if (mime === "application/pdf") $("cvMediaType").value = "document";
+        else $("cvMediaType").value = "archive";
+      }
+    });
+
+    async function triggerDownload(item) {
+      const rawUrl = String(item?.source_url || "").trim();
+      if (!rawUrl) return;
+      const parsed = parseCloudSource(item.provider, rawUrl);
+      let downloadUrl = rawUrl;
+      if (parsed.provider === "gdrive") {
+        const m = rawUrl.match(/\/d\/([a-zA-Z0-9_-]+)/) || rawUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+        if (m) downloadUrl = `https://drive.google.com/uc?export=download&id=${m[1]}`;
+      }
+      const safeName = String(item.title || "cloud-vault-file").replace(/[^a-zA-Z0-9._-]+/g, "_");
+      try {
+        const res = await fetch(downloadUrl);
+        if (!res.ok) throw new Error("Direct fetch blocked");
+        const blob = await res.blob();
+        const objUrl = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = objUrl;
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(objUrl), 5000);
+      } catch (_) {
+        const a = document.createElement("a");
+        a.href = downloadUrl;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.download = safeName;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+    }
+
+    $("cvPlayerDownloadBtn")?.addEventListener("click", async (e) => {
+      e.preventDefault();
+      const activeId = $("cvPlayerDownloadBtn")?.dataset.itemId;
+      const item = allItems.find(x => String(x.id) === String(activeId));
+      if (item) await triggerDownload(item);
+    });
+
     $("rkVaultImportForm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!isSuper) return;
       const fb = $("cvFormFeedback");
-      const sizeGb = Number($("cvSizeGb")?.value || 0);
-      const sizeBytes = Math.round(sizeGb * 1024 * 1024 * 1024);
+      const fileInput = $("cvFileInput");
+      const pickedFile = fileInput?.files?.[0] || null;
+      let finalUrl = ($("cvUrl")?.value || "").trim();
+      let sizeBytes = Math.round(Number($("cvSizeGb")?.value || 0) * 1024 * 1024 * 1024);
+
+      if (pickedFile) {
+        if (pickedFile.size <= 0 || pickedFile.size > MAX_BYTES) {
+          if (fb) fb.textContent = "File size 0 se 3 GB ke beech hona chahiye.";
+          return;
+        }
+        sizeBytes = pickedFile.size;
+        const pWrap = $("cvUploadProgressWrap");
+        const pBar = $("cvUploadProgressBar");
+        const pTxt = $("cvUploadProgressText");
+        if (pWrap) pWrap.hidden = false;
+        if (pBar) pBar.style.width = "35%";
+        if (pTxt) pTxt.textContent = "Uploading file to Cloud Vault storage…";
+        if (fb) fb.textContent = "Uploading…";
+
+        const safeFileName = pickedFile.name.replace(/[^a-zA-Z0-9._-]+/g, "_");
+        const storagePath = `${session.user.id}/${Date.now()}_${safeFileName}`;
+        const upRes = await db.storage.from("cloud-vault").upload(storagePath, pickedFile, {
+          cacheControl: "3600",
+          upsert: false,
+          contentType: pickedFile.type || "application/octet-stream"
+        });
+        if (upRes.error) {
+          if (pWrap) pWrap.hidden = true;
+          if (fb) fb.textContent = "Upload failed: " + upRes.error.message;
+          return;
+        }
+        if (pBar) pBar.style.width = "100%";
+        if (pTxt) pTxt.textContent = "Upload complete ✓";
+        const pub = db.storage.from("cloud-vault").getPublicUrl(storagePath);
+        finalUrl = pub?.data?.publicUrl || "";
+      }
+
+      if (!finalUrl) {
+        if (fb) fb.textContent = "Kripya file choose/upload karein ya Cloud Share URL paste karein.";
+        return;
+      }
       if (sizeBytes <= 0 || sizeBytes > MAX_BYTES) {
         if (fb) fb.textContent = "File size 0 se 3 GB ke beech hona chahiye.";
         return;
       }
 
-      const parsed = parseCloudSource($("cvProvider")?.value, $("cvUrl")?.value);
+      const parsed = parseCloudSource($("cvProvider")?.value, finalUrl);
       const payload = {
         title: ($("cvTitle")?.value || "").trim(),
         provider: parsed.provider,
