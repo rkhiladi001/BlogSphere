@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cloud Vault | RK BlogSphere</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="common-header.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="config.js"></script>
+  <style>
+    .rk-cv-wrap { width: min(100% - 24px, 1140px); margin: 22px auto 48px; }
+    .rk-cv-card { background:#fff; border:1px solid #dbe6f8; border-radius:20px; padding:20px; margin-bottom:18px; box-shadow:0 10px 28px rgba(15,35,71,0.06); }
+    .rk-cv-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:10px; }
+    .rk-cv-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border:1px solid #e2e8f0; border-radius:14px; margin-top:10px; background:#f8fafc; }
+    .rk-cv-actions { display:flex; flex-wrap:wrap; gap:8px; }
+    .rk-cv-btn { border:0; border-radius:10px; padding:8px 13px; background:#1d4ed8; color:#fff; font-weight:700; cursor:pointer; }
+    .rk-cv-btn.secondary { background:#475569; }
+    .rk-cv-btn.danger { background:#b91c1c; }
+  </style>
+</head>
+<body>
+  <header id="siteHeader"></header>
+  <main class="rk-cv-wrap">
+    <section class="rk-cv-card">
+      <h1>Cloud Vault (Up to 3 GB)</h1>
+      <p id="rkVaultStatus">Checking login session...</p>
+    </section>
+
+    <section class="rk-cv-card" id="rkSuperAdminImportBox" hidden>
+      <h2>Import Cloud Media (Super Admin)</h2>
+      <form id="rkVaultImportForm">
+        <div class="rk-cv-grid">
+          <input id="cvTitle" type="text" placeholder="Title" required>
+          <select id="cvProvider">
+            <option value="gdrive">Google Drive</option>
+            <option value="terabox">TeraBox</option>
+            <option value="onedrive">OneDrive</option>
+            <option value="dropbox">Dropbox</option>
+            <option value="other">Other Cloud / Direct URL</option>
+          </select>
+          <select id="cvMediaType">
+            <option value="video">Video</option>
+            <option value="audio">Audio</option>
+            <option value="document">Document / PDF</option>
+            <option value="archive">Archive / File</option>
+          </select>
+          <input id="cvSizeGb" type="number" step="0.01" min="0.01" max="3" placeholder="Size in GB (max 3)" required>
+        </div>
+        <input id="cvUrl" type="url" placeholder="Cloud share or direct stream URL (https://...)" required style="width:100%;margin-top:10px;">
+        <div style="display:flex;gap:8px;margin-top:12px;">
+          <button type="submit" class="rk-cv-btn" id="cvSubmitBtn">Import to Vault</button>
+          <button type="button" class="rk-cv-btn secondary" id="cvCancelEditBtn" hidden>Cancel Edit</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="rk-cv-card" id="rkVaultPlayerStage" hidden>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;">
+        <h2 id="cvNowPlayingTitle" style="margin:0;">Now Playing</h2>
+        <a id="cvExternalOpenBtn" class="rk-cv-btn secondary" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open in Cloud App</a>
+      </div>
+      <div id="cvPlayerMount"></div>
+    </section>
+
+    <section class="rk-cv-card">
+      <h2>Available Cloud Content</h2>
+      <div id="rkVaultList"><p>Loading cloud media...</p></div>
+    </section>
+  </main>
+  <footer id="rkSiteFooter"></footer>
+  <script src="common-header.js"></script>
+  <script src="cloud-vault.js"></script>
+</body>
+</html>

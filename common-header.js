@@ -2423,4 +2423,33 @@ if (document.readyState === "loading") {
   } else {
     initializeHeader();
   }
+
+  // Show Cloud Vault (3 GB cloud media hub) link in header ONLY after user login
+  async function syncCloudVaultHeaderLink() {
+    try {
+      const db = typeof getClient === "function" ? getClient() : (window.RK_SUPABASE_CLIENT || null);
+      if (!db?.auth) return;
+      const { data: { session } } = await db.auth.getSession();
+      const nav = document.querySelector("#siteHeader nav, .rk-header-nav, .rk-nav-links, header nav");
+      if (!nav) return;
+      const existing = nav.querySelector('a[data-rk-nav="cloud-vault"]');
+      if (!session?.user) {
+        if (existing) existing.remove();
+        return;
+      }
+      if (!existing) {
+        const a = document.createElement("a");
+        a.href = "cloud-vault.html";
+        a.dataset.rkNav = "cloud-vault";
+        a.textContent = "Cloud Vault";
+        nav.appendChild(a);
+      }
+    } catch (_) {}
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", () => setTimeout(syncCloudVaultHeaderLink, 400));
+  } else {
+    setTimeout(syncCloudVaultHeaderLink, 400);
+  }
+
 })();
