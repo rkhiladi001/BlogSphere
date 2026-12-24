@@ -30,30 +30,3 @@ CREATE POLICY "cloud_vault_super_admin_write"
   TO authenticated
   USING (public.rk_is_super_admin())
   WITH CHECK (public.rk_is_super_admin());
-
-
--- Storage bucket for direct Cloud Vault file uploads & downloads
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('cloud-vault', 'cloud-vault', true)
-ON CONFLICT (id) DO NOTHING;
-
-DROP POLICY IF EXISTS "cloud_vault_storage_read" ON storage.objects;
-CREATE POLICY "cloud_vault_storage_read"
-  ON storage.objects
-  FOR SELECT
-  TO authenticated
-  USING (bucket_id = 'cloud-vault');
-
-DROP POLICY IF EXISTS "cloud_vault_storage_super_admin_write" ON storage.objects;
-CREATE POLICY "cloud_vault_storage_super_admin_write"
-  ON storage.objects
-  FOR INSERT
-  TO authenticated
-  WITH CHECK (bucket_id = 'cloud-vault' AND public.rk_is_super_admin());
-
-DROP POLICY IF EXISTS "cloud_vault_storage_super_admin_delete" ON storage.objects;
-CREATE POLICY "cloud_vault_storage_super_admin_delete"
-  ON storage.objects
-  FOR DELETE
-  TO authenticated
-  USING (bucket_id = 'cloud-vault' AND public.rk_is_super_admin());
