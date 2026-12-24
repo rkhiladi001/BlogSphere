@@ -2427,7 +2427,17 @@ function renderFooter(role) {
       ).forEach(el => el.remove());
     };
     nuke();
-    if (document.readyState === "loading") {
+  
+  // Load Global Maintenance Mode Enforcer
+  if (!window.__rkMaintenanceLoaderAttached && !document.querySelector('script[src^="maintenance-mode.js"]')) {
+    window.__rkMaintenanceLoaderAttached = true;
+    const ms = document.createElement("script");
+    ms.src = "maintenance-mode.js?v=20261224-maint-v1";
+    ms.defer = true;
+    document.head.appendChild(ms);
+  }
+
+  if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", nuke);
     }
     setTimeout(nuke, 600);

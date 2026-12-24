@@ -1183,6 +1183,49 @@ Check System
   <div id="p5HelpdeskTicketsList" class="p5-ads-list"><p class="p5-muted">Loading tickets…</p></div>
 </section>
 
+
+<!-- SUPER ADMIN: GLOBAL MAINTENANCE MODE -->
+<section class="p5-card" id="p5-maintenance-mode" style="margin-top:20px;">
+  <div class="p5-section-head">
+    <div>
+      <p class="p5-eyebrow">SUPER ADMIN · SITE AVAILABILITY</p>
+      <h2>Website Maintenance Mode</h2>
+      <p class="p5-muted">Poori website par live maintenance lock apply karein. Super Admin login karke bhi panels access kar sakte hain.</p>
+    </div>
+  </div>
+
+  <div class="p5-ads-editor-grid" style="grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;">
+    <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+      <input type="checkbox" id="p5MaintEnabled" style="width:auto;margin:0;">
+      Enable Maintenance Mode (Global)
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+      <input type="checkbox" id="p5MaintAllowAdmin" checked style="width:auto;margin:0;">
+      Allow Admin / Super Admin Bypass
+    </label>
+    <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+      <input type="checkbox" id="p5MaintAllowLogin" checked style="width:auto;margin:0;">
+      Allow Login Page Access
+    </label>
+    <label>Title
+      <input type="text" id="p5MaintTitle" maxlength="100" value="Website Under Maintenance">
+    </label>
+    <label>Expected Return (ETA)
+      <input type="text" id="p5MaintEta" maxlength="80" placeholder="e.g. Today 9:00 PM IST">
+    </label>
+  </div>
+
+  <label style="display:block;margin-top:12px;">Maintenance Message
+    <textarea id="p5MaintMessage" rows="2" maxlength="320">RK BlogSphere par abhi scheduled maintenance chal raha hai. Kripya thodi der baad try karein.</textarea>
+  </label>
+
+  <div class="p5-link-save-row" style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+    <button class="btn" id="p5SaveMaintBtn" type="button">Save &amp; Apply Maintenance Mode</button>
+    <button class="btn secondary" id="p5DisableMaintBtn" type="button">Turn Off Maintenance</button>
+    <div class="rk-fc-feedback" id="p5MaintFeedback" style="margin-top:0;"></div>
+  </div>
+</section>
+
 </main>
 
 <footer id="rkSiteFooter" class="rk-site-footer">

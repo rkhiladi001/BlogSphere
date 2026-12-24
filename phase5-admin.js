@@ -3789,3 +3789,61 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   setTimeout(loadHelpdeskTickets, 800);
 });
+
+
+const DEFAULT_MAINT_CFG = {
+  enabled: false,
+  title: "Website Under Maintenance",
+  message: "RK BlogSphere par abhi scheduled maintenance chal raha hai. Kripya thodi der baad try karein.",
+  eta: "",
+  allow_admin_bypass: true,
+  allow_login_page: true,
+  allowed_pages: ["login.html", "reset-password.html"]
+};
+
+function populateMaintForm(raw) {
+  const cfg = { ...DEFAULT_MAINT_CFG, ...(raw && typeof raw === "object" ? raw : {}) };
+  if ($("p5MaintEnabled")) $("p5MaintEnabled").checked = Boolean(cfg.enabled);
+  if ($("p5MaintAllowAdmin")) $("p5MaintAllowAdmin").checked = cfg.allow_admin_bypass !== false;
+  if ($("p5MaintAllowLogin")) $("p5MaintAllowLogin").checked = cfg.allow_login_page !== false;
+  if ($("p5MaintTitle")) $("p5MaintTitle").value = cfg.title || DEFAULT_MAINT_CFG.title;
+  if ($("p5MaintEta")) $("p5MaintEta").value = cfg.eta || "";
+  if ($("p5MaintMessage")) $("p5MaintMessage").value = cfg.message || DEFAULT_MAINT_CFG.message;
+}
+
+async function saveMaintenanceMode(forceDisabled) {
+  const fb = $("p5MaintFeedback");
+  try {
+    if (fb) fb.textContent = "Saving maintenance settings…";
+    const cfg = {
+      enabled: forceDisabled ? false : Boolean($("p5MaintEnabled")?.checked),
+      allow_admin_bypass: Boolean($("p5MaintAllowAdmin")?.checked),
+      allow_login_page: Boolean($("p5MaintAllowLogin")?.checked),
+      title: ($("p5MaintTitle")?.value || DEFAULT_MAINT_CFG.title).trim(),
+      eta: ($("p5MaintEta")?.value || "").trim(),
+      message: ($("p5MaintMessage")?.value || DEFAULT_MAINT_CFG.message).trim(),
+      allowed_pages: ["login.html", "reset-password.html"]
+    };
+    await saveSiteSetting("maintenance_mode", cfg);
+    if (typeof settings === "object" && settings) settings.maintenance_mode = cfg;
+    try { localStorage.setItem("rk_maintenance_mode_v1", JSON.stringify(cfg)); } catch (_) {}
+    window.dispatchEvent(new CustomEvent("rk:maintenance-updated", { detail: cfg }));
+    populateMaintForm(cfg);
+    if (fb) fb.textContent = cfg.enabled ? "Maintenance Mode ACTIVE across website ✓" : "Maintenance Mode OFF ✓";
+    message(cfg.enabled ? "Maintenance mode enabled!" : "Maintenance mode disabled!");
+  } catch (e) {
+    if (fb) fb.textContent = "Save failed: " + e.message;
+    message("Maintenance save failed: " + e.message);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("p5SaveMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(false));
+  document.getElementById("p5DisableMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(true));
+  try {
+    const { data } = await db.from("site_settings").select("value").eq("key", "maintenance_mode").maybeSingle();
+    populateMaintForm(data?.value || DEFAULT_MAINT_CFG);
+  } catch (_) {
+    populateMaintForm(DEFAULT_MAINT_CFG);
+  }
+});
