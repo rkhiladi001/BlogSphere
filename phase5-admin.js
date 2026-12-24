@@ -3745,3 +3745,47 @@ initialize();
 
 })();
   
+
+
+async function loadHelpdeskTickets() {
+  const host = $("p5HelpdeskTicketsList");
+  if (!host) return;
+  let rows = [];
+  try {
+    const { data, error } = await db.from("helpdesk_tickets").select("*").order("created_at", { ascending: false }).limit(100);
+    if (!error && Array.isArray(data)) rows = data;
+  } catch (_) {}
+  if (!rows.length) {
+    try {
+      const local = JSON.parse(localStorage.getItem("rkb_helpdesk_tickets_v1") || "[]");
+      if (Array.isArray(local)) rows = local;
+    } catch (_) {}
+  }
+  if (!rows.length) {
+    host.innerHTML = '<p class="p5-muted">No helpdesk tickets found.</p>';
+    return;
+  }
+  host.innerHTML = rows.map(t => `
+    <article class="p5-ad-row">
+      <div class="p5-ad-row-main">
+        <strong>${escapeHTML(t.token_number || "TOKEN")}</strong> — ${escapeHTML(t.email || "")}
+        <span class="p5-pill">${escapeHTML(t.status || "open")}</span>
+        <p class="p5-muted"><strong>${escapeHTML(t.category_label || t.category || "Support")}:</strong> ${escapeHTML(t.message || "")}</p>
+      </div>
+      <div class="p5-ad-row-actions">
+        ${t.id ? `<button class="btn secondary sm" type="button" data-ticket-resolve="${escapeHTML(t.id)}">Mark Resolved</button>` : ""}
+      </div>
+    </article>
+  `).join("");
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("p5RefreshTicketsBtn")?.addEventListener("click", loadHelpdeskTickets);
+  document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", async (e) => {
+    const btn = e.target.closest("[data-ticket-resolve]");
+    if (!btn) return;
+    await db.from("helpdesk_tickets").update({ status: "resolved", updated_at: new Date().toISOString() }).eq("id", btn.dataset.ticketResolve);
+    loadHelpdeskTickets();
+  });
+  setTimeout(loadHelpdeskTickets, 800);
+});

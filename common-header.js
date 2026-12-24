@@ -2411,64 +2411,27 @@ function renderFooter(role) {
       document.querySelectorAll("footer #rkFooterSocialPages, #rkSiteFooter #rkFooterSocialPages, .rk-footer-social-pages, .rk-footer-socials, [data-rk-footer-social]").forEach(el => el.remove());
     };
     clean();
-  
-  // Cloud Vault Header Link (Visible only after user login)
-  (function initCloudVaultHeaderGate() {
-    async function syncCloudVaultNavLink() {
-      try {
-        const nav = document.querySelector("#siteHeader nav, .rk-nav-links, #rkHeaderNav, header.topbar nav");
-        if (!nav) return;
-        const db = (typeof getClient === "function" ? getClient() : null)
-          || (typeof window.getRKSupabaseClient === "function" ? window.getRKSupabaseClient() : null)
-          || window.RK_SUPABASE_CLIENT;
-        if (!db?.auth) return;
-
-        const { data } = await db.auth.getSession();
-        const session = data?.session;
-        const existing = nav.querySelector('a[data-rk-nav="cloud-vault"]');
-
-        if (!session?.user) {
-          if (existing) existing.remove();
-          return;
-        }
-
-        if (!existing) {
-          const link = document.createElement("a");
-          link.href = "cloud-vault.html";
-          link.dataset.rkNav = "cloud-vault";
-          link.textContent = "Cloud Vault";
-          if ((location.pathname.split("/").pop() || "").toLowerCase() === "cloud-vault.html") {
-            link.setAttribute("aria-current", "page");
-          }
-          nav.appendChild(link);
-        }
-      } catch (_) {}
-    }
-
     if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", syncCloudVaultNavLink);
-    } else {
-      syncCloudVaultNavLink();
-    }
-    setTimeout(syncCloudVaultNavLink, 900);
-    setTimeout(syncCloudVaultNavLink, 2200);
-
-    try {
-      const db = (typeof getClient === "function" ? getClient() : null)
-        || (typeof window.getRKSupabaseClient === "function" ? window.getRKSupabaseClient() : null)
-        || window.RK_SUPABASE_CLIENT;
-      if (db?.auth?.onAuthStateChange && !window.__rkCloudVaultAuthBound) {
-        window.__rkCloudVaultAuthBound = true;
-        db.auth.onAuthStateChange(() => { syncCloudVaultNavLink(); });
-      }
-    } catch (_) {}
-  })();
-
-  if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", clean);
     }
     setTimeout(clean, 500);
     setTimeout(clean, 1500);
+  })();
+
+
+  // Remove floating AI / Styles chatbot widgets globally
+  (function removeChatbotsGlobally() {
+    const nuke = () => {
+      document.querySelectorAll(
+        "#rkStylesChatbotRoot, #rkStylesBotRoot, #rkSupportBotRoot, .rk-scb-fab, .rk-scb-panel, .rk-sb-fab, .rk-sb-panel, [data-rk-chatbot]"
+      ).forEach(el => el.remove());
+    };
+    nuke();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", nuke);
+    }
+    setTimeout(nuke, 600);
+    setTimeout(nuke, 1800);
   })();
 
 if (document.readyState === "loading") {
