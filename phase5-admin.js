@@ -3663,41 +3663,8 @@ initialize();
   
 
 
-async function loadHelpdeskTickets() {
-  const host = $("p5HelpdeskTicketsList");
-  if (!host) return;
-  let rows = [];
-  try {
-    const { data, error } = await db.from("helpdesk_tickets").select("*").order("created_at", { ascending: false }).limit(100);
-    if (!error && Array.isArray(data)) rows = data;
-  } catch (_) {}
-  if (!rows.length) {
-    try {
-      const local = JSON.parse(localStorage.getItem("rkb_helpdesk_tickets_v1") || "[]");
-      if (Array.isArray(local)) rows = local;
-    } catch (_) {}
-  }
-  if (!rows.length) {
-    host.innerHTML = '<p class="p5-muted">No helpdesk tickets found.</p>';
-    return;
-  }
-  host.innerHTML = rows.map(t => `
-    <article class="p5-ad-row">
-      <div class="p5-ad-row-main">
-        <strong>${escapeHTML(t.token_number || "TOKEN")}</strong> — ${escapeHTML(t.email || "")}
-        <span class="p5-pill">${escapeHTML(t.status || "open")}</span>
-        <p class="p5-muted"><strong>${escapeHTML(t.category_label || t.category || "Support")}:</strong> ${escapeHTML(t.message || "")}</p>
-      </div>
-      <div class="p5-ad-row-actions">
-        ${t.id ? `<button class="btn secondary sm" type="button" data-ticket-resolve="${escapeHTML(t.id)}">Mark Resolved</button>` : ""}
-      </div>
-    </article>
-  `).join("");
-}
 
-document.addEventListener("DOMContentLoaded", () => {
-  document.getElementById("p5RefreshTicketsBtn")?.addEventListener("click", loadHelpdeskTickets);
-  document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", async (e) => {
+document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-ticket-resolve]");
     if (!btn) return;
     await db.from("helpdesk_tickets").update({ status: "resolved", updated_at: new Date().toISOString() }).eq("id", btn.dataset.ticketResolve);
@@ -3707,59 +3674,4 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 
-const DEFAULT_MAINT_CFG = {
-  enabled: false,
-  title: "Website Under Maintenance",
-  message: "RK BlogSphere par abhi scheduled maintenance chal raha hai. Kripya thodi der baad try karein.",
-  eta: "",
-  allow_admin_bypass: true,
-  allow_login_page: true,
-  allowed_pages: ["login.html", "reset-password.html"]
-};
 
-function populateMaintForm(raw) {
-  const cfg = { ...DEFAULT_MAINT_CFG, ...(raw && typeof raw === "object" ? raw : {}) };
-  if ($("p5MaintEnabled")) $("p5MaintEnabled").checked = Boolean(cfg.enabled);
-  if ($("p5MaintAllowAdmin")) $("p5MaintAllowAdmin").checked = cfg.allow_admin_bypass !== false;
-  if ($("p5MaintAllowLogin")) $("p5MaintAllowLogin").checked = cfg.allow_login_page !== false;
-  if ($("p5MaintTitle")) $("p5MaintTitle").value = cfg.title || DEFAULT_MAINT_CFG.title;
-  if ($("p5MaintEta")) $("p5MaintEta").value = cfg.eta || "";
-  if ($("p5MaintMessage")) $("p5MaintMessage").value = cfg.message || DEFAULT_MAINT_CFG.message;
-}
-
-async function saveMaintenanceMode(forceDisabled) {
-  const fb = $("p5MaintFeedback");
-  try {
-    if (fb) fb.textContent = "Saving maintenance settings…";
-    const cfg = {
-      enabled: forceDisabled ? false : Boolean($("p5MaintEnabled")?.checked),
-      allow_admin_bypass: Boolean($("p5MaintAllowAdmin")?.checked),
-      allow_login_page: Boolean($("p5MaintAllowLogin")?.checked),
-      title: ($("p5MaintTitle")?.value || DEFAULT_MAINT_CFG.title).trim(),
-      eta: ($("p5MaintEta")?.value || "").trim(),
-      message: ($("p5MaintMessage")?.value || DEFAULT_MAINT_CFG.message).trim(),
-      allowed_pages: ["login.html", "reset-password.html"]
-    };
-    await saveSiteSetting("maintenance_mode", cfg);
-    if (typeof settings === "object" && settings) settings.maintenance_mode = cfg;
-    try { localStorage.setItem("rk_maintenance_mode_v1", JSON.stringify(cfg)); } catch (_) {}
-    window.dispatchEvent(new CustomEvent("rk:maintenance-updated", { detail: cfg }));
-    populateMaintForm(cfg);
-    if (fb) fb.textContent = cfg.enabled ? "Maintenance Mode ACTIVE across website ✓" : "Maintenance Mode OFF ✓";
-    message(cfg.enabled ? "Maintenance mode enabled!" : "Maintenance mode disabled!");
-  } catch (e) {
-    if (fb) fb.textContent = "Save failed: " + e.message;
-    message("Maintenance save failed: " + e.message);
-  }
-}
-
-document.addEventListener("DOMContentLoaded", async () => {
-  document.getElementById("p5SaveMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(false));
-  document.getElementById("p5DisableMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(true));
-  try {
-    const { data } = await db.from("site_settings").select("value").eq("key", "maintenance_mode").maybeSingle();
-    populateMaintForm(data?.value || DEFAULT_MAINT_CFG);
-  } catch (_) {
-    populateMaintForm(DEFAULT_MAINT_CFG);
-  }
-});
