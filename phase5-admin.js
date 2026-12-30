@@ -275,8 +275,6 @@ function setupEvents() {
   bind("p5CancelEditSocialBtn", "click", resetSocialForm);
   bind("p5FooterSocialList", "click", handleFooterSocialAction);
   bind("p5SaveFooterSocialBtn", "click", saveFooterSocialPages);
-  bind("p5SaveAiBotConfig", "click", saveAiBotConfig);
-  bind("p5ResetAiBotConfig", "click", resetAiBotConfig);
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
@@ -2939,7 +2937,6 @@ function addFooterBlock() {
   $("p5FooterBlockLinkText").value = "";
   $("p5FooterBlockLinkUrl").value = "";
   renderFooterBlocksEditor();
-    populateAiBotForm(settings.ai_bot_config || DEFAULT_AI_BOT_CONFIG);
     footerSocialPages = normalizeSocialList(settings.footer_social_pages);
     renderFooterSocialEditor();
   message("Footer card added. Click Save Footer Content to publish.");
@@ -3185,87 +3182,6 @@ async function resetHeaderAppearance() {
 }
 
 
-const DEFAULT_AI_BOT_CONFIG = {
-  enabled: true,
-  position: "bottom-right",
-  offset_x: 18,
-  offset_y: 18,
-  default_style: "aurora",
-  button_label: "Styles Chatbot",
-  welcome_message: "Namaste! 👋 RK BlogSphere Styles Chatbot ready hai. Upar se style badlein aur neeche kisi bhi feature par tap karein.",
-  features: {
-    style_switcher: true,
-    quick_replies: true,
-    chat_history: true,
-    support_escalation: true,
-    page_context_help: true
-  },
-  hidden_pages: []
-};
-
-function populateAiBotForm(rawCfg) {
-  const cfg = { ...DEFAULT_AI_BOT_CONFIG, ...(rawCfg && typeof rawCfg === "object" ? rawCfg : {}) };
-  const f = { ...DEFAULT_AI_BOT_CONFIG.features, ...(cfg.features || {}) };
-  if ($("p5AiBotEnabled")) $("p5AiBotEnabled").checked = cfg.enabled !== false;
-  if ($("p5AiBotPosition")) $("p5AiBotPosition").value = cfg.position || "bottom-right";
-  if ($("p5AiBotOffsetX")) $("p5AiBotOffsetX").value = String(cfg.offset_x ?? 18);
-  if ($("p5AiBotOffsetY")) $("p5AiBotOffsetY").value = String(cfg.offset_y ?? 18);
-  if ($("p5AiBotDefaultStyle")) $("p5AiBotDefaultStyle").value = cfg.default_style || "aurora";
-  if ($("p5AiBotLabel")) $("p5AiBotLabel").value = cfg.button_label || "Styles Chatbot";
-  if ($("p5AiBotWelcome")) $("p5AiBotWelcome").value = cfg.welcome_message || DEFAULT_AI_BOT_CONFIG.welcome_message;
-  if ($("p5AiFeatStyleSwitcher")) $("p5AiFeatStyleSwitcher").checked = f.style_switcher !== false;
-  if ($("p5AiFeatQuickReplies")) $("p5AiFeatQuickReplies").checked = f.quick_replies !== false;
-  if ($("p5AiFeatHistory")) $("p5AiFeatHistory").checked = f.chat_history !== false;
-  if ($("p5AiFeatEscalation")) $("p5AiFeatEscalation").checked = f.support_escalation !== false;
-  if ($("p5AiFeatContext")) $("p5AiFeatContext").checked = f.page_context_help !== false;
-  if ($("p5AiBotHiddenPages")) $("p5AiBotHiddenPages").value = Array.isArray(cfg.hidden_pages) ? cfg.hidden_pages.join(", ") : "";
-}
-
-function readAiBotForm() {
-  const hiddenPages = ($("p5AiBotHiddenPages")?.value || "")
-    .split(",")
-    .map(s => s.trim().toLowerCase())
-    .filter(Boolean);
-  return {
-    enabled: Boolean($("p5AiBotEnabled")?.checked),
-    position: $("p5AiBotPosition")?.value || "bottom-right",
-    offset_x: Math.max(0, Math.min(160, Number($("p5AiBotOffsetX")?.value ?? 18))),
-    offset_y: Math.max(0, Math.min(160, Number($("p5AiBotOffsetY")?.value ?? 18))),
-    default_style: $("p5AiBotDefaultStyle")?.value || "aurora",
-    button_label: ($("p5AiBotLabel")?.value || "Styles Chatbot").trim(),
-    welcome_message: ($("p5AiBotWelcome")?.value || DEFAULT_AI_BOT_CONFIG.welcome_message).trim(),
-    features: {
-      style_switcher: Boolean($("p5AiFeatStyleSwitcher")?.checked),
-      quick_replies: Boolean($("p5AiFeatQuickReplies")?.checked),
-      chat_history: Boolean($("p5AiFeatHistory")?.checked),
-      support_escalation: Boolean($("p5AiFeatEscalation")?.checked),
-      page_context_help: Boolean($("p5AiFeatContext")?.checked)
-    },
-    hidden_pages: hiddenPages
-  };
-}
-
-async function saveAiBotConfig() {
-  const statusEl = $("p5AiBotSaveStatus");
-  try {
-    if (statusEl) statusEl.textContent = "Saving AI Chatbot settings…";
-    const cfg = readAiBotForm();
-    await saveSiteSetting("ai_bot_config", cfg);
-    settings.ai_bot_config = cfg;
-    try { localStorage.setItem("rk_ai_bot_config", JSON.stringify(cfg)); } catch (_) {}
-    window.dispatchEvent(new CustomEvent("rk:ai-bot-config-updated", { detail: cfg }));
-    if (statusEl) statusEl.textContent = "AI Chatbot settings saved & live applied ✓";
-    message("AI Chatbot settings saved and applied across the website!");
-  } catch (e) {
-    if (statusEl) statusEl.textContent = "Save failed: " + e.message;
-    message("AI Chatbot save failed: " + e.message);
-  }
-}
-
-async function resetAiBotConfig() {
-  populateAiBotForm(DEFAULT_AI_BOT_CONFIG);
-  await saveAiBotConfig();
-}
 
 
 let footerSocialPages = [];
