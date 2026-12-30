@@ -2437,6 +2437,16 @@ function renderFooter(role) {
     document.head.appendChild(ms);
   }
 
+
+  // Load Desktop Sidebar Navigation (moves header page buttons to left sidebar on desktop)
+  if (!window.__rkDesktopSidebarLoaderAttached && !document.querySelector('script[src^="desktop-sidebar-nav.js"]')) {
+    window.__rkDesktopSidebarLoaderAttached = true;
+    const ds = document.createElement("script");
+    ds.src = "desktop-sidebar-nav.js?v=20261230-sidebar-v1";
+    ds.defer = true;
+    document.head.appendChild(ds);
+  }
+
   if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", nuke);
     }
