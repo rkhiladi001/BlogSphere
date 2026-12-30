@@ -2427,27 +2427,21 @@ function renderFooter(role) {
       ).forEach(el => el.remove());
     };
     nuke();
+  
+  // Load Global Maintenance Mode Enforcer
+  if (!window.__rkMaintenanceLoaderAttached && !document.querySelector('script[src^="maintenance-mode.js"]')) {
+    window.__rkMaintenanceLoaderAttached = true;
+    const ms = document.createElement("script");
+    ms.src = "maintenance-mode.js?v=20261224-maint-v1";
+    ms.defer = true;
+    document.head.appendChild(ms);
+  }
+
   if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", nuke);
     }
     setTimeout(nuke, 600);
     setTimeout(nuke, 1800);
-  })();
-
-
-  // Remove Maintenance Mode overlay/banner globally
-  (function removeMaintenanceGlobally() {
-    const clean = () => {
-      document.querySelectorAll("#rkMaintenanceOverlay, #rkMaintAdminBanner").forEach(el => el.remove());
-      document.documentElement.style.overflow = "";
-      if (document.body) document.body.style.overflow = "";
-    };
-    clean();
-    if (document.readyState === "loading") {
-      document.addEventListener("DOMContentLoaded", clean);
-    }
-    setTimeout(clean, 500);
-    setTimeout(clean, 1500);
   })();
 
 if (document.readyState === "loading") {

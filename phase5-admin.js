@@ -275,6 +275,8 @@ function setupEvents() {
   bind("p5CancelEditSocialBtn", "click", resetSocialForm);
   bind("p5FooterSocialList", "click", handleFooterSocialAction);
   bind("p5SaveFooterSocialBtn", "click", saveFooterSocialPages);
+  bind("p5SaveAiBotConfig", "click", saveAiBotConfig);
+  bind("p5ResetAiBotConfig", "click", resetAiBotConfig);
   bind("p5FooterBlocksList", "click", handleFooterBlockAction);
   bind("p5SaveGlobalSecurityPolicy", "click", saveGlobalSecurityPolicy);
   bind("p5SaveColors", "click", saveColors);
@@ -2937,6 +2939,7 @@ function addFooterBlock() {
   $("p5FooterBlockLinkText").value = "";
   $("p5FooterBlockLinkUrl").value = "";
   renderFooterBlocksEditor();
+    populateAiBotForm(settings.ai_bot_config || DEFAULT_AI_BOT_CONFIG);
     footerSocialPages = normalizeSocialList(settings.footer_social_pages);
     renderFooterSocialEditor();
   message("Footer card added. Click Save Footer Content to publish.");
@@ -3182,6 +3185,87 @@ async function resetHeaderAppearance() {
 }
 
 
+const DEFAULT_AI_BOT_CONFIG = {
+  enabled: true,
+  position: "bottom-right",
+  offset_x: 18,
+  offset_y: 18,
+  default_style: "aurora",
+  button_label: "Styles Chatbot",
+  welcome_message: "Namaste! 👋 RK BlogSphere Styles Chatbot ready hai. Upar se style badlein aur neeche kisi bhi feature par tap karein.",
+  features: {
+    style_switcher: true,
+    quick_replies: true,
+    chat_history: true,
+    support_escalation: true,
+    page_context_help: true
+  },
+  hidden_pages: []
+};
+
+function populateAiBotForm(rawCfg) {
+  const cfg = { ...DEFAULT_AI_BOT_CONFIG, ...(rawCfg && typeof rawCfg === "object" ? rawCfg : {}) };
+  const f = { ...DEFAULT_AI_BOT_CONFIG.features, ...(cfg.features || {}) };
+  if ($("p5AiBotEnabled")) $("p5AiBotEnabled").checked = cfg.enabled !== false;
+  if ($("p5AiBotPosition")) $("p5AiBotPosition").value = cfg.position || "bottom-right";
+  if ($("p5AiBotOffsetX")) $("p5AiBotOffsetX").value = String(cfg.offset_x ?? 18);
+  if ($("p5AiBotOffsetY")) $("p5AiBotOffsetY").value = String(cfg.offset_y ?? 18);
+  if ($("p5AiBotDefaultStyle")) $("p5AiBotDefaultStyle").value = cfg.default_style || "aurora";
+  if ($("p5AiBotLabel")) $("p5AiBotLabel").value = cfg.button_label || "Styles Chatbot";
+  if ($("p5AiBotWelcome")) $("p5AiBotWelcome").value = cfg.welcome_message || DEFAULT_AI_BOT_CONFIG.welcome_message;
+  if ($("p5AiFeatStyleSwitcher")) $("p5AiFeatStyleSwitcher").checked = f.style_switcher !== false;
+  if ($("p5AiFeatQuickReplies")) $("p5AiFeatQuickReplies").checked = f.quick_replies !== false;
+  if ($("p5AiFeatHistory")) $("p5AiFeatHistory").checked = f.chat_history !== false;
+  if ($("p5AiFeatEscalation")) $("p5AiFeatEscalation").checked = f.support_escalation !== false;
+  if ($("p5AiFeatContext")) $("p5AiFeatContext").checked = f.page_context_help !== false;
+  if ($("p5AiBotHiddenPages")) $("p5AiBotHiddenPages").value = Array.isArray(cfg.hidden_pages) ? cfg.hidden_pages.join(", ") : "";
+}
+
+function readAiBotForm() {
+  const hiddenPages = ($("p5AiBotHiddenPages")?.value || "")
+    .split(",")
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean);
+  return {
+    enabled: Boolean($("p5AiBotEnabled")?.checked),
+    position: $("p5AiBotPosition")?.value || "bottom-right",
+    offset_x: Math.max(0, Math.min(160, Number($("p5AiBotOffsetX")?.value ?? 18))),
+    offset_y: Math.max(0, Math.min(160, Number($("p5AiBotOffsetY")?.value ?? 18))),
+    default_style: $("p5AiBotDefaultStyle")?.value || "aurora",
+    button_label: ($("p5AiBotLabel")?.value || "Styles Chatbot").trim(),
+    welcome_message: ($("p5AiBotWelcome")?.value || DEFAULT_AI_BOT_CONFIG.welcome_message).trim(),
+    features: {
+      style_switcher: Boolean($("p5AiFeatStyleSwitcher")?.checked),
+      quick_replies: Boolean($("p5AiFeatQuickReplies")?.checked),
+      chat_history: Boolean($("p5AiFeatHistory")?.checked),
+      support_escalation: Boolean($("p5AiFeatEscalation")?.checked),
+      page_context_help: Boolean($("p5AiFeatContext")?.checked)
+    },
+    hidden_pages: hiddenPages
+  };
+}
+
+async function saveAiBotConfig() {
+  const statusEl = $("p5AiBotSaveStatus");
+  try {
+    if (statusEl) statusEl.textContent = "Saving AI Chatbot settings…";
+    const cfg = readAiBotForm();
+    await saveSiteSetting("ai_bot_config", cfg);
+    settings.ai_bot_config = cfg;
+    try { localStorage.setItem("rk_ai_bot_config", JSON.stringify(cfg)); } catch (_) {}
+    window.dispatchEvent(new CustomEvent("rk:ai-bot-config-updated", { detail: cfg }));
+    if (statusEl) statusEl.textContent = "AI Chatbot settings saved & live applied ✓";
+    message("AI Chatbot settings saved and applied across the website!");
+  } catch (e) {
+    if (statusEl) statusEl.textContent = "Save failed: " + e.message;
+    message("AI Chatbot save failed: " + e.message);
+  }
+}
+
+async function resetAiBotConfig() {
+  populateAiBotForm(DEFAULT_AI_BOT_CONFIG);
+  await saveAiBotConfig();
+}
 
 
 let footerSocialPages = [];
@@ -3663,8 +3747,41 @@ initialize();
   
 
 
+async function loadHelpdeskTickets() {
+  const host = $("p5HelpdeskTicketsList");
+  if (!host) return;
+  let rows = [];
+  try {
+    const { data, error } = await db.from("helpdesk_tickets").select("*").order("created_at", { ascending: false }).limit(100);
+    if (!error && Array.isArray(data)) rows = data;
+  } catch (_) {}
+  if (!rows.length) {
+    try {
+      const local = JSON.parse(localStorage.getItem("rkb_helpdesk_tickets_v1") || "[]");
+      if (Array.isArray(local)) rows = local;
+    } catch (_) {}
+  }
+  if (!rows.length) {
+    host.innerHTML = '<p class="p5-muted">No helpdesk tickets found.</p>';
+    return;
+  }
+  host.innerHTML = rows.map(t => `
+    <article class="p5-ad-row">
+      <div class="p5-ad-row-main">
+        <strong>${escapeHTML(t.token_number || "TOKEN")}</strong> — ${escapeHTML(t.email || "")}
+        <span class="p5-pill">${escapeHTML(t.status || "open")}</span>
+        <p class="p5-muted"><strong>${escapeHTML(t.category_label || t.category || "Support")}:</strong> ${escapeHTML(t.message || "")}</p>
+      </div>
+      <div class="p5-ad-row-actions">
+        ${t.id ? `<button class="btn secondary sm" type="button" data-ticket-resolve="${escapeHTML(t.id)}">Mark Resolved</button>` : ""}
+      </div>
+    </article>
+  `).join("");
+}
 
-document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", async (e) => {
+document.addEventListener("DOMContentLoaded", () => {
+  document.getElementById("p5RefreshTicketsBtn")?.addEventListener("click", loadHelpdeskTickets);
+  document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-ticket-resolve]");
     if (!btn) return;
     await db.from("helpdesk_tickets").update({ status: "resolved", updated_at: new Date().toISOString() }).eq("id", btn.dataset.ticketResolve);
@@ -3674,4 +3791,59 @@ document.getElementById("p5HelpdeskTicketsList")?.addEventListener("click", asyn
 });
 
 
+const DEFAULT_MAINT_CFG = {
+  enabled: false,
+  title: "Website Under Maintenance",
+  message: "RK BlogSphere par abhi scheduled maintenance chal raha hai. Kripya thodi der baad try karein.",
+  eta: "",
+  allow_admin_bypass: true,
+  allow_login_page: true,
+  allowed_pages: ["login.html", "reset-password.html"]
+};
 
+function populateMaintForm(raw) {
+  const cfg = { ...DEFAULT_MAINT_CFG, ...(raw && typeof raw === "object" ? raw : {}) };
+  if ($("p5MaintEnabled")) $("p5MaintEnabled").checked = Boolean(cfg.enabled);
+  if ($("p5MaintAllowAdmin")) $("p5MaintAllowAdmin").checked = cfg.allow_admin_bypass !== false;
+  if ($("p5MaintAllowLogin")) $("p5MaintAllowLogin").checked = cfg.allow_login_page !== false;
+  if ($("p5MaintTitle")) $("p5MaintTitle").value = cfg.title || DEFAULT_MAINT_CFG.title;
+  if ($("p5MaintEta")) $("p5MaintEta").value = cfg.eta || "";
+  if ($("p5MaintMessage")) $("p5MaintMessage").value = cfg.message || DEFAULT_MAINT_CFG.message;
+}
+
+async function saveMaintenanceMode(forceDisabled) {
+  const fb = $("p5MaintFeedback");
+  try {
+    if (fb) fb.textContent = "Saving maintenance settings…";
+    const cfg = {
+      enabled: forceDisabled ? false : Boolean($("p5MaintEnabled")?.checked),
+      allow_admin_bypass: Boolean($("p5MaintAllowAdmin")?.checked),
+      allow_login_page: Boolean($("p5MaintAllowLogin")?.checked),
+      title: ($("p5MaintTitle")?.value || DEFAULT_MAINT_CFG.title).trim(),
+      eta: ($("p5MaintEta")?.value || "").trim(),
+      message: ($("p5MaintMessage")?.value || DEFAULT_MAINT_CFG.message).trim(),
+      allowed_pages: ["login.html", "reset-password.html"]
+    };
+    await saveSiteSetting("maintenance_mode", cfg);
+    if (typeof settings === "object" && settings) settings.maintenance_mode = cfg;
+    try { localStorage.setItem("rk_maintenance_mode_v1", JSON.stringify(cfg)); } catch (_) {}
+    window.dispatchEvent(new CustomEvent("rk:maintenance-updated", { detail: cfg }));
+    populateMaintForm(cfg);
+    if (fb) fb.textContent = cfg.enabled ? "Maintenance Mode ACTIVE across website ✓" : "Maintenance Mode OFF ✓";
+    message(cfg.enabled ? "Maintenance mode enabled!" : "Maintenance mode disabled!");
+  } catch (e) {
+    if (fb) fb.textContent = "Save failed: " + e.message;
+    message("Maintenance save failed: " + e.message);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  document.getElementById("p5SaveMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(false));
+  document.getElementById("p5DisableMaintBtn")?.addEventListener("click", () => saveMaintenanceMode(true));
+  try {
+    const { data } = await db.from("site_settings").select("value").eq("key", "maintenance_mode").maybeSingle();
+    populateMaintForm(data?.value || DEFAULT_MAINT_CFG);
+  } catch (_) {
+    populateMaintForm(DEFAULT_MAINT_CFG);
+  }
+});
