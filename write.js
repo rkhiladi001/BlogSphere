@@ -39,7 +39,38 @@
     if ($("rkReadTimePill")) $("rkReadTimePill").textContent = `${mins} Min Read`;
 
     try {
-      const payload = {
+  function buildSafeExcerpt(rawExcerpt, bodyText, titleText, minLen = 20, maxLen = 280) {
+  const plainBody = String(bodyText || "")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  let out = String(rawExcerpt || "")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!out) {
+    out = plainBody || String(titleText || "").trim();
+  }
+
+  if (out.length < minLen && plainBody.length > out.length) {
+    out = `${out} ${plainBody}`.replace(/\s+/g, " ").trim();
+  }
+
+  if (out.length < minLen) {
+    const t = String(titleText || "").trim();
+    if (t && !out.includes(t)) out = `${t} - ${out}`.replace(/\s+/g, " ").trim();
+    if (out.length < minLen) out = `${out} — RK BlogSphere article.`.trim();
+  }
+
+  if (out.length > maxLen) {
+    out = out.slice(0, maxLen - 1).trim() + "…";
+  }
+
+  return out || "RK BlogSphere article summary.";
+}
+
+    const payload = {
         id: $("rkEditPostId")?.value || "",
         title: $("rkPostTitle")?.value || "",
         slug: $("rkPostSlug")?.value || "",
@@ -326,7 +357,7 @@
       title,
       slug,
       category_id: category_id || null,
-      excerpt: excerpt || plainText.slice(0, 180),
+      excerpt: buildSafeExcerpt(excerpt, plainText, title),
       cover_image,
       content,
       status: targetStatus,
