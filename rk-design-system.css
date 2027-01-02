@@ -1,0 +1,178 @@
+/* RK BlogSphere — 7-Method Design System (Design System, 8-Point Grid, Type Scale, 60-30-10, Micro-interactions) */
+:root {
+  /* 60-30-10 Color Rule */
+  --rk-bg-60: #f7f9fc;          /* 60% Dominant calm surface */
+  --rk-surface-60: #ffffff;
+  --rk-secondary-30: #0f2347;   /* 30% Structural ink / secondary slate-navy */
+  --rk-secondary-30-soft: #e6eefc;
+  --rk-accent-10: #1d4ed8;      /* 10% High-intent accent */
+  --rk-accent-10-hover: #1e40af;
+  --rk-border-hairline: rgba(15, 35, 71, 0.12);
+
+  /* Type Scale (Major Third / Fluid clamp) */
+  --rk-text-hero: clamp(2rem, 3.6vw, 3rem);
+  --rk-text-h2: clamp(1.45rem, 2.2vw, 2rem);
+  --rk-text-h3: clamp(1.125rem, 1.4vw, 1.35rem);
+  --rk-text-body: 1rem;        /* 16px */
+  --rk-text-label: 0.75rem;    /* 12px */
+
+  /* 8-Point Grid Spacing Scale */
+  --rk-sp-1: 8px;
+  --rk-sp-2: 16px;
+  --rk-sp-3: 24px;
+  --rk-sp-4: 32px;
+  --rk-sp-6: 48px;
+  --rk-sp-8: 64px;
+
+  /* Motion & Elevation */
+  --rk-radius-card: 16px;
+  --rk-radius-btn: 12px;
+  --rk-ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Base Type Hierarchy & Rhythm */
+body.rk-ds-active {
+  background-color: var(--rk-bg-60);
+  color: var(--rk-secondary-30);
+  font-size: var(--rk-text-body);
+  line-height: 1.65;
+}
+
+.rk-ds-active h1,
+.rk-ds-active .rk-hero-title {
+  font-size: var(--rk-text-hero);
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+}
+
+.rk-ds-active h2 {
+  font-size: var(--rk-text-h2);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+
+.rk-ds-active h3 {
+  font-size: var(--rk-text-h3);
+  line-height: 1.35;
+}
+
+.rk-ds-active small,
+.rk-ds-active .rk-label,
+.rk-ds-active label {
+  font-size: var(--rk-text-label);
+  letter-spacing: 0.04em;
+}
+
+/* 8-Point Grid Utility Helpers */
+.rk-grid-8 {
+  display: grid;
+  gap: var(--rk-sp-3);
+}
+
+.rk-pad-24 { padding: var(--rk-sp-3); }
+.rk-pad-32 { padding: var(--rk-sp-4); }
+.rk-gap-16 { gap: var(--rk-sp-2); }
+.rk-gap-24 { gap: var(--rk-sp-3); }
+
+/* 60-30-10 Surface & Accent Framing */
+.rk-ds-surface {
+  background: var(--rk-surface-60);
+  border: 1px solid var(--rk-border-hairline);
+  border-radius: var(--rk-radius-card);
+}
+
+.rk-ds-badge-30 {
+  background: var(--rk-secondary-30-soft);
+  color: var(--rk-secondary-30);
+  border-radius: 999px;
+  padding: 4px var(--rk-sp-1);
+  font-size: var(--rk-text-label);
+  font-weight: 700;
+}
+
+/* Three.js Interactive Hero Stage */
+.rk-three-hero-stage {
+  position: relative;
+  min-height: 240px;
+  border-radius: var(--rk-radius-card);
+  overflow: hidden;
+  background: radial-gradient(circle at 20% 20%, rgba(29, 78, 216, 0.22), transparent 55%),
+              linear-gradient(135deg, #0b1736 0%, #0f2347 65%, #172554 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.rk-three-hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.rk-three-hero-content {
+  position: relative;
+  z-index: 2;
+  padding: var(--rk-sp-4);
+  color: #ffffff;
+}
+
+/* Micro-interactions: Tactile Press, Ripple & Hover Feedback */
+.rk-ds-active a.btn,
+.rk-ds-active button,
+.rk-ds-active .rk-cv-btn,
+.rk-ds-active .rk-rp-btn,
+.rk-ds-active .rk-hd-trigger-btn {
+  position: relative;
+  overflow: hidden;
+  transition: transform 180ms var(--rk-ease-spring), box-shadow 200ms var(--rk-ease-spring), background-color 180ms ease;
+  will-change: transform;
+}
+
+.rk-ds-active a.btn:hover,
+.rk-ds-active button:hover,
+.rk-ds-active .rk-cv-btn:hover,
+.rk-ds-active .rk-rp-btn:hover {
+  transform: translateY(-1px);
+}
+
+.rk-ds-active a.btn:active,
+.rk-ds-active button:active,
+.rk-ds-active .rk-cv-btn:active,
+.rk-ds-active .rk-rp-btn:active {
+  transform: scale(0.97);
+}
+
+.rk-ripple-dot {
+  position: absolute;
+  border-radius: 999px;
+  transform: translate(-50%, -50%) scale(0);
+  background: rgba(255, 255, 255, 0.42);
+  pointer-events: none;
+  animation: rkRippleAnim 520ms var(--rk-ease-spring) forwards;
+}
+
+@keyframes rkRippleAnim {
+  to {
+    transform: translate(-50%, -50%) scale(3.4);
+    opacity: 0;
+  }
+}
+
+/* ScrollTrigger Fallback Reveal (when GSAP CDN is offline/blocked) */
+[data-rk-reveal] {
+  opacity: 1;
+  transform: none;
+}
+
+.rk-gsap-ready [data-rk-reveal="pending"] {
+  opacity: 0;
+  transform: translateY(18px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rk-ds-active *,
+  .rk-ripple-dot {
+    animation: none !important;
+    transition: none !important;
+  }
+}

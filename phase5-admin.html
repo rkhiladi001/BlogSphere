@@ -831,6 +831,72 @@ Refresh Logs
 </section>
 
 
+<!-- SUPER ADMIN: AI CHATBOT & STYLES AI CONTROL -->
+<section class="p5-card" id="p5-ai-chatbot" style="margin-top:20px;">
+  <div class="p5-section-head">
+    <div>
+      <p class="p5-eyebrow">SUPER ADMIN · AI ASSISTANT</p>
+      <h2>AI Chatbot &amp; Styles AI Control</h2>
+      <p class="p5-muted">AI button ki position, offset, default style theme, welcome message, aur chatbot ke sabhi features ko website par live control karein.</p>
+    </div>
+  </div>
+
+  <div class="p5-ads-editor-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+    <label style="display:flex;align-items:center;gap:8px;font-weight:700;">
+      <input type="checkbox" id="p5AiBotEnabled" checked style="width:auto;margin:0;">
+      Chatbot Enabled (Global)
+    </label>
+    <label>Button Position
+      <select id="p5AiBotPosition">
+        <option value="bottom-right">Bottom Right</option>
+        <option value="bottom-left">Bottom Left</option>
+        <option value="top-right">Top Right</option>
+        <option value="top-left">Top Left</option>
+      </select>
+    </label>
+    <label>Horizontal Offset (px)
+      <input type="number" id="p5AiBotOffsetX" min="0" max="160" value="18">
+    </label>
+    <label>Vertical Offset (px)
+      <input type="number" id="p5AiBotOffsetY" min="0" max="160" value="18">
+    </label>
+    <label>Default Style Theme
+      <select id="p5AiBotDefaultStyle">
+        <option value="aurora">Aurora Glass</option>
+        <option value="vinyl">Vinyl Neon</option>
+        <option value="sunset">Sunset Gold</option>
+        <option value="minimal">Clean Light</option>
+      </select>
+    </label>
+    <label>Button Label
+      <input type="text" id="p5AiBotLabel" maxlength="32" value="Styles Chatbot">
+    </label>
+  </div>
+
+  <label style="display:block;margin-top:12px;">Welcome Message
+    <input type="text" id="p5AiBotWelcome" maxlength="200" value="Namaste! 👋 RK BlogSphere Styles Chatbot ready hai. Upar se style badlein aur neeche kisi bhi feature par tap karein.">
+  </label>
+
+  <fieldset style="margin-top:12px;padding:12px;border:1px solid #cbd5e1;border-radius:12px;display:flex;flex-wrap:wrap;gap:14px;">
+    <legend style="font-weight:800;font-size:12.5px;padding:0 6px;">Chatbot Features Control</legend>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatStyleSwitcher" checked style="width:auto;margin:0;"> Style Switcher</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatQuickReplies" checked style="width:auto;margin:0;"> Quick-Reply Chips</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatHistory" checked style="width:auto;margin:0;"> Session Chat History</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatEscalation" checked style="width:auto;margin:0;"> Contact / Support Escalation</label>
+    <label style="display:flex;align-items:center;gap:6px;margin:0;"><input type="checkbox" id="p5AiFeatContext" checked style="width:auto;margin:0;"> Page-Aware Help</label>
+  </fieldset>
+
+  <label style="display:block;margin-top:12px;">Hide on Pages (comma-separated, optional)
+    <input type="text" id="p5AiBotHiddenPages" placeholder="login.html, reset-password.html">
+  </label>
+
+  <div class="p5-link-save-row" style="margin-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+    <button class="btn" id="p5SaveAiBotConfig" type="button">Save AI Chatbot Settings</button>
+    <button class="btn secondary" id="p5ResetAiBotConfig" type="button">Reset Defaults</button>
+    <div class="rk-fc-feedback" id="p5AiBotSaveStatus" style="margin-top:0;"></div>
+  </div>
+</section>
+
 <!-- PRIVATE VAULT: Super Admin only; encrypted credentials and source archives -->
 <section id="p5-vault" class="p5-section p5-vault-section" hidden>
   <div class="p5-vault-heading"><div><span class="p5-eyebrow">SUPER ADMIN ONLY · ENCRYPTED</span><h2>Private Website Vault</h2><p>Keep website access details and source-code ZIP archives in a private, encrypted workspace.</p></div><span class="p5-vault-lock" aria-hidden="true">🔐</span></div>

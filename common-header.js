@@ -2447,6 +2447,25 @@ function renderFooter(role) {
     document.head.appendChild(ds);
   }
 
+
+  // Load 7-Method Design System CSS & Three.js + GSAP ScrollTrigger Motion Engine
+  (function initDesignSystemMotionAssets() {
+    if (!document.getElementById("rkDesignSystemCss") && !document.querySelector('link[href^="rk-design-system.css"]')) {
+      const link = document.createElement("link");
+      link.id = "rkDesignSystemCss";
+      link.rel = "stylesheet";
+      link.href = "rk-design-system.css?v=20270102-ds-v1";
+      document.head.appendChild(link);
+    }
+    if (!window.__rkMotion3dLoaderAttached && !document.querySelector('script[src^="rk-motion-3d.js"]')) {
+      window.__rkMotion3dLoaderAttached = true;
+      const sc = document.createElement("script");
+      sc.src = "rk-motion-3d.js?v=20270102-ds-v1";
+      sc.defer = true;
+      document.head.appendChild(sc);
+    }
+  })();
+
   if (document.readyState === "loading") {
       document.addEventListener("DOMContentLoaded", nuke);
     }
