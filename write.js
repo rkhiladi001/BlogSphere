@@ -39,38 +39,7 @@
     if ($("rkReadTimePill")) $("rkReadTimePill").textContent = `${mins} Min Read`;
 
     try {
-  function buildSafeExcerpt(rawExcerpt, bodyText, titleText, minLen = 20, maxLen = 280) {
-  const plainBody = String(bodyText || "")
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  let out = String(rawExcerpt || "")
-    .replace(/\s+/g, " ")
-    .trim();
-
-  if (!out) {
-    out = plainBody || String(titleText || "").trim();
-  }
-
-  if (out.length < minLen && plainBody.length > out.length) {
-    out = `${out} ${plainBody}`.replace(/\s+/g, " ").trim();
-  }
-
-  if (out.length < minLen) {
-    const t = String(titleText || "").trim();
-    if (t && !out.includes(t)) out = `${t} - ${out}`.replace(/\s+/g, " ").trim();
-    if (out.length < minLen) out = `${out} — RK BlogSphere article.`.trim();
-  }
-
-  if (out.length > maxLen) {
-    out = out.slice(0, maxLen - 1).trim() + "…";
-  }
-
-  return out || "RK BlogSphere article summary.";
-}
-
-    const payload = {
+      const payload = {
         id: $("rkEditPostId")?.value || "",
         title: $("rkPostTitle")?.value || "",
         slug: $("rkPostSlug")?.value || "",
@@ -339,6 +308,37 @@
     }
   }
 
+  function buildSafeExcerpt(rawExcerpt, bodyText, titleText, minLen = 20, maxLen = 280) {
+    const plainBody = String(bodyText || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    let out = String(rawExcerpt || "")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    if (!out) {
+      out = plainBody || String(titleText || "").trim();
+    }
+
+    if (out.length < minLen && plainBody.length > out.length) {
+      out = `${out} ${plainBody}`.replace(/\s+/g, " ").trim();
+    }
+
+    if (out.length < minLen) {
+      const t = String(titleText || "").trim();
+      if (t && !out.includes(t)) out = `${t} - ${out}`.replace(/\s+/g, " ").trim();
+      if (out.length < minLen) out = `${out} — RK BlogSphere article.`.trim();
+    }
+
+    if (out.length > maxLen) {
+      out = out.slice(0, maxLen - 1).trim() + "…";
+    }
+
+    return out || "RK BlogSphere article summary.";
+  }
+
   async function saveArticle(targetStatus) {
     const title = ($("rkPostTitle")?.value || "").trim();
     const slug = slugify($("rkPostSlug")?.value || title);
@@ -352,6 +352,7 @@
 
     if (title.length < 4) { showAlert("Please enter a clear article headline (at least 4 characters).", true); return; }
     if (plainText.length < 20) { showAlert("Please write some article content before saving.", true); return; }
+    if (!currentUser?.id) { showAlert("Session expired. Please sign in again before publishing.", true); return; }
 
     const payload = {
       title,
